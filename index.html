@@ -3,22 +3,22 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ISLA NUBLAR // MASTER CONTROL TERMINAL v8.7 - DYNAMIC OPTIC SECTOR SYNC</title>
+    <title>ISLA NUBLAR // MASTER CONTROL TERMINAL v8.8 - SYSTEM STABILIZATION</title>
     <link rel="stylesheet" href="css/main.css">
     <link rel="stylesheet" href="css/crt.css">
 </head>
 <body>
     <header>
-        <div class="logo" onclick="switchTab('sectors', event)">ISLA NUBLAR // MASTER CONTROL TERMINAL v8.7</div>
+        <div class="logo" onclick="switchTab('sectors', event)">ISLA NUBLAR // MASTER CONTROL TERMINAL v8.8</div>
         <nav>
-            <button onclick="switchTab('sectors', event)" class="active">🌴 Climate Sectors</button>
-            <button onclick="switchTab('biosphere', event)">🦖 Biosphere Registry</button>
-            <button onclick="switchTab('genetics', event)">🧬 Dr. Wu's Lab (Lvl <span id="labLevelNav">1</span>)</button>
-            <button onclick="switchTab('genomeVault', event)">🧪 Genome Vault</button>
-            <button onclick="switchTab('miningScreen', event)">⛏️ Amber Mining Facility</button>
-            <button onclick="switchTab('parkView', event)">🌐 Live Optic Feeds</button>
-            <button onclick="switchTab('stations', event)">🎛️ Stations</button>
-            <button onclick="switchTab('ops', event)">⚙️ Operations</button>
+            <button data-tab="sectors" onclick="switchTab('sectors', event)" class="active">🌴 Climate Sectors</button>
+            <button data-tab="biosphere" onclick="switchTab('biosphere', event)">🦖 Biosphere Registry</button>
+            <button data-tab="genetics" onclick="switchTab('genetics', event)">🧬 Dr. Wu's Lab (Lvl <span id="labLevelNav">1</span>)</button>
+            <button data-tab="genomeVault" onclick="switchTab('genomeVault', event)">🧪 Genome Vault</button>
+            <button data-tab="miningScreen" onclick="switchTab('miningScreen', event)">⛏️ Amber Mining Facility</button>
+            <button data-tab="parkView" onclick="switchTab('parkView', event)">🌐 Live Optic Feeds</button>
+            <button data-tab="stations" onclick="switchTab('stations', event)">🎛️ Stations</button>
+            <button data-tab="ops" onclick="switchTab('ops', event)">⚙️ Operations</button>
         </nav>
     </header>
 
@@ -30,97 +30,97 @@
         </div>
         <div class="card-grid">
             <div class="card">
-                <div class="sector-preview-screen" style="background-image: linear-gradient(rgba(0,0,0,0.2), rgba(0,0,0,0.8)), url('https://images.unsplash.com/photo-1448375240586-882707db888b?q=80&w=600&auto=format&fit=crop');" onclick="openSectorDetail('Zone A: Canopy / Jungle')">
+                <div class="sector-preview-screen" style="background-image: linear-gradient(rgba(0,0,0,0.2), rgba(0,0,0,0.8)), url('https://images.unsplash.com/photo-1448375240586-882707db888b?q=80&w=600&auto=format&fit=crop');" onclick="openSectorDetail('Zone A: Canopy / Jungle')" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}">
                     <span class="sector-tag">ZONE A: CANOPY / JUNGLE</span>
                 </div>
                 <div class="sector-details">
                     <div class="sector-row"><span>Voltage:</span> <span id="zone1Voltage" style="color: var(--neon-cyan);">10,000V</span></div>
                     <div class="sector-actions">
-                        <button class="sector-btn" onclick="boostClimateVoltage(1)">⚡ Boost</button>
+                        <button class="sector-btn" onclick="boostClimateVoltage(1)">⚡ Boost (10 Amber)</button>
                         <button class="sector-btn" onclick="openSectorDetail('Zone A: Canopy / Jungle')">🏡 Paddocks & Census</button>
                     </div>
                 </div>
             </div>
             <div class="card carnivore">
-                <div class="sector-preview-screen" style="background-image: linear-gradient(rgba(0,0,0,0.2), rgba(0,0,0,0.8)), url('https://images.unsplash.com/photo-1509316975850-ff9c5deb0cd9?q=80&w=600&auto=format&fit=crop');" onclick="openSectorDetail('Zone B: Heavy Security Pen')">
+                <div class="sector-preview-screen" style="background-image: linear-gradient(rgba(0,0,0,0.2), rgba(0,0,0,0.8)), url('https://images.unsplash.com/photo-1509316975850-ff9c5deb0cd9?q=80&w=600&auto=format&fit=crop');" onclick="openSectorDetail('Zone B: Heavy Security Pen')" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}">
                     <span class="sector-tag" style="border-color: var(--neon-alert); color: var(--neon-alert);">ZONE B: HEAVY SECURITY PEN</span>
                 </div>
                 <div class="sector-details">
                     <div class="sector-row"><span>Voltage:</span> <span id="zone2Voltage" style="color: var(--neon-cyan);">50,000V</span></div>
                     <div class="sector-actions">
-                        <button class="sector-btn" onclick="boostClimateVoltage(2)">⚡ Boost</button>
+                        <button class="sector-btn" onclick="boostClimateVoltage(2)">⚡ Boost (10 Amber)</button>
                         <button class="sector-btn" onclick="openSectorDetail('Zone B: Heavy Security Pen')">🏡 Paddocks & Census</button>
                     </div>
                 </div>
             </div>
             <div class="card">
-                <div class="sector-preview-screen" style="background-image: linear-gradient(rgba(0,0,0,0.2), rgba(0,0,0,0.8)), url('https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?q=80&w=600&auto=format&fit=crop');" onclick="openSectorDetail('Zone C: Plains / Savannah')">
+                <div class="sector-preview-screen" style="background-image: linear-gradient(rgba(0,0,0,0.2), rgba(0,0,0,0.8)), url('https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?q=80&w=600&auto=format&fit=crop');" onclick="openSectorDetail('Zone C: Plains / Savannah')" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}">
                     <span class="sector-tag">ZONE C: PLAINS / SAVANNAH</span>
                 </div>
                 <div class="sector-details">
                     <div class="sector-row"><span>Voltage:</span> <span id="zone3Voltage" style="color: var(--neon-cyan);">10,000V</span></div>
                     <div class="sector-actions">
-                        <button class="sector-btn" onclick="boostClimateVoltage(3)">⚡ Boost</button>
+                        <button class="sector-btn" onclick="boostClimateVoltage(3)">⚡ Boost (10 Amber)</button>
                         <button class="sector-btn" onclick="openSectorDetail('Zone C: Plains / Savannah')">🏡 Paddocks & Census</button>
                     </div>
                 </div>
             </div>
             <div class="card carnivore">
-                <div class="sector-preview-screen" style="background-image: linear-gradient(rgba(0,0,0,0.2), rgba(0,0,0,0.8)), url('https://images.unsplash.com/photo-1542224566-6e85f2e6772f?q=80&w=600&auto=format&fit=crop');" onclick="openSectorDetail('Zone D: Volcanic Ridge')">
+                <div class="sector-preview-screen" style="background-image: linear-gradient(rgba(0,0,0,0.2), rgba(0,0,0,0.8)), url('https://images.unsplash.com/photo-1542224566-6e85f2e6772f?q=80&w=600&auto=format&fit=crop');" onclick="openSectorDetail('Zone D: Volcanic Ridge')" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}">
                     <span class="sector-tag" style="border-color: var(--neon-alert); color: var(--neon-alert);">ZONE D: VOLCANIC RIDGE</span>
                 </div>
                 <div class="sector-details">
                     <div class="sector-row"><span>Voltage:</span> <span id="zone4Voltage" style="color: var(--neon-cyan);">50,000V</span></div>
                     <div class="sector-actions">
-                        <button class="sector-btn" onclick="boostClimateVoltage(4)">⚡ Boost</button>
+                        <button class="sector-btn" onclick="boostClimateVoltage(4)">⚡ Boost (10 Amber)</button>
                         <button class="sector-btn" onclick="openSectorDetail('Zone D: Volcanic Ridge')">🏡 Paddocks & Census</button>
                     </div>
                 </div>
             </div>
             <div class="card">
-                <div class="sector-preview-screen" style="background-image: linear-gradient(rgba(0,0,0,0.2), rgba(0,0,0,0.8)), url('https://images.unsplash.com/photo-1448375240586-882707db888b?q=80&w=600&auto=format&fit=crop');" onclick="openSectorDetail('Zone E: Wetland Delta')">
+                <div class="sector-preview-screen" style="background-image: linear-gradient(rgba(0,0,0,0.2), rgba(0,0,0,0.8)), url('https://images.unsplash.com/photo-1448375240586-882707db888b?q=80&w=600&auto=format&fit=crop');" onclick="openSectorDetail('Zone E: Wetland Delta')" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}">
                     <span class="sector-tag">ZONE E: WETLAND DELTA</span>
                 </div>
                 <div class="sector-details">
                     <div class="sector-row"><span>Voltage:</span> <span id="zone5Voltage" style="color: var(--neon-cyan);">20,000V</span></div>
                     <div class="sector-actions">
-                        <button class="sector-btn" onclick="boostClimateVoltage(5)">⚡ Boost</button>
+                        <button class="sector-btn" onclick="boostClimateVoltage(5)">⚡ Boost (10 Amber)</button>
                         <button class="sector-btn" onclick="openSectorDetail('Zone E: Wetland Delta')">🏡 Paddocks & Census</button>
                     </div>
                 </div>
             </div>
             <div class="card">
-                <div class="sector-preview-screen" style="background-image: linear-gradient(rgba(0,0,0,0.2), rgba(0,0,0,0.8)), url('https://images.unsplash.com/photo-1509316975850-ff9c5deb0cd9?q=80&w=600&auto=format&fit=crop');" onclick="openSectorDetail('Zone F: Coastal Cliff Aviary')">
+                <div class="sector-preview-screen" style="background-image: linear-gradient(rgba(0,0,0,0.2), rgba(0,0,0,0.8)), url('https://images.unsplash.com/photo-1509316975850-ff9c5deb0cd9?q=80&w=600&auto=format&fit=crop');" onclick="openSectorDetail('Zone F: Coastal Cliff Aviary')" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}">
                     <span class="sector-tag">ZONE F: COASTAL CLIFF AVIARY</span>
                 </div>
                 <div class="sector-details">
                     <div class="sector-row"><span>Voltage:</span> <span id="zone6Voltage" style="color: var(--neon-cyan);">40,000V</span></div>
                     <div class="sector-actions">
-                        <button class="sector-btn" onclick="boostClimateVoltage(6)">⚡ Boost</button>
+                        <button class="sector-btn" onclick="boostClimateVoltage(6)">⚡ Boost (10 Amber)</button>
                         <button class="sector-btn" onclick="openSectorDetail('Zone F: Coastal Cliff Aviary')">🏡 Paddocks & Census</button>
                     </div>
                 </div>
             </div>
             <div class="card" style="border-color: var(--neon-cyan);">
-                <div class="sector-preview-screen" style="background-image: linear-gradient(rgba(0,0,0,0.2), rgba(0,0,0,0.8)), url('https://images.unsplash.com/photo-1518837695005-2083093ee35b?q=80&w=600&auto=format&fit=crop');" onclick="openSectorDetail('Zone G: Deep Water Lagoon')">
+                <div class="sector-preview-screen" style="background-image: linear-gradient(rgba(0,0,0,0.2), rgba(0,0,0,0.8)), url('https://images.unsplash.com/photo-1518837695005-2083093ee35b?q=80&w=600&auto=format&fit=crop');" onclick="openSectorDetail('Zone G: Deep Water Lagoon')" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}">
                     <span class="sector-tag" style="border-color: var(--neon-cyan); color: var(--neon-cyan);">ZONE G: DEEP WATER LAGOON</span>
                 </div>
                 <div class="sector-details">
                     <div class="sector-row"><span>Voltage:</span> <span id="zone7Voltage" style="color: var(--neon-cyan);">35,000V</span></div>
                     <div class="sector-actions">
-                        <button class="sector-btn" onclick="boostClimateVoltage(7)">⚡ Boost</button>
+                        <button class="sector-btn" onclick="boostClimateVoltage(7)">⚡ Boost (10 Amber)</button>
                         <button class="sector-btn" onclick="openSectorDetail('Zone G: Deep Water Lagoon')">🏡 Paddocks & Census</button>
                     </div>
                 </div>
             </div>
             <div class="card" style="border-color: var(--neon-cyan);">
-                <div class="sector-preview-screen" style="background-image: linear-gradient(rgba(0,0,0,0.2), rgba(0,0,0,0.8)), url('https://images.unsplash.com/photo-1517411032315-54ef2cb783bb?q=80&w=600&auto=format&fit=crop');" onclick="openSectorDetail('Zone H: Glacial Tundra')">
+                <div class="sector-preview-screen" style="background-image: linear-gradient(rgba(0,0,0,0.2), rgba(0,0,0,0.8)), url('https://images.unsplash.com/photo-1517411032315-54ef2cb783bb?q=80&w=600&auto=format&fit=crop');" onclick="openSectorDetail('Zone H: Glacial Tundra')" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}">
                     <span class="sector-tag" style="border-color: var(--neon-cyan); color: var(--neon-cyan);">ZONE H: GLACIAL TUNDRA</span>
                 </div>
                 <div class="sector-details">
                     <div class="sector-row"><span>Voltage:</span> <span id="zone8Voltage" style="color: var(--neon-cyan);">45,000V</span></div>
                     <div class="sector-actions">
-                        <button class="sector-btn" onclick="boostClimateVoltage(8)">⚡ Boost</button>
+                        <button class="sector-btn" onclick="boostClimateVoltage(8)">⚡ Boost (10 Amber)</button>
                         <button class="sector-btn" onclick="openSectorDetail('Zone H: Glacial Tundra')">🏡 Paddocks & Census</button>
                     </div>
                 </div>
@@ -156,7 +156,7 @@
             <span id="unlockedBiosphereCount" style="color: var(--neon-cyan);">Discovered & Unlocked: 0 / 50</span>
         </div>
         <p style="font-size: 0.8rem; color: var(--text-main);">
-            Specimens remain locked in the Biosphere Registry until 100% genome completion is achieved in the <span style="color:var(--neon-cyan); cursor:pointer;" onclick="switchTab('genomeVault', event)">Genome Vault</span> via amber mining. Once unlocked, you can hatch and assign them to sectors and paddocks!
+            Specimens remain locked in the Biosphere Registry until 100% genome completion is achieved in the <span style="color:var(--neon-cyan); cursor:pointer;" onclick="switchTab('genomeVault', event)">Genome Vault</span> via amber mining. Once unlocked, a specimen is registered automatically and can be assigned to sectors and paddocks. Incubation will be introduced in a later update.
         </p>
         <div class="card-grid" id="masterRosterGrid"></div>
     </div>
@@ -165,13 +165,13 @@
     <div id="genetics" class="view-panel">
         <div class="panel-header">
             <span>Dr. Henry Wu's Laboratory & Gene-Splicing Terminal</span>
-            <span style="color: var(--neon-amber);">AMBER: <strong id="amberCount">50</strong> 🧬 | DNA: <strong id="dnaCount">120</strong> 🧪 | LAB LEVEL: <strong id="labLevelDisplay">1</strong></span>
+            <span style="color: var(--neon-amber);">AMBER: <strong id="amberCount">250</strong> 🧬 | DNA: <strong id="dnaCount">500</strong> 🧪 | LAB LEVEL: <strong id="labLevelDisplay">1</strong></span>
         </div>
         <div class="wu-container">
             <div class="card" style="padding: 15px; border-color: var(--neon-cyan);">
                 <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--panel-border); padding-bottom: 8px;">
                     <strong style="color: var(--neon-cyan);">🔬 DR. HENRY WU // FACILITY UPGRADE TERMINAL</strong>
-                    <button class="action-btn" style="border-color:var(--neon-green); color:var(--neon-green); padding:4px 10px;" onclick="upgradeLabLevel()">[ UPGRADE LAB LEVEL (Cost: 150 🧬, 200 🧪) ]</button>
+                    <button class="action-btn" style="border-color:var(--neon-green); color:var(--neon-green); padding:4px 10px;" id="labUpgradeButton" onclick="upgradeLabLevel()">[ UPGRADE LAB LEVEL (Cost: 150 🧬, 200 🧪) ]</button>
                 </div>
                 <p style="font-size: 0.75rem; color: var(--text-main); margin-top: 8px;" id="labLevelDesc">
                     Lab Level 1: Gene Splicing is <strong style="color:var(--neon-green);">UNLOCKED</strong>. Hybridization requires Lab Level 3.
@@ -181,27 +181,27 @@
             <div class="wu-grid">
                 <div class="card" id="splicingCard" style="padding: 15px;">
                     <strong style="color: var(--neon-cyan);">🧬 SCALED GENOME SPLICING</strong>
-                    <p style="font-size: 0.75rem; color: var(--text-main); margin: 6px 0;" id="spliceCostLabel">Cost scales by specimen rarity.</p>
+                    <p style="font-size: 0.75rem; color: var(--text-main); margin: 6px 0;" id="spliceCostLabel">Traits are recorded in telemetry; ability effects are planned for a later update.</p>
                     <div style="display:flex; flex-direction:column; gap:8px; margin-top:5px;">
                         <label style="font-size:0.75rem; color:var(--neon-cyan);">Select Target Specimen (Unlocked Only):</label>
                         <select id="wuTargetSelect" class="sector-select" onchange="updateSpliceCostDisplay()"></select>
 
                         <label style="font-size:0.75rem; color:var(--neon-cyan);">Select Splice Trait:</label>
                         <select id="wuTraitSelect" class="sector-select">
-                            <option value="Amphibian Regeneration Matrix">Amphibian Regeneration Matrix (Rapid Health Recovery)</option>
-                            <option value="Cuttlefish Camouflage">Cuttlefish Camouflage (Adaptive Visual Stealth)</option>
-                            <option value="Viper Toxic Gland">Viper Toxic Gland (Enhanced Venom Potency)</option>
-                            <option value="Avian Growth Accelerator">Avian Growth Accelerator (Accelerated Mass)</option>
-                            <option value="Bioluminescent Chromatophores">Bioluminescent Chromatophores (Glowing Night Optic)</option>
+                            <option value="Amphibian Regeneration Matrix">Amphibian Regeneration Matrix</option>
+                            <option value="Cuttlefish Camouflage">Cuttlefish Camouflage</option>
+                            <option value="Viper Toxic Gland">Viper Toxic Gland</option>
+                            <option value="Avian Growth Accelerator">Avian Growth Accelerator</option>
+                            <option value="Bioluminescent Chromatophores">Bioluminescent Chromatophores</option>
                         </select>
 
-                        <button class="sector-btn" style="border-color:var(--neon-cyan); color:var(--neon-cyan); margin-top:5px;" onclick="executeGeneSplice()">[ EXECUTE SPLICING ]</button>
+                        <button class="sector-btn" style="border-color:var(--neon-cyan); color:var(--neon-cyan); margin-top:5px;" id="spliceButton" onclick="executeGeneSplice()">[ EXECUTE SPLICING ]</button>
                     </div>
                 </div>
 
                 <div class="card locked-feature" id="hybridCard" style="padding: 15px;">
                     <strong style="color: var(--neon-alert);">⚠️ EXPERIMENTAL HYBRIDIZATION CHAMBER</strong>
-                    <p style="font-size: 0.75rem; color: var(--text-main); margin: 6px 0;">Combine base dinosaur templates with multi-species genetic donors to synthesize named hybrid species.</p>
+                    <p style="font-size: 0.75rem; color: var(--text-main); margin: 6px 0;">Combine an unlocked base species with two donors to register a named hybrid. Donor abilities are recorded as metadata; simulated effects are planned.</p>
                     <div class="locked-badge" id="hybridLockText">🔒 LOCKED: Requires Lab Level 3 (Current: Level 1)</div>
                     
                     <div style="display: flex; flex-direction: column; gap: 8px; margin-top: 5px;" id="hybridFormControls">
@@ -234,9 +234,9 @@
                             </select>
                         </div>
                         <div style="background:#0a100a; border:1px solid var(--panel-border); padding:6px; font-size:0.75rem; margin-top:4px;">
-                            <span>Projected Hybrid Name:</span> <strong id="hybridNamePreview" style="color:var(--neon-alert);">Indoraptor-Class Alpha</strong>
+                            <span>Projected Hybrid Name:</span> <strong id="hybridNamePreview" style="color:var(--neon-alert);">Select an unlocked base species</strong>
                         </div>
-                        <button class="sector-btn" style="border-color:var(--neon-alert); color:var(--neon-alert); margin-top:5px;" onclick="breedNamedHybrid()">[ SYNTHESIZE NAMED HYBRID (-200 🧬, -300 🧪) ]</button>
+                        <button class="sector-btn" style="border-color:var(--neon-alert); color:var(--neon-alert); margin-top:5px;" id="hybridButton" onclick="breedNamedHybrid()">[ SYNTHESIZE NAMED HYBRID (-200 🧬, -300 🧪) ]</button>
                     </div>
                 </div>
             </div>
@@ -250,7 +250,7 @@
             <span style="color: var(--neon-cyan);">TOTAL UNLOCKED SPECIES: <strong id="vaultCount">0</strong> / 50</span>
         </div>
         <p style="font-size: 0.8rem; color: var(--text-main);">
-            Mine amber in the <span style="color:var(--neon-amber); cursor:pointer;" onclick="switchTab('miningScreen', event)">Amber Mining Facility</span> to collect DNA shards. Reaching 100% completion unlocks the specimen in the <span style="color:var(--neon-green); cursor:pointer;" onclick="switchTab('biosphere', event)">Biosphere Registry</span> for hatching!
+            Mine amber in the <span style="color:var(--neon-amber); cursor:pointer;" onclick="switchTab('miningScreen', event)">Amber Mining Facility</span> to collect DNA shards. Reaching 100% completion unlocks the specimen in the <span style="color:var(--neon-green); cursor:pointer;" onclick="switchTab('biosphere', event)">Biosphere Registry</span> for park assignment.
         </p>
         <div class="card-grid" id="genomeVaultGrid"></div>
     </div>
@@ -260,12 +260,12 @@
         <div class="panel-header">
             <span>InGen Fossil Extraction & Amber Mining Facility</span>
             <div>
-                <span style="color: var(--neon-amber); margin-right: 15px;">AMBER: <strong id="miningAmberCount">50</strong> 🧬</span>
-                <span style="color: var(--neon-cyan);">DNA: <strong id="miningDnaCount">120</strong> 🧪</span>
+                <span style="color: var(--neon-amber); margin-right: 15px;">AMBER: <strong id="miningAmberCount">250</strong> 🧬</span>
+                <span style="color: var(--neon-cyan);">DNA: <strong id="miningDnaCount">500</strong> 🧪</span>
             </div>
         </div>
 
-        <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 15px; flex: 1;">
+        <div class="split-layout" style="display: grid; grid-template-columns: minmax(0,2fr) minmax(0,1fr); gap: 15px; flex: 1;">
             <div class="card" style="padding: 15px; display: flex; flex-direction: column; gap: 10px;">
                 <div style="display: flex; justify-content: space-between; align-items: center;">
                     <strong style="color: var(--neon-amber);">⚡ PRECISION EXTRACTION DRILL // LEVEL <span id="drillLevelText">1</span></strong>
@@ -278,11 +278,11 @@
                     Drill heats up rapidly! Click nodes to extract shards directly into your Genome Vault.
                 </p>
                 <div style="background: #020408; border: 1px solid rgba(255,170,0,0.3); flex: 1; min-height: 280px; display:flex; flex-direction:column; align-items:center; justify-content:center; position: relative; overflow: hidden;">
-                    <canvas id="miningCanvas" width="650" height="300" style="cursor: crosshair; display: block; width: 100%; height: 100%;"></canvas>
+                    <canvas id="miningCanvas" width="650" height="300" style="cursor: crosshair; display: block; width: 100%; height: auto;"></canvas>
                 </div>
                 <div style="display: flex; gap: 10px;">
-                    <button class="action-btn" style="border-color: var(--neon-amber); color: var(--neon-amber); flex: 1;" onclick="startMiningDrill()">[ ENGAGE EXTRACTION DRILL ]</button>
-                    <button class="action-btn" style="border-color: var(--neon-alert); color: var(--neon-alert);" onclick="coolDownDrill()">[ THERMAL FLUSH ]</button>
+                    <button class="action-btn" style="border-color: var(--neon-amber); color: var(--neon-amber); flex: 1;" id="drillStartButton" onclick="startMiningDrill()">[ ENGAGE EXTRACTION DRILL ]</button>
+                    <button class="action-btn" style="border-color: var(--neon-alert); color: var(--neon-alert);" id="flushButton" onclick="coolDownDrill()">[ THERMAL FLUSH ]</button>
                 </div>
             </div>
 
@@ -298,10 +298,10 @@
                     <div>Payload Multiplier: <strong id="tierPayload" style="color:var(--neon-cyan);">1.0x</strong></div>
                 </div>
 
-                <button class="sector-btn" style="border-color: var(--neon-green); color: var(--neon-green);" onclick="upgradeDrillRig()">[ UPGRADE RIG LEVEL (Cost: 100 🧬) ]</button>
+                <button class="sector-btn" style="border-color: var(--neon-green); color: var(--neon-green);" id="rigUpgradeButton" onclick="upgradeDrillRig()">[ UPGRADE RIG LEVEL (Cost: 100 🧬) ]</button>
 
                 <div style="margin-top: auto; background: #0a100a; border: 1px solid var(--panel-border); padding: 10px; font-size: 0.75rem; font-family: monospace;">
-                    <span style="color: var(--neon-amber);">[DISCOVERY SYNC]:</span> Completing vaults unlocks hatchable specimens.
+                    <span style="color: var(--neon-amber);">[DISCOVERY SYNC]:</span> Completing vaults registers specimens for park assignment.
                 </div>
             </div>
         </div>
@@ -313,10 +313,10 @@
             <span id="activeFeedTitle">Isla Nublar Live Optics // Zone A: Canopy</span>
             <span style="color: var(--neon-green);" id="opticLiveBadge">● SECTOR CAM ACTIVE [HD-OPTIC]</span>
         </div>
-        <div style="display: grid; grid-template-columns: 1fr 340px; gap: 15px; flex: 1;">
+        <div class="split-layout" style="display: grid; grid-template-columns: minmax(0,1fr) 340px; gap: 15px; flex: 1;">
             <div class="card" style="padding: 12px; display: flex; flex-direction: column; gap: 10px;">
                 <div style="background: #020408; border: 1px solid var(--panel-border); flex: 1; display: flex; justify-content: center; align-items: center; position: relative; min-height: 320px; overflow: hidden;">
-                    <canvas id="uniqueOpticCanvas" width="600" height="350" style="width: 100%; height: 100%; display: block;"></canvas>
+                    <canvas id="uniqueOpticCanvas" width="600" height="350" style="width: 100%; height: auto; display: block;"></canvas>
                 </div>
                 <div style="display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px;" id="feedSelectorButtons"></div>
             </div>
@@ -362,15 +362,15 @@
             <div class="card">
                 <div style="padding: 10px; border-bottom: 1px solid var(--panel-border); color: var(--neon-cyan);"><strong>RAY ARNOLD: POWER GRID</strong></div>
                 <div class="sector-details">
-                    <div>Climate Grid Load: <strong style="color:var(--neon-green);">160 MW (Stable)</strong></div>
-                    <button class="sector-btn" onclick="logMessage('Arnold: Balancing power across climate zones.')">Balance Grid</button>
+                    <div>Climate Grid Load: <strong id="gridLoad" style="color:var(--neon-green);">160 MW (simulated)</strong></div>
+                    <button class="sector-btn" onclick="balanceGrid()">Balance Grid</button>
                 </div>
             </div>
             <div class="card">
                 <div style="padding: 10px; border-bottom: 1px solid var(--panel-border); color: var(--neon-alert);"><strong>ROBERT MULDOON: SECURITY</strong></div>
                 <div class="sector-details">
                     <div>Perimeter Turrets: <strong style="color:var(--neon-green);">ARMED</strong></div>
-                    <button class="sector-btn" onclick="logMessage('Muldoon: Monitoring individualized optic cameras.')">Scan Perimeters</button>
+                    <button class="sector-btn" onclick="scanPerimeters()">Scan Perimeters</button>
                 </div>
             </div>
             <div class="card">
@@ -398,18 +398,28 @@
             <span>Master Operations Desk</span>
             <span style="color: var(--neon-alert);">Emergency Protocol</span>
         </div>
-        <p style="font-size: 0.9rem;">Emergency controls and facility protocols.</p>
+        <p style="font-size: 0.9rem;">Emergency alert control and local game backups. Emergency alerts are currently logged; dynamic incidents are planned.</p>
         <button class="action-btn" style="border-color: var(--neon-alert); color: var(--neon-alert); background: rgba(255,51,102,0.1);" onclick="logMessage('WARNING: Facility Alert Triggered!')">⚠️ Trigger Facility Alert</button>
+        <div class="card" style="padding:15px;gap:10px;">
+            <strong style="color:var(--neon-cyan);">PARK SAVE &amp; BACKUP</strong>
+            <p>Progress saves automatically in this browser. Export a backup before clearing browser data or switching devices.</p>
+            <p>Amber: <strong id="opsAmberCount">250</strong> | DNA: <strong id="opsDnaCount">500</strong></p>
+            <div class="sector-actions">
+                <button class="action-btn" onclick="saveGame()">Save now</button>
+                <button class="action-btn" onclick="exportGame()">Export save</button>
+                <button class="action-btn" onclick="document.getElementById('importSaveFile').click()">Import save</button>
+                <input type="file" id="importSaveFile" accept=".json,application/json" hidden onchange="importGame(this.files[0])">
+            </div>
+        </div>
     </div>
 
     <!-- SYSTEM LOG -->
     <div class="log-container">
-        <small style="color: var(--neon-cyan);">SYSTEM EVENT LOG:</small>
-        <div id="logOutput" class="log-box">[SYS_INIT] Terminal v8.7 online. Optic feeds dynamically sync with sector assignments.</div>
+        <small style="color: var(--neon-cyan);">SYSTEM EVENT LOG: <span id="saveStatus" role="status" style="color:var(--neon-green);margin-left:10px;">Loading save…</span></small>
+        <div id="logOutput" class="log-box" role="log" aria-live="polite">[SYS_INIT] Terminal v8.8 online. Optic feeds dynamically sync with sector assignments.</div>
     </div>
 
-    <script type="module" src="js/security.js"></script>
-    <script type="module" src="js/genetics.js"></script>
+    <script src="js/park-state.js"></script>
     <script src="js/core.js"></script>
 </body>
 </html>

@@ -1,4 +1,4 @@
-// v9.1 — deterministic, local 3D habitats. The current animal artwork is
+// v9.1.1 — deterministic, local 3D habitats and obstruction-aware optics. The current animal artwork is
 // placed on depth-tested billboards; articulated meshes are a later upgrade.
 const Habitat3D = (() => {
     const profiles = [
@@ -118,14 +118,20 @@ const Habitat3D = (() => {
         const nearPool=(x,z,margin=1)=>pool&&Math.hypot((x-pool[0])/pool[2],(z-pool[1])/pool[3])<margin;
         const isPath=(x,z)=>Math.hypot(x-3,z-3)<11;
         for(let i=0;i<p.trees;i++){
-            const a=(i/p.trees)*Math.PI*2+rnd()*.25, r=16+rnd()*8,x=Math.cos(a)*r,z=Math.sin(a)*r;
+            const a=(i/p.trees)*Math.PI*2+rnd()*.25, randomRadius=19+rnd()*6;
+            const size=(index===0?5.5:index===7?3.8:3.4)+rnd()*3.2;
+            // Reserve a genuinely open inner clearing, including the reach of
+            // the canopy (not just the trunk). The outer forest is still visible.
+            const r=Math.max(randomRadius,15.7+size*.98),x=3+Math.cos(a)*r,z=3+Math.sin(a)*r;
             if(nearPool(x,z,1.2))continue;
-            tree(x,z,(index===0?5.5:index===7?3.8:3.4)+rnd()*3.2);
+            tree(x,z,size);
         }
         for(let i=0;i<(underwater?95:80);i++){
             const x=(rnd()-.5)*48,z=(rnd()-.5)*48;
-            if(!underwater&&(nearPool(x,z,1.15)||isPath(x,z)))continue;
-            rock(x,z,.35+rnd()*(index===3?3.2:1.55),index===3?[0x474748,0x69605b,0x8f7767][i%3]:p.detail);
+            const size=.35+rnd()*(index===3?3.2:1.55);
+            if(!underwater&&(nearPool(x,z,1.15)||Math.hypot(x-3,z-3)<15.2+size*1.3))continue;
+            if(underwater&&size>.65&&Math.hypot(x-3,z-3)<14.8+size)continue;
+            rock(x,z,size,index===3?[0x474748,0x69605b,0x8f7767][i%3]:p.detail);
         }
         for(let i=0;i<(index===0?650:index===2?540:index===4?580:underwater?400:index===7?120:230);i++){
             const x=(rnd()-.5)*48,z=(rnd()-.5)*48;
@@ -176,14 +182,23 @@ const Habitat3D = (() => {
                 shape('box',0,fenceH,i,extent*2,.045,.045,rail);
             }
         }
-        for(const b of Object.values(bank)){
+        // Cache conservative world-space bounds for camera line-of-sight tests.
+        // Grass/reeds are intentionally omitted (too narrow to hide a specimen).
+        const obstacles=[];
+        for(const [kind,b] of Object.entries(bank)){
             if(!b.items.length){b.geometry.dispose();continue;}
             const batch=new T.InstancedMesh(b.geometry,new T.MeshStandardMaterial({roughness:.84}),b.items.length);
-            const dummy=new T.Object3D();
+            const dummy=new T.Object3D();b.geometry.computeBoundingBox();
             b.items.forEach((item,i)=>{
                 dummy.position.set(item.x,item.y,item.z);dummy.scale.set(item.sx,item.sy,item.sz);
                 dummy.rotation.set(item.rx,item.ry,item.rz);dummy.updateMatrix();
                 batch.setMatrixAt(i,dummy.matrix);batch.setColorAt(i,new T.Color(item.color));
+                if(kind!=='cone'||Math.max(item.sx,item.sz)>=.3){
+                    if(kind!=='rock'||Math.max(item.sx,item.sy,item.sz)>=.55){
+                        const bounds=b.geometry.boundingBox.clone().applyMatrix4(dummy.matrix).expandByScalar(.12);
+                        obstacles.push(bounds);
+                    }
+                }
             });
             batch.instanceMatrix.needsUpdate=true;
             batch.instanceColor.needsUpdate=true;scene.add(batch);
@@ -206,7 +221,7 @@ const Habitat3D = (() => {
                 ripple.scale.setScalar(size);scene.add(ripple);ripples.push({mesh:ripple,size,phase:rnd()*6.28});
             }
         }
-        return {scene,hemi,sun,ripples,profile:index};
+        return {scene,hemi,sun,ripples,obstacles,profile:index};
     }
     function disposeScene(scene) {
         const geometries=new Set(),materials=new Set(),textures=new Set();
@@ -223,6 +238,126 @@ const Habitat3D = (() => {
         for(const geo of geometries)geo.dispose();
     }
     const bodySizes={longneck:9,trex:6.8,ceratopsian:5.6,stegosaur:5.5,ankylosaur:4.6,hadrosaur:5.2,spinosaurus:7,baryonyx:5.7,pterosaur:5.3,aquatic:8,raptor:3.5,frilled_raptor:3.6,flocky:3.4,tundra:5.6,small_flyer:2.8,tiny_ceratopsian:2.8,swarm:2.4};
+    // Alpha bounds measured from the original 362 x 362 cells. Add two pixels
+    // of transparent margin, crop unused space, and preserve natural proportions.
+    const inkBounds=[[13,11,351,349],[4,109,356,323],[3,96,359,313],[3,97,357,314],[6,75,357,286],[4,63,356,306],[5,120,358,277],[8,44,354,324],[6,100,360,265],[13,40,353,335],[4,99,358,285],[3,65,356,290]];
+    function specimenFrame(type,cell,lifeStage,pose) {
+        const [x0,y0,x1,y1]=inkBounds[cell]||inkBounds[1];
+        const left=Math.max(0,x0-2),top=Math.max(0,y0-2),right=Math.min(362,x1+2),bottom=Math.min(362,y1+2);
+        const w=right-left,h=bottom-top;
+        const size=(bodySizes[type]||4)*(lifeStage==='Adult'?1:lifeStage==='Adolescent'?.73:.47);
+        return {u0:left/362,v0:top/362,u1:right/362,v1:bottom/362,
+            width:size*w/Math.max(w,h),height:size*h/Math.max(w,h),anchor:(pose.airborne||pose.aquatic)? .5 : .015};
+    }
+    const radians=Math.PI/180, trackingFov=48, axes=['x','y','z'];
+    // Conservative segment vs. AABB slab test. Includes the starting camera point
+    // so the camera cannot sit inside a trunk, rock, canopy, or structure.
+    function intersectsSegment(box,a,b) {
+        let low=0,high=1;
+        for(const key of axes){
+            const delta=b[key]-a[key],min=box.min[key],max=box.max[key];
+            if(Math.abs(delta)<1e-9){if(a[key]<min||a[key]>max)return false;continue;}
+            let t0=(min-a[key])/delta,t1=(max-a[key])/delta;
+            if(t0>t1)[t0,t1]=[t1,t0];
+            low=Math.max(low,t0);high=Math.min(high,t1);
+            if(low>high)return false;
+        }
+        return high>=0&&low<=1;
+    }
+    function rayClear(world,from,to){
+        for(const box of world.obstacles)if(intersectsSegment(box,from,to))return false;
+        // Account for terrain between the two points (not the transparent water surface).
+        const steps=Math.max(2,Math.ceil(Math.hypot(to.x-from.x,to.z-from.z)/2));
+        for(let i=0;i<=steps;i++){
+            const t=i/steps,x=from.x+(to.x-from.x)*t,z=from.z+(to.z-from.z)*t,y=from.y+(to.y-from.y)*t;
+            if(y<groundHeight(world.profile,x,z)+.05)return false;
+        }
+        return true;
+    }
+    function cameraAim(T,focus){
+        return new T.Vector3(focus.pose.x,focus.pose.y+focus.height*(.5-focus.anchor),focus.pose.z);
+    }
+    // Approximate the visible billboard footprint using the actual viewing basis.
+    // Test center and four inset corners, not just a single ray to the animal.
+    function billboardBasis(T,focus,position,aim){
+        const right=new T.Vector3(position.z-aim.z,0,aim.x-position.x);
+        if(right.lengthSq()<1e-8)right.set(1,0,0);else right.normalize();
+        const forward=aim.clone().sub(position).normalize(),up=right.clone().cross(forward).normalize();
+        const center=new T.Vector3(focus.pose.x,focus.pose.y,focus.pose.z).addScaledVector(up,focus.height*(.5-focus.anchor));
+        return {right,forward,up,center};
+    }
+    function footprint(T,focus,position,aim){
+        const {right,up,center}=billboardBasis(T,focus,position,aim),points=[center];
+        for(const x of [-.36,.36])for(const y of [-.32,.32])points.push(center.clone().addScaledVector(right,focus.width*x).addScaledVector(up,focus.height*y));
+        return points;
+    }
+    function screenFrame(T,focus,position,aim,aspect,fov=trackingFov){
+        const {right,forward,up,center}=billboardBasis(T,focus,position,aim);
+        const tan=Math.tan(fov*radians/2);
+        let left=Infinity,rightEdge=-Infinity,bottom=Infinity,top=-Infinity;
+        for(const x of [-.5,.5])for(const y of [-.5,.5]){
+            const v=center.clone().addScaledVector(right,focus.width*x).addScaledVector(up,focus.height*y).sub(position);
+            const depth=v.dot(forward);
+            if(depth<=.1)return {left:-Infinity,right:Infinity,bottom:-Infinity,top:Infinity};
+            const u=v.dot(right)/(depth*tan*aspect),w=v.dot(up)/(depth*tan);
+            left=Math.min(left,u);rightEdge=Math.max(rightEdge,u);bottom=Math.min(bottom,w);top=Math.max(top,w);
+        }
+        return {left,right:rightEdge,bottom,top};
+    }
+    function visibility(T,world,focus,position,aim){
+        if(world.obstacles.some(box=>box.containsPoint(position)))return 0;
+        return footprint(T,focus,position,aim).reduce((sum,point)=>sum+(rayClear(world,position,point)?1:0),0);
+    }
+    function resolveSpecimenCamera(T,world,focus,preferred,zoom,mode,aspect=16/9,lastAngle=null){
+        const aim=cameraAim(T,focus),water=world.profile===6;
+        const tan=Math.tan(trackingFov*radians/2);
+        const wide=mode==='orbit'?1.14:1;
+        const fit=Math.max(2.2,focus.height/(2*tan*.82),focus.width/(2*tan*aspect*.88));
+        const desired=Math.max(fit,wide*Math.max(3.2,focus.height/(2*tan*.61),focus.width/(2*tan*aspect*.68))/zoom);
+        const distances=[...new Set([desired,Math.max(fit,desired*.82),fit])];
+        const angles=[];
+        if(Number.isFinite(lastAngle))angles.push(lastAngle);
+        for(const offset of [0,.35,-.35,.70,-.70,1.05,-1.05,1.57,-1.57,2.09,-2.09,2.62,-2.62,Math.PI]){
+            angles.push(preferred+offset);
+        }
+        const uniqueAngles=[...new Set(angles)];
+        const preferredPitch=mode==='orbit'?.27:.16;
+        let best=null;
+        function candidate(angle,distance,pitch){
+            const h=distance*Math.cos(pitch),x=aim.x+Math.sin(angle)*h,z=aim.z+Math.cos(angle)*h;
+            let y=Math.max(aim.y+distance*Math.sin(pitch),groundHeight(world.profile,x,z)+.9);
+            if(water)y=Math.min(6.5,y);
+            else if(world.profile===5)y=Math.min(10.25,y);
+            const position=new T.Vector3(x,y,z);
+            if(Math.max(Math.abs(x),Math.abs(z))>extent-.55||world.obstacles.some(box=>box.containsPoint(position)))return null;
+            const bounds=screenFrame(T,focus,position,aim,aspect);
+            if(bounds.left<-.95||bounds.right>.95||bounds.bottom<-.90||bounds.top>.90)return null;
+            const score=visibility(T,world,focus,position,aim);
+            const result={position,aim,angle,score,adjusted:Math.abs(angle-preferred)>.01||distance<desired-.01||pitch!==preferredPitch};
+            if(!best||score>best.score)best=result;
+            return result;
+        }
+        // First choose a camera within the normal eye-level/pitch range; then
+        // try an elevated angle. The closest clear candidate preserves control.
+        for(const pitch of [preferredPitch,.42,.64]){
+            for(const angle of uniqueAngles)for(const d of distances){
+                const result=candidate(angle,d,pitch);
+                if(result?.score===5)return result;
+            }
+        }
+        // Last resort: preserve the best partial view rather than forcing the
+        // creature to render through walls. Report limited visibility explicitly.
+        if(best)return best;
+        const position=new T.Vector3(aim.x,water?6.5:Math.max(14,aim.y+7),aim.z+.01);
+        return {position,aim,angle:preferred,score:0,adjusted:true};
+    }
+    function wideCamera(T,world,mode,zoom){
+        const water=world.profile===6;
+        const position=mode==='overview'?
+            new T.Vector3(12,water?17:41,17):
+            new T.Vector3(water?3:15,water?5.7:23,water?20:23);
+        return {position,aim:new T.Vector3(3,water?-.4:1.2,3),fov:Math.max(29,Math.min(68,trackingFov/zoom))};
+    }
     let view=null,unavailable=false, cameraMode='tracking',yaw=.72,zoom=1,night=false;
     function showFallback(message){
         unavailable=true;
@@ -233,6 +368,7 @@ const Habitat3D = (() => {
         if(select){select.value='artwork';for(const option of Array.from(select.options||[]))if(option.value==='3d')option.disabled=true;}
         const controls=document.getElementById('habitatCameraControls');if(controls)controls.disabled=true;
         const hud=document.getElementById('habitatHUD');if(hud)hud.hidden=true;
+        const marker=document.getElementById('habitatTargetMarker');if(marker)marker.hidden=true;
     }
     function initialize(){
         const T=window.THREE,canvas=document.getElementById('habitatCanvas');
@@ -248,13 +384,13 @@ const Habitat3D = (() => {
             canvas.setPointerCapture(e.pointerId);view.dragX=e.clientX;
         });
         canvas.addEventListener('pointermove',e=>{
-            if(cameraMode==='orbit'&&view.dragX!==undefined){yaw+=(view.dragX-e.clientX)*.008;view.dragX=e.clientX;}
+            if(cameraMode==='orbit'&&view.dragX!==undefined){yaw+=(view.dragX-e.clientX)*.008;view.dragX=e.clientX;view.lastAngle=null;}
         });
         for(const event of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(event,()=>{view.dragX=undefined;});
     }
     function unloadHabitat(){
         if(!view?.world)return;
-        disposeScene(view.world.scene);view.world=null;view.key=null;view.creatures.clear();
+        disposeScene(view.world.scene);view.world=null;view.key=null;view.creatures.clear();view.lastAngle=null;view.cameraKey=null;
         view.renderer.renderLists.dispose();
     }
     function addCreature(a,s){
@@ -262,7 +398,7 @@ const Habitat3D = (() => {
         const shadow=new T.Mesh(new T.CircleGeometry(1,30),new T.MeshBasicMaterial({color:0x0b1817,transparent:true,opacity:.22,depthWrite:false}));
         shadow.rotation.x=-Math.PI/2;world.scene.add(shadow);
         const mat=new T.SpriteMaterial({transparent:true,alphaTest:.1,depthWrite:false,color:0xffffff});
-        const sprite=new T.Sprite(mat);sprite.center.set(.5,.18);sprite.visible=false;world.scene.add(sprite);
+        const sprite=new T.Sprite(mat);sprite.center.set(.5,.015);sprite.visible=false;world.scene.add(sprite);
         const entity={sprite,shadow,cell:spriteCells[s.type]??1};
         view.creatures.set(a.id,entity);return entity;
     }
@@ -291,37 +427,63 @@ const Habitat3D = (() => {
             for(const a of residents){
                 const s=speciesFor(a.speciesId);if(!s)continue;
                 const e=view.creatures.get(a.id)||addCreature(a,s),pose=specimenPose(a,s.type,index,seconds);
+                const frame=specimenFrame(s.type,e.cell,stage(a),pose);
                 if(!e.sprite.material.map && animalAtlas?.complete && animalAtlas.naturalWidth){
                     const map=new T.Texture(animalAtlas);map.colorSpace=T.SRGBColorSpace;
-                    // Half-texel inset avoids bleeding between neighboring atlas cells.
-                    const dx=.5/animalAtlas.naturalWidth,dy=.5/animalAtlas.naturalHeight;
-                    map.repeat.set(.25-2*dx,1/3-2*dy);
-                    map.offset.set((e.cell%4)/4+dx,1-(Math.floor(e.cell/4)+1)/3+dy);
+                    // Tight alpha crop; no neighboring cell bleeding at lower zoom.
+                    map.repeat.set((frame.u1-frame.u0)/4,(frame.v1-frame.v0)/3);
+                    map.offset.set((e.cell%4+frame.u0)/4,1-(Math.floor(e.cell/4)+frame.v1)/3);
+                    map.generateMipmaps=false;map.minFilter=T.LinearFilter;
                     map.needsUpdate=true;e.sprite.material.map=map;e.sprite.material.needsUpdate=true;e.sprite.visible=true;
                 }
-                const size=(bodySizes[s.type]||4)*(stage(a)==='Adult'?1:stage(a)==='Adolescent'?.73:.47);
-                e.sprite.scale.set(size,size,1);e.sprite.position.set(pose.x,pose.y,pose.z);
+                e.sprite.center.set(.5,frame.anchor);
+                e.sprite.scale.set(frame.width,frame.height,1);e.sprite.position.set(pose.x,pose.y,pose.z);
                 e.sprite.material.color.set(a.trait==='Bioluminescent Chromatophores'?0xb3ffe4:0xffffff);
                 e.shadow.visible=!pose.aquatic&&!pose.airborne;
                 e.shadow.position.set(pose.x,groundHeight(index,pose.x,pose.z)+.045,pose.z);
-                e.shadow.scale.set(size*.35,size*.14,1);
-                if(a.id===target.id)focus={pose,size};
+                e.shadow.scale.set(frame.width*.33,frame.width*.14,1);
+                if(a.id===target.id)focus={pose,width:frame.width,height:frame.height,anchor:frame.anchor};
             }
-            const {pose,size}=focus||{pose:{x:3,y:0,z:3},size:4};
-            const water=index===6;
-            const center=new T.Vector3(pose.x,pose.y+size*.3,pose.z);
-            if(cameraMode==='tracking'){
-                const d=(size*1.9+7)/zoom;
-                camera.position.set(center.x+Math.sin(yaw)*d,water?Math.min(5.8,center.y+1.7):center.y+Math.max(2,d*.26),center.z+Math.cos(yaw)*d);
-                camera.lookAt(center);
-            }else if(cameraMode==='orbit'){
-                const d=(size*2+12)/zoom;
-                camera.position.set(center.x+Math.sin(yaw)*d,water?Math.min(5.8,center.y+2):center.y+d*.42,center.z+Math.cos(yaw)*d);
-                camera.lookAt(center);
-            }else if(cameraMode==='overview'){
-                camera.position.set(15/zoom,water?15/zoom:36/zoom,22/zoom);camera.lookAt(0,water?-2:0,0);
-            }else{
-                camera.position.set(17/zoom,water?3.7:13/zoom,23/zoom);camera.lookAt(0,water?-1:0,0);
+            focus=focus||{pose:{x:3,y:0,z:3},width:4,height:4,anchor:.015};
+            const {pose}=focus,keyForCamera=key+'|'+target.id+'|'+cameraMode;
+            const sameCamera=view.cameraKey===keyForCamera;
+            if(!sameCamera){view.lastAngle=null;view.cameraKey=keyForCamera;}
+            let cameraResult, cameraInfo='';
+            if(cameraMode==='tracking'||cameraMode==='orbit'){
+                cameraResult=resolveSpecimenCamera(T,view.world,focus,yaw,zoom,cameraMode,camera.aspect,view.lastAngle);
+                view.lastAngle=cameraResult.angle;
+                // Smooth camera motion only if the intermediate pose is also
+                // safe and fully framed. Never interpolate blindly through foliage.
+                if(sameCamera&&cameraResult.score===5){
+                    const eased=camera.position.clone().lerp(cameraResult.position,.32);
+                    const bounds=screenFrame(T,focus,eased,cameraResult.aim,camera.aspect);
+                    if(bounds.left>=-.95&&bounds.right<=.95&&bounds.bottom>=-.90&&bounds.top<=.90&&
+                        Math.max(Math.abs(eased.x),Math.abs(eased.z))<extent-.55&&
+                        (index!==6||eased.y<=6.5)&&(index!==5||eased.y<=10.25)&&
+                        visibility(T,view.world,focus,eased,cameraResult.aim)===5)cameraResult.position=eased;
+                }
+                cameraInfo=cameraResult.score<5?' · LIMITED VIEW':cameraResult.adjusted?' · ADJUSTED ANGLE':' · AUTO-FRAMED';
+            }else {
+                cameraResult=wideCamera(T,view.world,cameraMode,zoom);
+                view.lastAngle=null;
+            }
+            camera.position.copy(cameraResult.position);
+            camera.lookAt(cameraResult.aim);
+            const fov=cameraResult.fov??trackingFov;
+            if(camera.fov!==fov){camera.fov=fov;camera.updateProjectionMatrix();}
+            camera.updateMatrixWorld();
+            const marker=document.getElementById('habitatTargetMarker');
+            if(marker){
+                if(cameraMode==='fixed'||cameraMode==='overview'){
+                    const bounds=screenFrame(T,focus,camera.position,cameraResult.aim,camera.aspect,camera.fov);
+                    marker.hidden=bounds.left<-.98||bounds.right>.98||bounds.bottom<-.98||bounds.top>.98;
+                    if(!marker.hidden){
+                        marker.style.left=(50+25*(bounds.left+bounds.right))+'%';
+                        marker.style.top=(50-25*(bounds.bottom+bounds.top))+'%';
+                        marker.style.width=(1.5+50*(bounds.right-bounds.left))+'%';
+                        marker.style.height=(1.5+50*(bounds.top-bounds.bottom))+'%';
+                    }
+                }else marker.hidden=true;
             }
             for(const ripple of view.world.ripples){
                 ripple.mesh.scale.setScalar(ripple.size*(.9+.14*Math.sin(seconds*1.3+ripple.phase)));
@@ -331,7 +493,7 @@ const Habitat3D = (() => {
             view.world.sun.intensity=night?.18:2.3;
             canvas.classList.toggle('night-optics',night);
             renderer.render(view.world.scene,camera);
-            setStatus('habitatRendererStatus',profiles[index].name+' · '+residents.length+' resident'+(residents.length===1?'':'s')+' · '+(night?'LOW-LIGHT SIM':'3D CAMERA'));
+            setStatus('habitatRendererStatus',profiles[index].name+' · '+residents.length+' resident'+(residents.length===1?'':'s')+' · '+(night?'LOW-LIGHT SIM':'3D CAMERA')+cameraInfo);
             setStatus('habitatActivity',pose.activity||'OBSERVING');
             return true;
         }catch(error){
@@ -340,9 +502,9 @@ const Habitat3D = (() => {
             return false;
         }
     }
-    function setCamera(mode){if(['tracking','fixed','orbit','overview'].includes(mode))cameraMode=mode;}
-    function rotate(step){yaw+=step;cameraMode='orbit';const select=document.getElementById('habitatCameraMode');if(select)select.value='orbit';}
-    function setZoom(value){const n=Number(value);if(Number.isFinite(n))zoom=Math.max(.7,Math.min(1.65,n));}
+    function setCamera(mode){if(['tracking','fixed','orbit','overview'].includes(mode)){cameraMode=mode;if(view)view.lastAngle=null;}}
+    function rotate(step){yaw+=step;cameraMode='orbit';if(view)view.lastAngle=null;const select=document.getElementById('habitatCameraMode');if(select)select.value='orbit';}
+    function setZoom(value){const n=Number(value);if(Number.isFinite(n)){zoom=Math.max(.7,Math.min(1.65,n));if(view)view.lastAngle=null;}}
     function setNight(enabled){night=Boolean(enabled);}
-    return {profiles,seedOf,groundHeight,specimenPose,createScene,disposeScene,draw,unloadHabitat,setCamera,rotate,setZoom,setNight};
+    return {profiles,seedOf,groundHeight,specimenPose,specimenFrame,createScene,disposeScene,resolveSpecimenCamera,visibility,rayClear,cameraAim,screenFrame,wideCamera,draw,unloadHabitat,setCamera,rotate,setZoom,setNight};
 })();

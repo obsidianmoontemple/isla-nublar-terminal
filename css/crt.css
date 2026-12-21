@@ -20,3 +20,10 @@ body::after {
     z-index: 99998;
     pointer-events: none;
 }
+
+/* Preserve the terminal aesthetic, but don't bury the optics in scanlines. */
+body:has(#parkView.active)::before {
+    background:linear-gradient(rgba(18,16,16,0) 50%,rgba(0,0,0,.09) 50%),linear-gradient(90deg,rgba(255,0,0,.015),rgba(0,255,0,.005),rgba(0,0,255,.015));
+    background-size:100% 3px,3px 100%;
+}
+body:has(#parkView.active)::after {background:radial-gradient(circle at 50% 50%,transparent 0%,rgba(0,0,0,.16) 95%);}

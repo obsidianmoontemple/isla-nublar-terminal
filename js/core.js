@@ -108,6 +108,7 @@ function switchTab(tabId, event) {
     if (tabId !== 'miningScreen') stopMiningSession('Mining paused: leaving facility.');
     if (animationFrameId !== null) cancelAnimationFrame(animationFrameId);
     animationFrameId = null;
+    if (tabId !== 'parkView') Habitat3D.unloadHabitat();
     document.querySelectorAll('.view-panel').forEach(p => p.classList.remove('active'));
     document.querySelectorAll('nav button').forEach(b => {
         const active = b.dataset.tab === tabId || (tabId === 'sectorDetailView' && b.dataset.tab === 'sectors');
@@ -151,7 +152,7 @@ function initApp() {
     initMiningCanvas();
     refreshGameUI();
     switchTab('sectors');
-    logMessage(restored ? 'Saved park restored. Terminal v9.0 online.' : 'Terminal v9.0 online.');
+    logMessage(restored ? 'Saved park restored. Terminal v9.1 online.' : 'Terminal v9.1 online.');
     startBiosphereClock();
     document.addEventListener('visibilitychange', () => {
         if (document.hidden) stopMiningSession('Mining session ended while terminal was hidden.');
@@ -419,17 +420,41 @@ function reassignSectorFromTelemetry(newSector) {
 
 function reassignPaddockFromTelemetry(pad) {const a=activeAnimal();if(a)moveAnimal(a,a.zone,pad);}
 
-// CRYSTAL-CLEAR OPTIC FEED RENDERER WITH SHARP CANVASES
+// Live optics: an optional true 3D habitat plus a separate 2D fallback canvas.
+function syncHabitatControls() {
+    const artwork=byId('opticRenderMode').value==='artwork';
+    byId('habitatCameraControls').disabled=artwork;
+    byId('habitatHUD').hidden=artwork;
+    if(artwork)Habitat3D.unloadHabitat();
+}
+
 function loadOpticFeed(index) {
-    const a=animals[index];if(!a)return;
-    activeFeedIndex=index;updateTelemetry(a);
-    const s=speciesFor(a.speciesId);
+    const initial=animals[index];if(!initial)return;
+    activeFeedIndex=index;updateTelemetry(initial);
     const canvas=byId('uniqueOpticCanvas'),ctx=canvas.getContext('2d');if(!ctx)return;
     if(animationFrameId!==null)cancelAnimationFrame(animationFrameId);
-    let position=0.5,direction=1,prev=null;
+    let position=0.5,direction=1,prev=null,clock=parkSeconds;
+    syncHabitatControls();
     function frame(now=performance.now()) {
         if(!byId('parkView').classList.contains('active'))return;
-        const dt=Math.min(.1,(now-(prev??now))/1000);prev=now;
+        const a=activeAnimal(),s=a&&speciesFor(a.speciesId);if(!a||!s)return;
+        const dt=Math.max(0,Math.min(.1,(now-(prev??now))/1000));prev=now;
+        if(!document.hidden){
+            clock+=dt;
+            // Realign after game-state reloads or tab throttling without accumulating time in hidden tabs.
+            if(Math.abs(clock-parkSeconds)>2)clock=parkSeconds;
+        }
+        if(document.hidden){animationFrameId=requestAnimationFrame(frame);return;}
+        if(Habitat3D.draw(a,clock)){
+            byId('habitatHUD').hidden=false;
+            const name=individualLabel(a),vitals=`HEALTH ${a.health}% · HUNGER ${a.hunger}% · STRESS ${a.stress}%`;
+            if(byId('habitatTarget').textContent!==name)text('habitatTarget',name);
+            if(byId('habitatVitals').textContent!==vitals)text('habitatVitals',vitals);
+            animationFrameId=requestAnimationFrame(frame);return;
+        }
+        byId('habitatCanvas').hidden=true;canvas.hidden=false;byId('habitatHUD').hidden=true;
+        byId('habitatCameraControls').disabled=true;
+        if(byId('opticRenderMode').value==='artwork'&&!byId('habitatRendererStatus').textContent.includes('unavailable')&&!byId('habitatRendererStatus').textContent.includes('context lost')&&byId('habitatRendererStatus').textContent!=='Illustrated camera · original paleoart')text('habitatRendererStatus','Illustrated camera · original paleoart');
         const zone=sectorList.indexOf(a.zone);
         const w=canvas.width,h=canvas.height;
         ctx.fillStyle=['#183927','#2f3439','#605a37','#422621','#304c43','#426274','#133c57','#769aa9'][zone]||'#14291e';ctx.fillRect(0,0,w,h);
@@ -467,3 +492,4 @@ function loadOpticFeed(index) {
 }
 
 window.onload = initApp;
+

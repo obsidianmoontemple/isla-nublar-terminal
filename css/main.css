@@ -109,3 +109,27 @@ progress{width:100%;height:10px;accent-color:var(--neon-green);}
 .biome-preview .sector-tag{z-index:1;}
 .animal-portrait{max-height:none;width:min(100%,300px);align-self:center;}
 .hatch-layout .animal-portrait{width:min(100%,220px);margin:0 auto;}
+
+
+/* v9.1: independent WebGL and illustrated optics, responsive camera controls. */
+.habitat-tools { display:flex; align-items:end; flex-wrap:wrap; gap:9px; font-size:.71rem;color:var(--neon-cyan); }
+.habitat-tools label { display:flex;flex-direction:column;gap:3px; }
+.habitat-tools select { margin:0;max-width:100%; }
+.habitat-controls { display:flex;flex:1 1 280px;align-items:end;flex-wrap:wrap;gap:9px;border:0;min-width:0; }
+.habitat-controls:disabled { opacity:.4; }
+.habitat-orbit { display:flex;gap:3px; }
+.habitat-orbit button { min-width:36px; }
+.habitat-controls input[type=range]{width:85px;accent-color:var(--neon-green);height:30px;}
+.habitat-controls .habitat-night { display:flex;flex-direction:row;align-items:center;min-height:30px;white-space:nowrap; }
+.habitat-controls input[type=checkbox]{accent-color:var(--neon-green);}
+.habitat-viewport { background:#020408;border:1px solid var(--panel-border);position:relative;overflow:hidden;display:grid;align-items:center;min-height:0; aspect-ratio:16/9; }
+.habitat-viewport canvas { display:block;width:100%;height:auto;image-rendering:auto; }
+.habitat-viewport [hidden] { display:none !important; }
+#habitatCanvas { aspect-ratio:16/9;touch-action:pan-y; }
+#habitatCanvas.night-optics { filter:grayscale(1) sepia(1) hue-rotate(75deg) saturate(2) brightness(1.6); }
+.habitat-hud { position:absolute;inset:0;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;color:#effcf1;font-size:clamp(.59rem,1.1vw,.78rem);text-shadow:0 1px 2px #000; }
+.habitat-hud div { background:linear-gradient(#071611e8,#07161177,transparent);padding:11px 12px 18px;display:flex;flex-direction:column;gap:5px; }
+.habitat-hud div span { color:#a7f8cc; }
+.habitat-hud > span { background:linear-gradient(transparent,#071611e8);padding:18px 12px 9px; }
+.habitat-renderer-status { color:var(--neon-cyan);min-height:1.1em;font-size:.72rem; }
+@media(max-width:760px){.habitat-controls{flex-basis:100%;}.habitat-viewport{aspect-ratio:16/10;}}

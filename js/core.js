@@ -51,7 +51,9 @@ const dinoDatabase = [
     { id: 50, name: "Concavenator", zone: "Zone D: Volcanic Ridge", paddock: "Paddock Alpha", diet: "Carnivore", threat: "Level 4", rarity: "Epic", requiredShards: 22, status: "Showing back hump", type: "baryonyx", baseMood: "🌋 [HUMP DISPLAY]", emoji: "🌋", moodState: "alert", trait: "Standard DNA", color: "#ff3344" }
 ];
 
-let genomeVault = {};
+const baseSpecies = dinoDatabase.map(d => ({ ...d }));
+const BASE_SPECIES_COUNT = baseSpecies.length;
+let genomeVault = Object.create(null);
 dinoDatabase.forEach(d => {
     genomeVault[d.name] = { count: 0, required: d.requiredShards, rarity: d.rarity };
 });
@@ -70,6 +72,20 @@ const sectorList = [
 
 const availablePaddocks = ["Paddock Alpha", "Paddock Beta", "Paddock Gamma", "Paddock Delta"];
 
+const paddocksBySector = Object.fromEntries(sectorList.map(zone => [zone, [...availablePaddocks]]));
+const baseVoltages = [10000, 50000, 10000, 50000, 20000, 40000, 35000, 45000];
+let zoneVoltages = [...baseVoltages];
+let splicedTotal = 0;
+let hybridTotal = 0;
+let nextHybridId = BASE_SPECIES_COUNT + 1;
+let miningFrameId = null;
+let miningDeadline = 0;
+let nextFlushAt = 0;
+let eventHistory = [];
+const MAX_RIG_LEVEL = 10;
+const MAX_LAB_LEVEL = 3;
+const MAX_PADDOCKS = 24;
+const MAX_HYBRIDS = 100;
 let amber = 250;
 let dna = 500;
 let labLevel = 1;
@@ -87,64 +103,61 @@ let activeSectorFilter = "Zone A: Canopy / Jungle";
 let animationFrameId = null;
 
 function switchTab(tabId, event) {
+    const panel = document.getElementById(tabId);
+    if (!panel) return;
+    if (tabId !== 'miningScreen') stopMiningSession('Mining paused: leaving facility.');
+    if (animationFrameId !== null) cancelAnimationFrame(animationFrameId);
+    animationFrameId = null;
     document.querySelectorAll('.view-panel').forEach(p => p.classList.remove('active'));
-    document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
-    document.getElementById(tabId).classList.add('active');
-    if(event && event.target.tagName === 'BUTTON') event.target.classList.add('active');
-    
-    let unlocked = getUnlockedDinos();
-    if(tabId === 'parkView') {
-        if(unlocked.length > 0) {
-            let currentActiveDino = dinoDatabase[activeFeedIndex];
-            let isUnlocked = unlocked.some(d => d.id === currentActiveDino.id);
-            if(!isUnlocked) activeFeedIndex = dinoDatabase.findIndex(d => d.id === unlocked[0].id);
-        }
-        setTimeout(() => loadOpticFeed(activeFeedIndex), 50);
-    } else if(tabId === 'sectorDetailView') {
-        renderSectorCensus(activeSectorFilter);
-    } else if(tabId === 'biosphere') {
-        renderBiosphereRegistry();
-    } else if(tabId === 'genomeVault') {
-        renderGenomeVault();
-    } else if(tabId === 'genetics') {
-        updateWuTargetSelect();
-    } else {
-        if(animationFrameId) cancelAnimationFrame(animationFrameId);
-        stopMiningSession();
-    }
+    document.querySelectorAll('nav button').forEach(b => {
+        const active = b.dataset.tab === tabId || (tabId === 'sectorDetailView' && b.dataset.tab === 'sectors');
+        b.classList.toggle('active', active);
+        b.setAttribute('aria-current', active ? 'page' : 'false');
+    });
+    panel.classList.add('active');
+    if (tabId === 'parkView') {
+        const unlocked = getUnlockedDinos();
+        if (!unlocked.some(d => d.id === dinoDatabase[activeFeedIndex]?.id)) activeFeedIndex = dinoDatabase.indexOf(unlocked[0]);
+        updateFeedSelectors();
+        if (activeFeedIndex >= 0) loadOpticFeed(activeFeedIndex);
+    } else if (tabId === 'sectorDetailView') renderSectorCensus(activeSectorFilter);
+    else if (tabId === 'biosphere') renderBiosphereRegistry();
+    else if (tabId === 'genomeVault') renderGenomeVault();
+    else if (tabId === 'genetics') updateLabUI();
+    else if (tabId === 'miningScreen') { updateMiningUI(); drawMiningCanvas(); }
 }
 
 function logMessage(text) {
-    document.getElementById('logOutput').innerText = `[${new Date().toLocaleTimeString()}] ${text}`;
+    eventHistory.push(`[${new Date().toLocaleTimeString()}] ${text}`);
+    eventHistory = eventHistory.slice(-30);
+    const output = document.getElementById('logOutput');
+    output.textContent = eventHistory.slice().reverse().join('\n');
+    output.scrollTop = 0;
 }
 
 function initApp() {
-    renderBiosphereRegistry();
-    renderGenomeVault();
-    updateWuTargetSelect();
-
+    const restored = loadGame();
     const sectorBtnContainer = document.getElementById('sectorFilterButtons');
-    if(sectorBtnContainer) {
-        sectorBtnContainer.innerHTML = '';
-        sectorList.forEach(sec => {
-            let sBtn = document.createElement('button');
-            sBtn.className = 'sector-btn';
-            sBtn.style.whiteSpace = 'nowrap';
-            sBtn.innerText = sec.split(':')[0];
-            sBtn.onclick = () => openSectorDetail(sec);
-            sectorBtnContainer.appendChild(sBtn);
-        });
-    }
-
+    sectorBtnContainer.innerHTML = '';
+    sectorList.forEach(sec => {
+        const button = document.createElement('button');
+        button.className = 'sector-btn';
+        button.style.whiteSpace = 'nowrap';
+        button.textContent = sec.split(':')[0];
+        button.onclick = () => openSectorDetail(sec);
+        sectorBtnContainer.appendChild(button);
+    });
     initMiningCanvas();
-    loadOpticFeed(0);
+    refreshGameUI();
+    switchTab('sectors');
+    logMessage(restored ? 'Saved park restored. Terminal v8.8 online.' : 'Terminal v8.8 online.');
+    document.addEventListener('visibilitychange', () => {
+        if (document.hidden) stopMiningSession('Mining session ended while terminal was hidden.');
+    });
 }
 
 function getUnlockedDinos() {
-    return dinoDatabase.filter(d => {
-        let record = genomeVault[d.name];
-        return record && record.count >= record.required;
-    });
+    return dinoDatabase.filter(d => d.hybrid || genomeVault[d.name]?.count >= d.requiredShards);
 }
 
 function updateFeedSelectors() {
@@ -169,7 +182,7 @@ function renderGenomeVault() {
     vaultGrid.innerHTML = '';
 
     let unlockedCount = 0;
-    dinoDatabase.forEach(d => {
+    baseSpecies.forEach(d => {
         let record = genomeVault[d.name] || { count: 0, required: d.requiredShards, rarity: d.rarity };
         let isCompleted = record.count >= record.required;
         if (isCompleted) unlockedCount++;
@@ -196,157 +209,165 @@ function renderGenomeVault() {
 
 function initMiningCanvas() {
     const canvas = document.getElementById('miningCanvas');
-    if(!canvas) return;
-    const ctx = canvas.getContext('2d');
-
-    canvas.onmousemove = (e) => {
-        let rect = canvas.getBoundingClientRect();
-        miningX = e.clientX - rect.left;
-        miningY = e.clientY - rect.top;
-    };
-
-    canvas.onclick = () => {
+    if (!canvas) return;
+    canvas.onclick = event => {
         if (!miningActive) return;
-        let hitIndex = -1;
-        miningNodes.forEach((node, idx) => {
-            let dist = Math.hypot(miningX - node.x, miningY - node.y);
-            if (dist < node.radius + 12) hitIndex = idx;
-        });
-
-        if (hitIndex !== -1) {
-            let node = miningNodes.splice(hitIndex, 1)[0];
-            let payloadMult = drillLevel;
-            if (!genomeVault[node.dinoName]) genomeVault[node.dinoName] = { count: 0, required: node.requiredShards, rarity: node.rarity };
-            genomeVault[node.dinoName].count += payloadMult;
-
-            let dnaGain = (node.isRare ? 15 : 5) * payloadMult;
-            dna += dnaGain;
-            amber += (node.isRare ? 20 : 5) * payloadMult;
-
-            document.getElementById('amberCount').innerText = amber;
-            document.getElementById('dnaCount').innerText = dna;
-            document.getElementById('miningAmberCount').innerText = amber;
-            document.getElementById('miningDnaCount').innerText = dna;
-            renderGenomeVault();
-            updateWuTargetSelect();
-            if (miningNodes.length === 0) spawnMiningNodes();
-        } else {
-            drillStability -= (15 + drillLevel * 4);
-            document.getElementById('drillStability').innerText = Math.max(0, drillStability) + "%";
-            if (drillStability <= 0) stopMiningSession();
-        }
+        const rect = canvas.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        mineAt((event.clientX - rect.left) * canvas.width / rect.width,
+            (event.clientY - rect.top) * canvas.height / rect.height);
     };
+    drawMiningCanvas();
+}
 
-    function spawnMiningNodes() {
-        miningNodes = [];
-        let nodeCount = 4 + drillLevel;
-        for (let i = 0; i < nodeCount; i++) {
-            let randomDino = dinoDatabase[Math.floor(Math.random() * dinoDatabase.length)];
-            let isRare = randomDino.rarity === 'Epic' || randomDino.rarity === 'Apex';
-            miningNodes.push({
-                x: Math.random() * (canvas.width - 60) + 30,
-                y: Math.random() * (canvas.height - 80) + 30,
-                radius: isRare ? 14 : 10,
-                isRare: isRare,
-                dinoName: randomDino.name,
-                rarity: randomDino.rarity,
-                requiredShards: randomDino.requiredShards,
-                vx: (Math.random() - 0.5) * 2,
-                vy: (Math.random() - 0.5) * 2
-            });
-        }
+function mineAt(x, y) {
+    if (!miningActive) return false;
+    if (Date.now() >= miningDeadline) { stopMiningSession('Extraction complete.'); return false; }
+    let nearest = -1, best = Infinity;
+    miningNodes.forEach((node, i) => {
+        const dist = Math.hypot(x - node.x, y - node.y);
+        if (dist <= node.radius + 8 && dist < best) { nearest = i; best = dist; }
+    });
+    if (nearest < 0) {
+        drillStability = Math.max(0, drillStability - Math.max(5, 19 - 2 * (drillLevel - 1)));
+        updateMiningUI();
+        if (drillStability === 0) stopMiningSession('Drill overheated. Extraction ended.');
+        return false;
     }
+    const node = miningNodes.splice(nearest, 1)[0];
+    const record = genomeVault[node.dinoName];
+    const before = record.count;
+    record.count = Math.min(record.required, record.count + drillLevel);
+    dna += (node.isRare ? 15 : 5) * drillLevel;
+    amber += (node.isRare ? 20 : 5) * drillLevel;
+    const unlocked = before < record.required && record.count === record.required;
+    if (unlocked) {
+        logMessage(`Genome unlocked: ${node.dinoName}. Specimen added to the registry.`);
+        renderGenomeVault();
+        renderBiosphereRegistry();
+    } else logMessage(`Extracted ${record.count - before} ${node.dinoName} shards plus amber and DNA.`);
+    if (!miningNodes.length) spawnMiningNodes();
+    updateResourceUI();
+    saveGame();
+    return true;
+}
 
-    function miningLoop() {
-        ctx.fillStyle = '#020408';
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-        if (miningActive) {
-            miningNodes.forEach(node => {
-                node.x += node.vx; node.y += node.vy;
-                if (node.x < 20 || node.x > canvas.width - 20) node.vx *= -1;
-                if (node.y < 20 || node.y > canvas.height - 20) node.vy *= -1;
-                ctx.fillStyle = node.isRare ? '#ffb000' : '#00f0ff';
-                ctx.beginPath(); ctx.arc(node.x, node.y, node.radius, 0, Math.PI * 2); ctx.fill();
-            });
-        }
-        requestAnimationFrame(miningLoop);
+function spawnMiningNodes() {
+    const canvas = document.getElementById('miningCanvas');
+    miningNodes = Array.from({ length: 4 + drillLevel }, () => {
+        const incomplete = baseSpecies.filter(d => genomeVault[d.name].count < d.requiredShards);
+        const pool = incomplete.length ? incomplete : baseSpecies;
+        const rare = pool.filter(d => ['Epic', 'Apex'].includes(d.rarity));
+        const common = pool.filter(d => !rare.includes(d));
+        const candidates = Math.random() < Math.min(0.65, 0.18 + 0.04 * (drillLevel - 1)) ? rare : common;
+        const choices = candidates.length ? candidates : pool;
+        const dino = choices[Math.floor(Math.random() * choices.length)];
+        const isRare = ['Epic', 'Apex'].includes(dino.rarity);
+        return { x: 30 + Math.random() * (canvas.width - 60), y: 30 + Math.random() * (canvas.height - 60),
+            radius: isRare ? 14 : 10, isRare, dinoName: dino.name,
+            vx: (Math.random() - 0.5) * 100, vy: (Math.random() - 0.5) * 100 };
+    });
+}
+
+function drawMiningCanvas() {
+    const canvas = document.getElementById('miningCanvas');
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.fillStyle = '#020408'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    for (const node of miningNodes) {
+        ctx.fillStyle = node.isRare ? '#ffb000' : '#00f0ff';
+        ctx.beginPath(); ctx.arc(node.x, node.y, node.radius, 0, Math.PI * 2); ctx.fill();
     }
-    miningLoop();
+    if (!miningActive) {
+        ctx.fillStyle = '#8caa9a'; ctx.font = '14px monospace';
+        ctx.textAlign = 'center'; ctx.fillText('DRILL STANDBY — ENGAGE EXTRACTION', canvas.width / 2, canvas.height / 2);
+        ctx.textAlign = 'start';
+    }
+}
+
+function runMiningFrame(timestamp) {
+    if (!miningActive) return;
+    if (Date.now() >= miningDeadline) { stopMiningSession('Extraction complete.'); return; }
+    const canvas = document.getElementById('miningCanvas');
+    const dt = Math.min(0.05, (timestamp - (runMiningFrame.lastTime ?? timestamp)) / 1000);
+    runMiningFrame.lastTime = timestamp;
+    for (const node of miningNodes) {
+        node.x += node.vx * dt; node.y += node.vy * dt;
+        if (node.x < 20 || node.x > canvas.width - 20) { node.vx *= -1; node.x = Math.max(20, Math.min(canvas.width - 20, node.x)); }
+        if (node.y < 20 || node.y > canvas.height - 20) { node.vy *= -1; node.y = Math.max(20, Math.min(canvas.height - 20, node.y)); }
+    }
+    drawMiningCanvas();
+    miningFrameId = requestAnimationFrame(runMiningFrame);
 }
 
 function startMiningDrill() {
-    if (miningActive) return;
+    if (miningActive || !document.getElementById('miningScreen').classList.contains('active')) return;
     miningActive = true;
     drillStability = 100;
-    document.getElementById('drillStability').innerText = "100%";
-    extractionTimer = 25 + (drillLevel * 5);
-    document.getElementById('miningTimer').innerText = extractionTimer;
-    if (timerInterval) clearInterval(timerInterval);
+    nextFlushAt = 0;
+    extractionTimer = 25 + drillLevel * 5;
+    miningDeadline = Date.now() + extractionTimer * 1000;
+    spawnMiningNodes();
+    runMiningFrame.lastTime = null;
     timerInterval = setInterval(() => {
-        extractionTimer--;
-        document.getElementById('miningTimer').innerText = extractionTimer;
-        if (extractionTimer <= 0) stopMiningSession();
-    }, 1000);
-    miningNodes = [];
-    for (let i = 0; i < 4 + drillLevel; i++) {
-        let rd = dinoDatabase[Math.floor(Math.random() * dinoDatabase.length)];
-        miningNodes.push({ x: Math.random()*500+50, y: Math.random()*200+40, radius: 10, isRare: false, dinoName: rd.name, requiredShards: rd.requiredShards, vx: 1, vy: 1 });
-    }
+        extractionTimer = Math.max(0, Math.ceil((miningDeadline - Date.now()) / 1000));
+        if (!extractionTimer) stopMiningSession('Extraction complete.');
+        else updateMiningUI();
+    }, 200);
+    updateMiningUI();
+    miningFrameId = requestAnimationFrame(runMiningFrame);
+    logMessage('Amber extraction started.');
 }
 
-function stopMiningSession() {
+function stopMiningSession(reason) {
+    if (!miningActive) return;
     miningActive = false;
-    if (timerInterval) clearInterval(timerInterval);
+    clearInterval(timerInterval); timerInterval = null;
+    if (miningFrameId !== null) cancelAnimationFrame(miningFrameId);
+    miningFrameId = null; miningNodes = [];
+    if (reason) logMessage(reason);
+    updateMiningUI(); drawMiningCanvas(); saveGame();
 }
 
 function coolDownDrill() {
-    drillStability = 100;
-    document.getElementById('drillStability').innerText = "100%";
+    if (!miningActive || Date.now() < nextFlushAt || drillStability === 100) return;
+    drillStability = Math.min(100, drillStability + 40);
+    nextFlushAt = Date.now() + 5000;
+    updateMiningUI();
+    logMessage('Thermal flush restored up to 40% stability. Cooldown: 5 seconds.');
 }
 
 function upgradeDrillRig() {
-    let cost = drillLevel * 100;
-    if (amber < cost) return;
+    if (miningActive || drillLevel >= MAX_RIG_LEVEL) return;
+    const cost = drillLevel * 100;
+    if (amber < cost) { logMessage(`Insufficient amber: need ${cost}.`); return; }
     amber -= cost; drillLevel++;
-    document.getElementById('amberCount').innerText = amber;
-    document.getElementById('drillLevelText').innerText = drillLevel;
+    extractionTimer = 25 + drillLevel * 5;
+    logMessage(`Mining rig upgraded to level ${drillLevel}.`);
+    updateResourceUI(); updateMiningUI(); saveGame();
 }
 
 function updateWuTargetSelect() {
-    const wuSelect = document.getElementById('wuTargetSelect');
-    if(!wuSelect) return;
-    wuSelect.innerHTML = '';
-    
-    let unlocked = getUnlockedDinos();
-    if (unlocked.length === 0) {
-        let opt = document.createElement('option');
-        opt.value = "";
-        opt.innerText = "No Unlocked Specimens Available in Genome Vault";
-        wuSelect.appendChild(opt);
-        return;
+    const select = document.getElementById('wuTargetSelect');
+    const previous = select.value;
+    select.innerHTML = '';
+    for (const d of getUnlockedDinos()) {
+        const opt = document.createElement('option');
+        opt.value = String(d.id); opt.textContent = `${d.id}. ${d.name} [${d.rarity}]`;
+        select.appendChild(opt);
     }
-
-    unlocked.forEach(d => {
-        let record = genomeVault[d.name] || { count: d.requiredShards, required: d.requiredShards };
-        let opt = document.createElement('option');
-        opt.value = d.id;
-        opt.innerText = `${d.id}. ${d.name} [${d.rarity}] - ${record.count}/${record.required} Shards ✅`;
-        wuSelect.appendChild(opt);
-    });
+    if (Array.from(select.options).some(opt => opt.value === previous)) select.value = previous;
     updateSpliceCostDisplay();
+    updateHybridBaseSelect();
 }
 
 function updateSpliceCostDisplay() {
-    const wuSelect = document.getElementById('wuTargetSelect');
-    if (!wuSelect) return;
-    let targetId = parseInt(wuSelect.value);
-    let dino = dinoDatabase.find(d => d.id === targetId);
-    if (dino) {
-        let record = genomeVault[dino.name] || { required: dino.requiredShards };
-        let cost = record.required * 3;
-        let costLabel = document.getElementById('spliceCostLabel');
-        if(costLabel) costLabel.innerText = `Target: ${dino.name} (${dino.rarity}) // Splice Cost: ${cost} DNA strands.`;
-    }
+    const dino = getUnlockedDinos().find(d => d.id === Number(document.getElementById('wuTargetSelect').value));
+    document.getElementById('spliceCostLabel').textContent = dino
+        ? `Target: ${dino.name} // Current trait: ${dino.trait} // Cost: ${dino.requiredShards * 3} DNA.`
+        : 'Unlock a specimen to splice its genome.';
+    document.getElementById('spliceButton').disabled = !dino;
 }
 
 function renderBiosphereRegistry() {
@@ -354,7 +375,7 @@ function renderBiosphereRegistry() {
     if(!rosterGrid) return;
     rosterGrid.innerHTML = '';
     let unlockedDinos = getUnlockedDinos();
-    document.getElementById('unlockedBiosphereCount').innerText = `Discovered & Unlocked: ${unlockedDinos.length} / ${dinoDatabase.length}`;
+    document.getElementById('unlockedBiosphereCount').innerText = `Discovered: ${unlockedDinos.filter(d => !d.hybrid).length} / ${BASE_SPECIES_COUNT} | Hybrids: ${unlockedDinos.filter(d => d.hybrid).length}`;
 
     unlockedDinos.forEach((d) => {
         let realIdx = dinoDatabase.findIndex(item => item.id === d.id);
@@ -365,6 +386,8 @@ function renderBiosphereRegistry() {
                 <strong style="color:var(--neon-green);">${d.name} [ID: ${d.id}]</strong>
                 <p style="font-size:0.8rem;">Sector: <strong>${d.zone}</strong></p>
                 <p style="font-size:0.8rem; color:var(--neon-amber);">Paddock: <strong>${d.paddock}</strong></p>
+                <p style="font-size:0.8rem;">Trait: ${d.trait}</p>
+                ${d.hybrid ? `<p style="font-size:0.8rem;">Donors: ${d.donor1} + ${d.donor2}</p>` : ""}
                 <button class="sector-btn" style="margin-top:8px;" onclick="jumpToFeed(${realIdx})">🌐 Live Optic Feed</button>
             </div>
         `;
@@ -374,29 +397,34 @@ function renderBiosphereRegistry() {
 
 function jumpToFeed(index) {
     activeFeedIndex = index;
-    switchTab('parkView', null);
-    loadOpticFeed(activeFeedIndex);
+    switchTab('parkView');
 }
 
 function boostClimateVoltage(zoneNum) {
-    let el = document.getElementById(`zone${zoneNum}Voltage`);
-    if(el) { el.innerText = "60,000V (MAX)"; el.style.color = "var(--neon-amber)"; }
+    const i = zoneNum - 1;
+    if (!Number.isInteger(i) || i < 0 || i >= zoneVoltages.length) return;
+    if (zoneVoltages[i] >= 60000) { logMessage('Fence already at maximum simulated voltage.'); return; }
+    if (amber < 10) { logMessage('Fence boost requires 10 amber.'); return; }
+    amber -= 10; zoneVoltages[i] = Math.min(60000, zoneVoltages[i] + 10000);
+    updateResourceUI(); updatePowerUI();
+    logMessage(`Fence boost applied to ${sectorList[i]} (10 amber).`); saveGame();
 }
 
 function triggerDinoMood(action) {
-    let dino = dinoDatabase[activeFeedIndex];
-    if(action === 'feed') {
+    const dino = dinoDatabase[activeFeedIndex];
+    if (!dino || !getUnlockedDinos().includes(dino)) return;
+    if (action === 'feed') {
         dino.moodState = 'calm'; dino.baseMood = '🥗 [FED & CONTENT]'; dino.emoji = '🥗';
-    } else if(action === 'agitate') {
+    } else if (action === 'agitate') {
         dino.moodState = 'agitated'; dino.baseMood = '⚡ [AGITATED / THREATENING]'; dino.emoji = '⚡';
-    }
-    loadOpticFeed(activeFeedIndex);
+    } else return;
+    updateTelemetry(dino);
+    logMessage(`${dino.name}: ${dino.baseMood}`); saveGame();
 }
 
 function openSectorDetail(sectorName) {
     activeSectorFilter = sectorName;
     switchTab('sectorDetailView', null);
-    renderSectorCensus(sectorName);
 }
 
 function renderSectorCensus(sectorName) {
@@ -412,7 +440,7 @@ function renderSectorCensus(sectorName) {
     let paddocksContainer = document.getElementById('paddocksContainer');
     if(paddocksContainer) {
         paddocksContainer.innerHTML = '';
-        availablePaddocks.forEach(pad => {
+        paddocksBySector[sectorName].forEach(pad => {
             let padDinos = filteredDinos.filter(d => d.paddock === pad);
             let padDiv = document.createElement('div');
             padDiv.className = 'paddock-card';
@@ -421,6 +449,13 @@ function renderSectorCensus(sectorName) {
         });
     }
 
+    const mixed = paddocksBySector[sectorName].filter(pad => {
+        const animals = filteredDinos.filter(d => d.paddock === pad);
+        return animals.some(d => d.diet === 'Carnivore') && animals.some(d => d.diet !== 'Carnivore');
+    });
+    document.getElementById('sectorCompatSummary').textContent = !filteredDinos.length ? 'Cohabitation: no registered specimens.'
+        : mixed.length ? `Cohabitation warning: mixed carnivore and non-carnivore residents in ${mixed.join(', ')}. Review assignments.`
+        : 'Cohabitation: no mixed carnivore/non-carnivore paddocks detected (basic screening only).';
     const censusGrid = document.getElementById('sectorCensusGrid');
     if(censusGrid) {
         censusGrid.innerHTML = '';
@@ -442,21 +477,19 @@ function renderSectorCensus(sectorName) {
 }
 
 function reassignSectorFromTelemetry(newSector) {
-    let dino = dinoDatabase[activeFeedIndex];
-    if(dino) {
-        dino.zone = newSector;
-        logMessage(`Telemetry Transfer: ${dino.name} moved to ${newSector}.`);
-        document.getElementById('telemetrySector').innerText = dino.zone;
-    }
+    const dino = dinoDatabase[activeFeedIndex];
+    if (!dino || !getUnlockedDinos().includes(dino) || !sectorList.includes(newSector)) return;
+    dino.zone = newSector;
+    if (!paddocksBySector[newSector].includes(dino.paddock)) dino.paddock = paddocksBySector[newSector][0];
+    updateTelemetry(dino); renderBiosphereRegistry(); renderSectorCensus(newSector);
+    logMessage(`Telemetry Transfer: ${dino.name} moved to ${newSector}.`); saveGame();
 }
 
 function reassignPaddockFromTelemetry(newPaddock) {
-    let dino = dinoDatabase[activeFeedIndex];
-    if(dino) {
-        dino.paddock = newPaddock;
-        logMessage(`Telemetry Partition: ${dino.name} moved to ${newPaddock}.`);
-        document.getElementById('telemetryPaddock').innerText = dino.paddock;
-    }
+    const dino = dinoDatabase[activeFeedIndex];
+    if (!dino || !getUnlockedDinos().includes(dino) || !paddocksBySector[dino.zone].includes(newPaddock)) return;
+    dino.paddock = newPaddock; updateTelemetry(dino); renderBiosphereRegistry(); renderSectorCensus(dino.zone);
+    logMessage(`Telemetry Partition: ${dino.name} moved to ${newPaddock}.`); saveGame();
 }
 
 // CRYSTAL-CLEAR OPTIC FEED RENDERER WITH SHARP CANVASES
@@ -464,35 +497,17 @@ function loadOpticFeed(index) {
     activeFeedIndex = index;
     let currentDino = dinoDatabase[activeFeedIndex];
 
-    document.getElementById('activeFeedTitle').innerText = `Isla Nublar Live Optics // ${currentDino.zone} [${currentDino.paddock}]`;
-    document.getElementById('telemetryName').innerText = currentDino.name;
-    document.getElementById('telemetrySector').innerText = currentDino.zone;
-    document.getElementById('telemetryPaddock').innerText = currentDino.paddock;
-    document.getElementById('telemetryDiet').innerText = currentDino.diet;
-    document.getElementById('telemetryStatusTag').innerText = currentDino.baseMood;
-    document.getElementById('telemetryType').innerText = currentDino.type.toUpperCase() + " PHYSIOLOGY";
-    document.getElementById('telemetryThreat').innerText = currentDino.threat;
-    document.getElementById('telemetryTrait').innerText = currentDino.trait || "Standard DNA";
-
-    let selectEl = document.getElementById('telemetrySectorSelect');
-    if(selectEl) {
-        selectEl.innerHTML = '';
-        sectorList.forEach(sec => {
-            let opt = document.createElement('option');
-            opt.value = sec; opt.innerText = sec;
-            if(sec === currentDino.zone) opt.selected = true;
-            selectEl.appendChild(opt);
-        });
-    }
-
+    if (!currentDino || !getUnlockedDinos().includes(currentDino)) return;
+    updateTelemetry(currentDino);
     const canvas = document.getElementById('uniqueOpticCanvas');
     if(!canvas) return;
     const ctx = canvas.getContext('2d');
-    if(animationFrameId) cancelAnimationFrame(animationFrameId);
+    if(animationFrameId !== null) cancelAnimationFrame(animationFrameId);
 
-    let entityX = 200; let targetX = 400; let legCycle = 0;
+    let entityX = 200; let targetX = 400; let legCycle = 0; let previousFrame = null;
 
-    function renderOpticFeed() {
+    function renderOpticFeed(timestamp = performance.now()) {
+        const dt = Math.min(0.05, (timestamp - (previousFrame ?? timestamp)) / 1000); previousFrame = timestamp;
         ctx.clearRect(0, 0, canvas.width, canvas.height);
 
         if(currentDino.zone.includes("Canopy")) {
@@ -527,8 +542,8 @@ function loadOpticFeed(index) {
 
         if(Math.abs(entityX - targetX) < 2) targetX = Math.random() * (canvas.width - 200) + 100;
         if(Math.abs(targetX - entityX) > 0.5) {
-            entityX += (targetX > entityX) ? 1.0 : -1.0;
-            legCycle += 0.25;
+            entityX += Math.sign(targetX - entityX) * Math.min(Math.abs(targetX - entityX), 60 * dt);
+            legCycle += 15 * dt;
         }
 
         let skinColor = currentDino.color || '#2ecc71';
@@ -570,9 +585,11 @@ function loadOpticFeed(index) {
             ctx.beginPath(); ctx.arc(52, 175, 10, 0, Math.PI*2); ctx.fill();
         }
 
-        ctx.fillStyle = '#111d11';
-        ctx.fillRect(-5, 235, 10, 35 + lOffset);
-        ctx.fillRect(35, 235, 10, 35 - lOffset);
+        if (!['aquatic', 'pterosaur', 'small_flyer'].includes(pType)) {
+            ctx.fillStyle = '#111d11';
+            ctx.fillRect(-5, 235, 10, 35 + lOffset);
+            ctx.fillRect(35, 235, 10, 35 - lOffset);
+        }
         ctx.restore();
 
         ctx.font = '12px Courier New';

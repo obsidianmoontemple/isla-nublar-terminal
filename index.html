@@ -3,16 +3,17 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ISLA NUBLAR // MASTER CONTROL TERMINAL v8.8 - SYSTEM STABILIZATION</title>
+    <title>ISLA NUBLAR // MASTER CONTROL TERMINAL v9.0 - THE LIVING BIOSPHERE</title>
     <link rel="stylesheet" href="css/main.css">
     <link rel="stylesheet" href="css/crt.css">
 </head>
 <body>
     <header>
-        <div class="logo" onclick="switchTab('sectors', event)">ISLA NUBLAR // MASTER CONTROL TERMINAL v8.8</div>
+        <div class="logo" onclick="switchTab('sectors', event)">ISLA NUBLAR // MASTER CONTROL TERMINAL v9.0</div>
         <nav>
             <button data-tab="sectors" onclick="switchTab('sectors', event)" class="active">🌴 Climate Sectors</button>
             <button data-tab="biosphere" onclick="switchTab('biosphere', event)">🦖 Biosphere Registry</button>
+            <button data-tab="hatchery" onclick="switchTab('hatchery', event)">🥚 Hatchery</button>
             <button data-tab="genetics" onclick="switchTab('genetics', event)">🧬 Dr. Wu's Lab (Lvl <span id="labLevelNav">1</span>)</button>
             <button data-tab="genomeVault" onclick="switchTab('genomeVault', event)">🧪 Genome Vault</button>
             <button data-tab="miningScreen" onclick="switchTab('miningScreen', event)">⛏️ Amber Mining Facility</button>
@@ -30,7 +31,7 @@
         </div>
         <div class="card-grid">
             <div class="card">
-                <div class="sector-preview-screen" style="background-image: linear-gradient(rgba(0,0,0,0.2), rgba(0,0,0,0.8)), url('https://images.unsplash.com/photo-1448375240586-882707db888b?q=80&w=600&auto=format&fit=crop');" onclick="openSectorDetail('Zone A: Canopy / Jungle')" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}">
+                <div class="sector-preview-screen biome-preview" style="background-position:0% 0.0000%" onclick="openSectorDetail('Zone A: Canopy / Jungle')" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}">
                     <span class="sector-tag">ZONE A: CANOPY / JUNGLE</span>
                 </div>
                 <div class="sector-details">
@@ -42,7 +43,7 @@
                 </div>
             </div>
             <div class="card carnivore">
-                <div class="sector-preview-screen" style="background-image: linear-gradient(rgba(0,0,0,0.2), rgba(0,0,0,0.8)), url('https://images.unsplash.com/photo-1509316975850-ff9c5deb0cd9?q=80&w=600&auto=format&fit=crop');" onclick="openSectorDetail('Zone B: Heavy Security Pen')" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}">
+                <div class="sector-preview-screen biome-preview" style="background-position:100% 0.0000%" onclick="openSectorDetail('Zone B: Heavy Security Pen')" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}">
                     <span class="sector-tag" style="border-color: var(--neon-alert); color: var(--neon-alert);">ZONE B: HEAVY SECURITY PEN</span>
                 </div>
                 <div class="sector-details">
@@ -54,7 +55,7 @@
                 </div>
             </div>
             <div class="card">
-                <div class="sector-preview-screen" style="background-image: linear-gradient(rgba(0,0,0,0.2), rgba(0,0,0,0.8)), url('https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?q=80&w=600&auto=format&fit=crop');" onclick="openSectorDetail('Zone C: Plains / Savannah')" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}">
+                <div class="sector-preview-screen biome-preview" style="background-position:0% 33.3333%" onclick="openSectorDetail('Zone C: Plains / Savannah')" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}">
                     <span class="sector-tag">ZONE C: PLAINS / SAVANNAH</span>
                 </div>
                 <div class="sector-details">
@@ -66,7 +67,7 @@
                 </div>
             </div>
             <div class="card carnivore">
-                <div class="sector-preview-screen" style="background-image: linear-gradient(rgba(0,0,0,0.2), rgba(0,0,0,0.8)), url('https://images.unsplash.com/photo-1542224566-6e85f2e6772f?q=80&w=600&auto=format&fit=crop');" onclick="openSectorDetail('Zone D: Volcanic Ridge')" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}">
+                <div class="sector-preview-screen biome-preview" style="background-position:100% 33.3333%" onclick="openSectorDetail('Zone D: Volcanic Ridge')" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}">
                     <span class="sector-tag" style="border-color: var(--neon-alert); color: var(--neon-alert);">ZONE D: VOLCANIC RIDGE</span>
                 </div>
                 <div class="sector-details">
@@ -78,7 +79,7 @@
                 </div>
             </div>
             <div class="card">
-                <div class="sector-preview-screen" style="background-image: linear-gradient(rgba(0,0,0,0.2), rgba(0,0,0,0.8)), url('https://images.unsplash.com/photo-1448375240586-882707db888b?q=80&w=600&auto=format&fit=crop');" onclick="openSectorDetail('Zone E: Wetland Delta')" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}">
+                <div class="sector-preview-screen biome-preview" style="background-position:0% 66.6667%" onclick="openSectorDetail('Zone E: Wetland Delta')" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}">
                     <span class="sector-tag">ZONE E: WETLAND DELTA</span>
                 </div>
                 <div class="sector-details">
@@ -90,7 +91,7 @@
                 </div>
             </div>
             <div class="card">
-                <div class="sector-preview-screen" style="background-image: linear-gradient(rgba(0,0,0,0.2), rgba(0,0,0,0.8)), url('https://images.unsplash.com/photo-1509316975850-ff9c5deb0cd9?q=80&w=600&auto=format&fit=crop');" onclick="openSectorDetail('Zone F: Coastal Cliff Aviary')" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}">
+                <div class="sector-preview-screen biome-preview" style="background-position:100% 66.6667%" onclick="openSectorDetail('Zone F: Coastal Cliff Aviary')" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}">
                     <span class="sector-tag">ZONE F: COASTAL CLIFF AVIARY</span>
                 </div>
                 <div class="sector-details">
@@ -102,7 +103,7 @@
                 </div>
             </div>
             <div class="card" style="border-color: var(--neon-cyan);">
-                <div class="sector-preview-screen" style="background-image: linear-gradient(rgba(0,0,0,0.2), rgba(0,0,0,0.8)), url('https://images.unsplash.com/photo-1518837695005-2083093ee35b?q=80&w=600&auto=format&fit=crop');" onclick="openSectorDetail('Zone G: Deep Water Lagoon')" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}">
+                <div class="sector-preview-screen biome-preview" style="background-position:0% 100.0000%" onclick="openSectorDetail('Zone G: Deep Water Lagoon')" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}">
                     <span class="sector-tag" style="border-color: var(--neon-cyan); color: var(--neon-cyan);">ZONE G: DEEP WATER LAGOON</span>
                 </div>
                 <div class="sector-details">
@@ -114,7 +115,7 @@
                 </div>
             </div>
             <div class="card" style="border-color: var(--neon-cyan);">
-                <div class="sector-preview-screen" style="background-image: linear-gradient(rgba(0,0,0,0.2), rgba(0,0,0,0.8)), url('https://images.unsplash.com/photo-1517411032315-54ef2cb783bb?q=80&w=600&auto=format&fit=crop');" onclick="openSectorDetail('Zone H: Glacial Tundra')" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}">
+                <div class="sector-preview-screen biome-preview" style="background-position:100% 100.0000%" onclick="openSectorDetail('Zone H: Glacial Tundra')" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}">
                     <span class="sector-tag" style="border-color: var(--neon-cyan); color: var(--neon-cyan);">ZONE H: GLACIAL TUNDRA</span>
                 </div>
                 <div class="sector-details">
@@ -152,13 +153,35 @@
     <!-- BIOSPHERE REGISTRY VIEW -->
     <div id="biosphere" class="view-panel">
         <div class="panel-header">
-            <span>Wildlife & Biosphere Registry (Discovery Locked)</span>
+            <span>Living Biosphere · Individual Registry</span>
             <span id="unlockedBiosphereCount" style="color: var(--neon-cyan);">Discovered & Unlocked: 0 / 50</span>
         </div>
         <p style="font-size: 0.8rem; color: var(--text-main);">
-            Specimens remain locked in the Biosphere Registry until 100% genome completion is achieved in the <span style="color:var(--neon-cyan); cursor:pointer;" onclick="switchTab('genomeVault', event)">Genome Vault</span> via amber mining. Once unlocked, a specimen is registered automatically and can be assigned to sectors and paddocks. Incubation will be introduced in a later update.
+            Complete a genome through amber mining, then incubate eggs in the hatchery. Each hatched animal has a unique identity, life stage, temperament and care needs. <button class="sector-btn" onclick="switchTab('hatchery', event)">Open hatchery</button>
         </p>
         <div class="card-grid" id="masterRosterGrid"></div>
+    </div>
+
+    <!-- LIVING BIOSPHERE HATCHERY -->
+    <div id="hatchery" class="view-panel">
+        <div class="panel-header"><span>🥚 Incubation &amp; Hatchery</span><span id="eggCount">0 / 6 incubators</span></div>
+        <div class="split-layout hatch-layout">
+            <div class="card" style="padding:15px;gap:10px;">
+                <h2 style="font-size:1rem;color:var(--neon-cyan);">Start incubation</h2>
+                <p>Choose an unlocked genome and compatible habitat. The selected paddock space is reserved until hatching.</p>
+                <label for="hatchSpecies">Genome template</label>
+                <select class="sector-select" id="hatchSpecies" onchange="updateHatcheryDestination(true)"></select>
+                <label for="hatchZone">Destination climate zone</label>
+                <select class="sector-select" id="hatchZone" onchange="updateHatcheryDestination()"></select>
+                <label for="hatchPaddock">Destination paddock</label>
+                <select class="sector-select" id="hatchPaddock"></select>
+                <div id="hatchPortrait" class="animal-portrait" role="img" aria-label="Representative prehistoric animal artwork"></div>
+                <strong id="hatchCost"></strong><small id="hatchCapacity"></small>
+                <button id="hatchStartButton" class="action-btn" onclick="startIncubation()">Start incubation</button>
+                <p style="font-size:.8rem;color:var(--text-main);">Time advances while the terminal is visible. Eggs and care needs pause when you leave.</p>
+            </div>
+            <div><h2 style="font-size:1rem;color:var(--neon-amber);margin:0 0 12px;">Active incubators</h2><div id="eggQueue" class="card-grid"></div></div>
+        </div>
     </div>
 
     <!-- DR. WU'S GENETICS LAB & STATION -->
@@ -181,16 +204,16 @@
             <div class="wu-grid">
                 <div class="card" id="splicingCard" style="padding: 15px;">
                     <strong style="color: var(--neon-cyan);">🧬 SCALED GENOME SPLICING</strong>
-                    <p style="font-size: 0.75rem; color: var(--text-main); margin: 6px 0;" id="spliceCostLabel">Traits are recorded in telemetry; ability effects are planned for a later update.</p>
+                    <p style="font-size: 0.75rem; color: var(--text-main); margin: 6px 0;" id="spliceCostLabel">Traits apply to individual specimens. Some have simulated care, growth or visual effects.</p>
                     <div style="display:flex; flex-direction:column; gap:8px; margin-top:5px;">
-                        <label style="font-size:0.75rem; color:var(--neon-cyan);">Select Target Specimen (Unlocked Only):</label>
+                        <label style="font-size:0.75rem; color:var(--neon-cyan);">Select Living Individual:</label>
                         <select id="wuTargetSelect" class="sector-select" onchange="updateSpliceCostDisplay()"></select>
 
                         <label style="font-size:0.75rem; color:var(--neon-cyan);">Select Splice Trait:</label>
                         <select id="wuTraitSelect" class="sector-select">
                             <option value="Amphibian Regeneration Matrix">Amphibian Regeneration Matrix</option>
                             <option value="Cuttlefish Camouflage">Cuttlefish Camouflage</option>
-                            <option value="Viper Toxic Gland">Viper Toxic Gland</option>
+                            <option value="Viper Toxic Gland">Viper Toxic Gland (metadata)</option>
                             <option value="Avian Growth Accelerator">Avian Growth Accelerator</option>
                             <option value="Bioluminescent Chromatophores">Bioluminescent Chromatophores</option>
                         </select>
@@ -201,7 +224,7 @@
 
                 <div class="card locked-feature" id="hybridCard" style="padding: 15px;">
                     <strong style="color: var(--neon-alert);">⚠️ EXPERIMENTAL HYBRIDIZATION CHAMBER</strong>
-                    <p style="font-size: 0.75rem; color: var(--text-main); margin: 6px 0;">Combine an unlocked base species with two donors to register a named hybrid. Donor abilities are recorded as metadata; simulated effects are planned.</p>
+                    <p style="font-size: 0.75rem; color: var(--text-main); margin: 6px 0;">Combine an unlocked base species with two donors to register a named hybrid genome, then incubate it in the hatchery. Donor abilities remain metadata.</p>
                     <div class="locked-badge" id="hybridLockText">🔒 LOCKED: Requires Lab Level 3 (Current: Level 1)</div>
                     
                     <div style="display: flex; flex-direction: column; gap: 8px; margin-top: 5px;" id="hybridFormControls">
@@ -218,8 +241,8 @@
                         <div>
                             <label style="font-size: 0.7rem; color: var(--neon-alert);">Primary Donor:</label>
                             <select id="hybridDonor1" class="sector-select" onchange="updateHybridNamePreview()">
-                                <option value="Tree Frog">Tree Frog (Thermal Cloak)</option>
-                                <option value="Pit Viper">Pit Viper (Infrared Vision)</option>
+                                <option value="Tree Frog">Tree Frog (Thermal Cloak — metadata)</option>
+                                <option value="Pit Viper">Pit Viper (Infrared Vision — metadata)</option>
                                 <option value="Cuttlefish">Cuttlefish (Skin Texture)</option>
                                 <option value="Gorgonian Coral">Gorgonian Coral (Spines)</option>
                             </select>
@@ -250,7 +273,7 @@
             <span style="color: var(--neon-cyan);">TOTAL UNLOCKED SPECIES: <strong id="vaultCount">0</strong> / 50</span>
         </div>
         <p style="font-size: 0.8rem; color: var(--text-main);">
-            Mine amber in the <span style="color:var(--neon-amber); cursor:pointer;" onclick="switchTab('miningScreen', event)">Amber Mining Facility</span> to collect DNA shards. Reaching 100% completion unlocks the specimen in the <span style="color:var(--neon-green); cursor:pointer;" onclick="switchTab('biosphere', event)">Biosphere Registry</span> for park assignment.
+            Mine amber in the <span style="color:var(--neon-amber); cursor:pointer;" onclick="switchTab('miningScreen', event)">Amber Mining Facility</span> to collect DNA shards. Reaching 100% unlocks the species for incubation in the <button class="sector-btn" onclick="switchTab('hatchery', event)">Hatchery</button>.
         </p>
         <div class="card-grid" id="genomeVaultGrid"></div>
     </div>
@@ -301,7 +324,7 @@
                 <button class="sector-btn" style="border-color: var(--neon-green); color: var(--neon-green);" id="rigUpgradeButton" onclick="upgradeDrillRig()">[ UPGRADE RIG LEVEL (Cost: 100 🧬) ]</button>
 
                 <div style="margin-top: auto; background: #0a100a; border: 1px solid var(--panel-border); padding: 10px; font-size: 0.75rem; font-family: monospace;">
-                    <span style="color: var(--neon-amber);">[DISCOVERY SYNC]:</span> Completing vaults registers specimens for park assignment.
+                    <span style="color: var(--neon-amber);">[DISCOVERY SYNC]:</span> Completing vaults unlocks genomes for the hatchery.
                 </div>
             </div>
         </div>
@@ -330,6 +353,13 @@
                 <div class="sector-row"><span>Anatomy Scale:</span> <strong id="telemetryType" style="color: var(--neon-amber);">Quadruped Longneck</strong></div>
                 <div class="sector-row"><span>Threat Index:</span> <strong id="telemetryThreat" style="color: var(--neon-alert);">Level 1</strong></div>
                 <div class="sector-row"><span>Genome Trait:</span> <strong id="telemetryTrait" style="color: var(--neon-cyan);">Standard DNA</strong></div>
+                <div class="sector-row"><span>Life stage:</span><strong id="telemetryAge">Adult</strong></div>
+                <div class="sector-row"><span>Temperament:</span><strong id="telemetryTemperament">Calm</strong></div>
+                <div class="sector-row"><span>Health:</span><strong id="telemetryHealth">100%</strong></div>
+                <div class="sector-row"><span>Hunger:</span><strong id="telemetryHunger">20%</strong></div>
+                <div class="sector-row"><span>Stress:</span><strong id="telemetryStress">10%</strong></div>
+                <div class="sector-row"><span>Habitat:</span><strong id="telemetryHabitat">Compatible</strong></div>
+
                 
                 <div style="font-size: 0.75rem; color: var(--neon-cyan); margin-top: 5px;">REASSIGN SECTOR:</div>
                 <select id="telemetrySectorSelect" class="sector-select" onchange="reassignSectorFromTelemetry(this.value)"></select>
@@ -342,11 +372,12 @@
                 </select>
 
                 <div class="sector-actions" style="margin-top: 5px;">
-                    <button class="sector-btn" onclick="triggerDinoMood('feed')">🥗 Feed</button>
+                    <button class="sector-btn" onclick="triggerDinoMood('feed')">🥗 Feed (3 Amber)</button>
+                    <button class="sector-btn" onclick="triggerDinoMood('treat')">Treat (8 Amber)</button>
                     <button class="sector-btn" onclick="triggerDinoMood('agitate')" style="border-color: var(--neon-alert); color: var(--neon-alert);">⚡ Agitate</button>
                 </div>
                 <div style="margin-top: auto; background: #0a100a; border: 1px solid var(--panel-border); padding: 10px; font-size: 0.75rem; font-family: monospace;">
-                    <span style="color: var(--neon-amber);">[OPTIC SYNC]:</span> Live camera background updates instantly when specimen sector assignment changes.
+                    <span style="color: var(--neon-amber);">[OPTIC SYNC]:</span> Original paleoart camera imagery · representative body types · real-time individual status.
                 </div>
             </div>
         </div>
@@ -415,11 +446,12 @@
 
     <!-- SYSTEM LOG -->
     <div class="log-container">
-        <small style="color: var(--neon-cyan);">SYSTEM EVENT LOG: <span id="saveStatus" role="status" style="color:var(--neon-green);margin-left:10px;">Loading save…</span></small>
-        <div id="logOutput" class="log-box" role="log" aria-live="polite">[SYS_INIT] Terminal v8.8 online. Optic feeds dynamically sync with sector assignments.</div>
+        <small style="color: var(--neon-cyan);">SYSTEM EVENT LOG: <span id="parkDay" style="color:var(--neon-cyan);margin-left:10px;">Park day 1</span><span id="saveStatus" role="status" style="color:var(--neon-green);margin-left:10px;">Loading save…</span></small>
+        <div id="logOutput" class="log-box" role="log" aria-live="polite">[SYS_INIT] Terminal v9.0 online. Optic feeds dynamically sync with sector assignments.</div>
     </div>
 
     <script src="js/park-state.js"></script>
+    <script src="js/biosphere.js"></script>
     <script src="js/core.js"></script>
 </body>
 </html>

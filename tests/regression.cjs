@@ -42,7 +42,7 @@ function fixture(storage = new Map()) {
     const context=vm.createContext({console,document,localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)},performance:{now:()=>0},setTimeout:noop,
         setInterval:()=>{intervals.add(++timer);return timer;},clearInterval:id=>intervals.delete(id),requestAnimationFrame:()=>{frames.add(++timer);return timer;},cancelAnimationFrame:id=>frames.delete(id),confirm:()=>true});
     context.window=context;
-    for (const p of ['js/park-state.js','js/core.js']) vm.runInContext(read(p),context,{filename:p});
+    for (const p of ['js/park-state.js','js/biosphere.js','js/core.js']) vm.runInContext(read(p),context,{filename:p});
     const run=code=>vm.runInContext(code,context);
     run('initApp()');
     return {run,ids,storage,frames,intervals};
@@ -50,7 +50,7 @@ function fixture(storage = new Map()) {
 const {run,ids,storage,frames,intervals}=fixture();
 let checks=0;const test=(label,fn)=>{fn();checks++;console.log('PASS '+label)};
 test('initial balances and full 50-species catalog',()=>{
-    assert.equal(run('BASE_SPECIES_COUNT'),50); assert.equal(run('getUnlockedDinos().length'),1);
+    assert.equal(run('BASE_SPECIES_COUNT'),50); assert.equal(run('getUnlockedDinos().length'),1);assert.equal(run('animals.length'),1);assert.equal(run('stage(animals[0])'),'Adult');
     assert.equal(ids.amberCount.textContent,'250'); assert.equal(ids.miningDnaCount.textContent,'500');
     assert.equal(frames.size,0);
 });
@@ -80,20 +80,20 @@ test('miss penalty, cooldown, session ends on any navigation',()=>{
     assert.equal(run('drillStability'),83);
     run('coolDownDrill();mineAt(0,0);coolDownDrill()');assert.equal(run('drillStability'),83);
     run('switchTab("genomeVault")');assert.equal(run('miningActive'),false);
-    assert.equal(intervals.size,0);assert.equal(frames.size,0);
+    assert.equal(intervals.size,1);assert.equal(frames.size,0);
 });
 test('create paddock and synchronize sector, title and dropdown',()=>{
     run('openSectorDetail(sectorList[0]);createPaddock();jumpToFeed(0);reassignPaddockFromTelemetry("Paddock 5")');
     assert.equal(ids.telemetryPaddockSelect.value,'Paddock 5');
-    run('reassignSectorFromTelemetry(sectorList[6])');assert.equal(ids.telemetryPaddockSelect.value,'Paddock Alpha');
-    assert.match(ids.activeFeedTitle.textContent,/Deep Water Lagoon.*Paddock Alpha/);
+    run('reassignSectorFromTelemetry(sectorList[2])');assert.equal(ids.telemetryPaddockSelect.value,'Paddock Alpha');
+    assert.match(ids.activeFeedTitle.textContent,/Plains \/ Savannah.*Paddock Alpha/);
     run('reassignPaddockFromTelemetry("Paddock Delta")');assert.equal(ids.telemetryPaddockSelect.value,'Paddock Delta');
     run('switchTab("genetics")');assert.equal(frames.size,0);
 });
 test('splicing deducts correct cost and rejects duplicate trait',()=>{
     ids.wuTargetSelect.value='1';ids.wuTraitSelect.value='Cuttlefish Camouflage';
     const before=run('dna');run('executeGeneSplice()');assert.equal(run('dna'),before-30);
-    assert.equal(run('dinoDatabase[0].trait'),'Cuttlefish Camouflage');
+    assert.equal(run('animals[0].trait'),'Cuttlefish Camouflage');
     run('executeGeneSplice()');assert.equal(run('dna'),before-30);
 });
 test('lab requires sufficient resources and level 3 gates hybrids',()=>{
@@ -111,17 +111,57 @@ test('fence boost and balancing update balance and power',()=>{
     run('boostClimateVoltage(1)');assert.equal(run('zoneVoltages[0]'),20000);assert.equal(run('amber'),490);
     assert.match(ids.zone1Voltage.textContent,/20,000/);run('balanceGrid()');assert.equal(run('zoneVoltages[0]'),10000);
 });
+test('hatchery unlocks genomes separately; reserves capacity and hatches individual eggs',()=>{
+    const before=run('animals.length');
+    run('switchTab("hatchery")');
+    ids.hatchSpecies.value='1';run('updateHatcheryDestination(true)');
+    const cost=run('hatchCost(speciesFor(1))');const funds=run('amber'), genes=run('dna');
+    run('startIncubation()');assert.equal(run('animals.length'),before);
+    assert.equal(run('eggs.length'),1);assert.equal(run('amber'),funds-cost.amber);assert.equal(run('dna'),genes-cost.dna);
+    const egg=run('eggs[0]');assert.ok(run('occupancy(eggs[0].zone,eggs[0].paddock)')>=1);
+    run('eggs[0].remaining=1;tickBiosphere()');assert.equal(run('eggs.length'),0);assert.equal(run('animals.length'),before+1);
+    assert.notEqual(run('animals[0].id'),run('animals[1].id'));assert.equal(run('stage(animals[1])'),'Juvenile');
+});
+test('care and growth affect only the selected individual, incompatible transfer rejected',()=>{
+    run('jumpToFeed(1); animals[1].hunger=70; animals[0].hunger=20;triggerDinoMood("feed")');
+    assert.equal(run('animals[1].hunger'),25);assert.equal(run('animals[0].hunger'),20);
+    const originalZone=run('animals[1].zone');run('reassignSectorFromTelemetry(sectorList[6])');assert.equal(run('animals[1].zone'),originalZone);
+    run('animals[1].ageDays=2;updateNeeds(animals[1])');assert.equal(run('stage(animals[1])'),'Adolescent');
+    run('animals[1].ageDays=7;updateNeeds(animals[1])');assert.equal(run('stage(animals[1])'),'Adult');
+});
+test('legacy v8.8 save migrates each unlocked species as an adult, not all locked entries',()=>{
+    const legacy=run('snapshotGame()');legacy.version=1;delete legacy.animals;delete legacy.eggs;
+    const map=new Map([['isla-terminal-v88-save',JSON.stringify(legacy)]]);
+    const migrated=fixture(map);
+    assert.equal(migrated.run('animals.length'),migrated.run('getUnlockedDinos().length'));
+    assert.equal(migrated.run('animals.every(a=>stage(a)==="Adult")'),true);
+    assert.equal(map.get('isla-terminal-v88-save'),JSON.stringify(legacy));
+    assert.ok(map.has('isla-terminal-v90-save'));
+});
+test('incubation reservation and progress survive a reload',()=>{
+    run('amber=500;dna=500;switchTab("hatchery")');ids.hatchSpecies.value='1';run('updateHatcheryDestination(true);startIncubation();tickBiosphere();saveGame()');
+    assert.equal(run('eggs.length'),1);
+    const reload=fixture(storage);
+    assert.equal(reload.run('eggs.length'),1);assert.equal(reload.run('eggs[0].remaining'),run('eggs[0].remaining'));
+    assert.equal(reload.run('animals.length'),run('animals.length'));
+    assert.equal(reload.run('occupancy(eggs[0].zone,eggs[0].paddock)'),run('occupancy(eggs[0].zone,eggs[0].paddock)'));
+});
+test('capacity limits include egg reservations and prevent overcrowded transfers',()=>{
+    run('const roomZone=sectorList[0],roomPad="Paddock Gamma";while(occupancy(roomZone,roomPad)<capacity(roomZone))animals.push(makeAnimal(speciesFor(1),roomZone,roomPad));');
+    const before=run('animals[0].paddock');assert.equal(run('moveAnimal(animals[0],roomZone,roomPad)'),false);
+    assert.equal(run('animals[0].paddock'),before);
+});
 test('save and reload restores mutable state and hybrids',()=>{
     run('saveGame()');
     const reload=fixture(storage);
-    for(const expr of ['amber','dna','drillLevel','labLevel','hybridTotal','splicedTotal','dinoDatabase[0].zone','dinoDatabase[0].paddock','dinoDatabase[0].trait','dinoDatabase[50].name','paddocksBySector[sectorList[0]].length','genomeVault.Stegosaurus.count'])
+    for(const expr of ['amber','dna','drillLevel','labLevel','hybridTotal','splicedTotal','animals[0].zone','animals[0].paddock','animals[0].trait','dinoDatabase[50].name','paddocksBySector[sectorList[0]].length','genomeVault.Stegosaurus.count'])
         assert.equal(reload.run(expr),run(expr),expr);
     assert.equal(reload.ids.vaultCount.textContent,'2');
 });
 test('invalid import is rejected without changing current progress',()=>{
     const before=run('amber');
     assert.throws(()=>run('validateGame({...snapshotGame(), amber:-1})'),/Invalid/);
-    assert.throws(()=>run('validateGame({...snapshotGame(), specimens:snapshotGame().specimens.map((d,i)=>i===0?{...d,paddock:"<img>"}:d)})'),/Invalid/);
+    assert.throws(()=>run('validateGame({...snapshotGame(), animals:snapshotGame().animals.map((d,i)=>i===0?{...d,paddock:"<img>"}:d)})'),/Invalid/);
     assert.equal(run('amber'),before);
 });
 console.log(`${checks} regression groups passed.`);

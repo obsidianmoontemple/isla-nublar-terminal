@@ -5,7 +5,7 @@ const fs = require('node:fs'), path = require('node:path'), vm = require('node:v
 const root = path.resolve(__dirname, '..');
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const read = name => fs.readFileSync(path.join(root,name),'utf8');
-function fixture(storage = new Map()) {
+function fixture(storage = new Map(), extras = {}) {
     const noop = () => {};
     const canvasCtx = new Proxy({}, {get:(o,k)=>o[k]??noop});
     function element(tag='div', attrs='') {
@@ -17,7 +17,7 @@ function fixture(storage = new Map()) {
             get innerHTML(){return content},set innerHTML(v){content=String(v);children=[];value=''},
             get value(){return value},set value(v){value=String(v)}, appendChild(c){children.push(c);if(tag==='select'&&children.length===1)value=c.value;},
             classList:{contains:x=>classes.has(x),add:x=>classes.add(x),remove:x=>classes.delete(x),toggle:(x,on)=>on?classes.add(x):classes.delete(x)},
-            getContext:()=>canvasCtx,getBoundingClientRect:()=>({left:10,top:20,width:325,height:150}),click:noop,
+            getContext:()=>canvasCtx,addEventListener(type,fn){this.events??={};this.events[type]=fn;},setPointerCapture:noop,clientWidth:720,getBoundingClientRect:()=>({left:10,top:20,width:325,height:150}),click:noop,
             width:650,height:300};
         return e;
     }
@@ -40,10 +40,11 @@ function fixture(storage = new Map()) {
     const frames=new Set(), intervals=new Set(); let timer=0;
     const document={getElementById:id=>ids[id]??null,querySelectorAll:sel=>sel==='nav button'?nav:sel==='.view-panel'?panels:[],createElement:tag=>element(tag),addEventListener:noop};
     const context=vm.createContext({console,document,localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)},performance:{now:()=>0},setTimeout:noop,
-        setInterval:()=>{intervals.add(++timer);return timer;},clearInterval:id=>intervals.delete(id),requestAnimationFrame:()=>{frames.add(++timer);return timer;},cancelAnimationFrame:id=>frames.delete(id),confirm:()=>true});
+        setInterval:()=>{intervals.add(++timer);return timer;},clearInterval:id=>intervals.delete(id),requestAnimationFrame:()=>{frames.add(++timer);return timer;},cancelAnimationFrame:id=>frames.delete(id),confirm:()=>true,...extras});
     context.window=context;
-    for (const p of ['js/park-state.js','js/biosphere.js','js/core.js']) vm.runInContext(read(p),context,{filename:p});
+    for (const p of ['js/park-state.js','js/biosphere.js','js/habitat-3d.js','js/core.js']) vm.runInContext(read(p),context,{filename:p});
     const run=code=>vm.runInContext(code,context);
+    ids.opticRenderMode.value='artwork';
     run('initApp()');
     return {run,ids,storage,frames,intervals};
 }
@@ -164,4 +165,84 @@ test('invalid import is rejected without changing current progress',()=>{
     assert.throws(()=>run('validateGame({...snapshotGame(), animals:snapshotGame().animals.map((d,i)=>i===0?{...d,paddock:"<img>"}:d)})'),/Invalid/);
     assert.equal(run('amber'),before);
 });
+test('illustrated feed remains usable when WebGL is unavailable',()=>{
+    const fail=fixture(new Map(),{console:{warn:()=>{}}});
+    fail.ids.opticRenderMode.value='3d';fail.run('jumpToFeed(0)');
+    assert.equal(fail.ids.opticRenderMode.value,'artwork');
+    assert.equal(fail.ids.habitatCanvas.hidden,true);
+    assert.equal(fail.ids.uniqueOpticCanvas.hidden,false);
+    assert.equal(fail.ids.habitatCameraControls.disabled,true);
+    assert.match(fail.ids.habitatRendererStatus.textContent,/3D unavailable/);
+    assert.equal(fail.frames.size,1);
+    fail.run('switchTab("sectors")');assert.equal(fail.frames.size,0);
+});
+const THREE=require('../vendor/three.min.js');
+test('all eight habitats contain finite, bounded, seeded Three.js geometry',()=>{
+    const H=run('Habitat3D');
+    function signature(world){
+        return world.scene.children.filter(o=>o.isInstancedMesh).map(o=>Array.from(o.instanceMatrix.array.slice(0,80)).join(',')).join('|');
+    }
+    for(let i=0;i<8;i++){
+        const a=H.createScene(THREE,i,'Paddock Alpha'), b=H.createScene(THREE,i,'Paddock Alpha'), c=H.createScene(THREE,i,'Paddock Beta');
+        assert.equal(a.profile,i);assert.ok(a.scene.isScene);
+        assert.ok(a.scene.fog.isFogExp2);
+        const instanced=a.scene.children.filter(o=>o.isInstancedMesh);
+        assert.ok(instanced.length>=3);
+        const count=instanced.reduce((n,o)=>n+o.count,0);
+        assert.ok(count>200&&count<4000);
+        for(const obj of instanced)assert.ok(obj.instanceMatrix.array.every(Number.isFinite));
+        assert.equal(signature(a),signature(b));assert.notEqual(signature(a),signature(c));
+        const terrain=a.scene.children.find(o=>o.geometry?.type==='PlaneGeometry');
+        assert.ok(terrain.geometry.attributes.position.array.every(Number.isFinite));
+        assert.ok(a.ripples.length>0);
+        [a,b,c].forEach(world=>H.disposeScene(world.scene));
+    }
+});
+test('specimen routes are deterministic, respect stages of flight or swimming, and stay within the enclosure',()=>{
+    const H=run('Habitat3D'), animal={id:29,health:100,stress:0};
+    const start=H.specimenPose(animal,'longneck',0,0);
+    assert.deepEqual(start,H.specimenPose(animal,'longneck',0,0));
+    assert.notEqual(start.x,H.specimenPose(animal,'longneck',0,20).x);
+    for(const t of [0,10,100,1000,10000000]){
+        const land=H.specimenPose(animal,'longneck',0,t),water=H.specimenPose(animal,'aquatic',6,t),air=H.specimenPose(animal,'pterosaur',5,t);
+        assert.ok(Math.abs(land.x)<16&&Math.abs(land.z)<16);
+        assert.ok(Math.abs(land.y-H.groundHeight(0,land.x,land.z)-.08)<.0001);
+        assert.equal(water.aquatic,true);assert.ok(water.y>-5&&water.y<7.5);
+        assert.equal(air.airborne,true);assert.ok(air.y>4&&air.y<11);
+    }
+});
+test('3D camera modes, zoom, paddock transfers, cohabitants and cleanup work with real Three.js scene objects',()=>{
+    let last, renders=0, disposals=0;
+    class MockRenderer {
+        constructor(){this.renderLists={dispose(){disposals++}};}
+        setPixelRatio(){} setSize(){} render(scene,camera){last={scene,camera,position:camera.position.clone(),quaternion:camera.quaternion.clone()};renders++;}
+    }
+    function MockImage(){this.complete=true;this.naturalWidth=1448;this.naturalHeight=1086;}
+    const f=fixture(new Map(),{THREE:{...THREE,WebGLRenderer:MockRenderer},Image:MockImage});
+    f.ids.opticRenderMode.value='3d';f.run('jumpToFeed(0)');
+    assert.ok(renders>0);assert.equal(f.ids.habitatCanvas.hidden,false);assert.equal(f.ids.uniqueOpticCanvas.hidden,true);
+    assert.equal(last.scene.children.filter(o=>o.isSprite).length,1);
+    const first=last.scene;const pos=last.position;
+    f.run('Habitat3D.setCamera("fixed");Habitat3D.draw(activeAnimal(),10)');
+    assert.notDeepEqual(last.position,pos);
+    const fixed=last.position;
+    f.run('Habitat3D.rotate(.35);Habitat3D.setZoom(1.5);Habitat3D.draw(activeAnimal(),10)');
+    assert.notDeepEqual(last.position,fixed);assert.equal(f.ids.habitatCameraMode.value,'orbit');
+    f.run('Habitat3D.setCamera("overview");Habitat3D.setNight(true);Habitat3D.draw(activeAnimal(),10)');
+    assert.ok(f.ids.habitatCanvas.classList.contains('night-optics'));
+    f.run('animals.push(makeAnimal(speciesFor(1),animals[0].zone,animals[0].paddock));Habitat3D.draw(activeAnimal(),10)');
+    const sprites=last.scene.children.filter(o=>o.isSprite);
+    assert.equal(sprites.length,2);assert.ok(sprites[0].visible&&sprites[1].visible);
+    assert.ok(sprites[0].scale.x>sprites[1].scale.x);
+    f.run('moveAnimal(animals[1],animals[1].zone,"Paddock Beta");Habitat3D.draw(activeAnimal(),10)');
+    assert.equal(last.scene.children.filter(o=>o.isSprite).length,1);
+    f.run('moveAnimal(animals[0],animals[0].zone,"Paddock Beta");Habitat3D.draw(activeAnimal(),10)');
+    assert.notEqual(last.scene,first);assert.ok(disposals>0);
+    assert.equal(last.scene.children.filter(o=>o.isSprite).length,2);
+    f.ids.habitatCanvas.events.webglcontextlost({preventDefault(){}});
+    assert.equal(f.ids.opticRenderMode.value,'artwork');
+    assert.match(f.ids.habitatRendererStatus.textContent,/context lost/);
+    f.run('switchTab("sectors")');assert.equal(f.frames.size,0);
+});
 console.log(`${checks} regression groups passed.`);
+

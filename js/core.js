@@ -152,7 +152,7 @@ function initApp() {
     initMiningCanvas();
     refreshGameUI();
     switchTab('sectors');
-    logMessage(restored ? 'Saved park restored. Terminal v9.1 online.' : 'Terminal v9.1 online.');
+    logMessage(restored ? 'Saved park restored. Terminal v9.1.1 online.' : 'Terminal v9.1.1 online.');
     startBiosphereClock();
     document.addEventListener('visibilitychange', () => {
         if (document.hidden) stopMiningSession('Mining session ended while terminal was hidden.');
@@ -425,6 +425,7 @@ function syncHabitatControls() {
     const artwork=byId('opticRenderMode').value==='artwork';
     byId('habitatCameraControls').disabled=artwork;
     byId('habitatHUD').hidden=artwork;
+    byId('habitatTargetMarker').hidden=true;
     if(artwork)Habitat3D.unloadHabitat();
 }
 
@@ -452,7 +453,7 @@ function loadOpticFeed(index) {
             if(byId('habitatVitals').textContent!==vitals)text('habitatVitals',vitals);
             animationFrameId=requestAnimationFrame(frame);return;
         }
-        byId('habitatCanvas').hidden=true;canvas.hidden=false;byId('habitatHUD').hidden=true;
+        byId('habitatCanvas').hidden=true;canvas.hidden=false;byId('habitatHUD').hidden=true;byId('habitatTargetMarker').hidden=true;
         byId('habitatCameraControls').disabled=true;
         if(byId('opticRenderMode').value==='artwork'&&!byId('habitatRendererStatus').textContent.includes('unavailable')&&!byId('habitatRendererStatus').textContent.includes('context lost')&&byId('habitatRendererStatus').textContent!=='Illustrated camera · original paleoart')text('habitatRendererStatus','Illustrated camera · original paleoart');
         const zone=sectorList.indexOf(a.zone);

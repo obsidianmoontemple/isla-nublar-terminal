@@ -1,6 +1,14 @@
-# Isla Nublar Terminal — v9.1 The Living World
+# Isla Nublar Terminal — v9.1.1 The Living World
 
 Static browser park-management simulation. Open `index.html` through a static HTTP server or GitHub Pages; no build step or backend is required.
+
+## v9.1.1 camera hotfix
+
+- Fixes the live tracking/orbit camera disappearing into the jungle canopy. Tall trees and large rocks now leave room for the specimen's entire sprite, not merely its center point.
+- Each paddock caches conservative world-space bounds for solid geometry. Tracking/orbit cameras search nearby angles, distances and pitches for a clear five-ray view, reject positions inside obstacles and check that the complete sprite fits the viewport. Motion interpolates only when the intermediate pose is clear. Rare partial views are reported as LIMITED VIEW, not hidden by rendering animals through scenery.
+- Trimmed alpha bounds preserve each atlas artwork's original proportions. Terrestrial artwork is anchored at its feet; flying/swimming artwork is centered. Stage-dependent proportions are retained. Fixed and overview cameras use optical zoom rather than traveling into scenery, and show target brackets when the selected specimen is on screen.
+- Reduced CRT scanline/vignette intensity in Live Optic Feeds only. All original gameplay, assets, and save format/key remain unchanged. Edged terrain and thin grass may still cross the view naturally; there is no full collision engine or skeletal animation.
+- Regression checks include a reproducible 6,144-combination sweep across all eight zones, four seeded paddocks, specimen IDs, life stages, motion times, both tracking/orbit modes and three zoom settings. The sweep uses actual Three.js geometry bounds and CPU projection; browser GPU visual testing is a separate post-deployment check.
 
 ## v9.1 spatial optics
 

@@ -230,6 +230,7 @@ test('3D camera modes, zoom, paddock transfers, cohabitants and cleanup work wit
     assert.notDeepEqual(last.position,fixed);assert.equal(f.ids.habitatCameraMode.value,'orbit');
     f.run('Habitat3D.setCamera("overview");Habitat3D.setNight(true);Habitat3D.draw(activeAnimal(),10)');
     assert.ok(f.ids.habitatCanvas.classList.contains('night-optics'));
+    assert.equal(f.ids.habitatTargetMarker.hidden,false);assert.match(f.ids.habitatTargetMarker.style.width,/%$/);
     f.run('animals.push(makeAnimal(speciesFor(1),animals[0].zone,animals[0].paddock));Habitat3D.draw(activeAnimal(),10)');
     const sprites=last.scene.children.filter(o=>o.isSprite);
     assert.equal(sprites.length,2);assert.ok(sprites[0].visible&&sprites[1].visible);
@@ -241,8 +242,67 @@ test('3D camera modes, zoom, paddock transfers, cohabitants and cleanup work wit
     assert.equal(last.scene.children.filter(o=>o.isSprite).length,2);
     f.ids.habitatCanvas.events.webglcontextlost({preventDefault(){}});
     assert.equal(f.ids.opticRenderMode.value,'artwork');
-    assert.match(f.ids.habitatRendererStatus.textContent,/context lost/);
+    assert.match(f.ids.habitatRendererStatus.textContent,/context lost/);assert.equal(f.ids.habitatTargetMarker.hidden,true);
     f.run('switchTab("sectors")');assert.equal(f.frames.size,0);
+});
+test('tight atlas framing preserves anatomy, stage scale and anchor for every artwork cell',()=>{
+    const H=run('Habitat3D'),types=['longneck','raptor','ceratopsian','trex','stegosaur','hadrosaur','ankylosaur','flocky','aquatic','pterosaur','baryonyx','spinosaurus'];
+    types.forEach((type,cell)=>{
+        const pose={airborne:type==='pterosaur',aquatic:type==='aquatic'};
+        const adult=H.specimenFrame(type,cell,'Adult',pose),juvenile=H.specimenFrame(type,cell,'Juvenile',pose);
+        assert.ok(adult.u0>=0&&adult.u1<=1&&adult.u0<adult.u1);
+        assert.ok(adult.v0>=0&&adult.v1<=1&&adult.v0<adult.v1);
+        assert.ok(Math.abs(adult.width/adult.height-(adult.u1-adult.u0)/(adult.v1-adult.v0))<1e-9);
+        assert.ok(Math.abs(juvenile.width/adult.width-.47)<1e-9);
+        assert.equal(adult.anchor,pose.airborne||pose.aquatic?.5:.015);
+    });
+});
+test('camera detects a direct obstruction and rejects a camera inside a solid object',()=>{
+    const H=run('Habitat3D'),T=THREE;
+    const world={profile:0,obstacles:[new T.Box3(new T.Vector3(-1.5,-1,2),new T.Vector3(1.5,10,20))]};
+    const focus={pose:{x:0,y:.2,z:0},width:4,height:4,anchor:.015};
+    const aim=H.cameraAim(T,focus);
+    assert.equal(H.rayClear(world,new T.Vector3(0,3,8),aim),false);
+    assert.equal(H.visibility(T,world,focus,new T.Vector3(0,3,3),aim),0);
+    const result=H.resolveSpecimenCamera(T,world,focus,0,1,'tracking',16/9);
+    assert.equal(result.score,5);assert.ok(result.adjusted);
+    assert.equal(H.visibility(T,world,focus,result.position,result.aim),5);
+    assert.ok(Math.abs(result.position.x)>1.5);
+});
+test('6,144 seeded tracking/orbit combinations keep all five sight rays clear and the sprite framed',()=>{
+    const H=run('Habitat3D'),T=THREE;
+    const types=[['longneck',0],['trex',3],['ceratopsian',2],['trex',3],['baryonyx',10],['pterosaur',9],['aquatic',8],['tundra',1]];
+    let scenarios=0,adjusted=0;
+    for(let zone=0;zone<8;zone++)for(const paddock of ['Paddock Alpha','Paddock Beta','Paddock Gamma','Paddock Delta']){
+        const world=H.createScene(T,zone,paddock);
+        try{
+            assert.ok(world.obstacles.length>0);
+            const [type,cell]=types[zone];
+            for(const id of [1,2,19,41])for(const lifeStage of ['Adult','Juvenile'])for(const seconds of [0,12,36,65])for(const mode of ['tracking','orbit'])for(const zoom of [.7,1,1.65]){
+                const pose=H.specimenPose({id},type,zone,seconds);
+                const focus={pose,...H.specimenFrame(type,cell,lifeStage,pose)};
+                const label=`${zone}/${paddock}/${id}/${lifeStage}/${seconds}/${mode}/${zoom}`;
+                const result=H.resolveSpecimenCamera(T,world,focus,.72+id/12,zoom,mode,16/9);
+                assert.equal(result.score,5,label);
+                assert.ok(!world.obstacles.some(box=>box.containsPoint(result.position)),label);
+                const bounds=H.screenFrame(T,focus,result.position,result.aim,16/9);
+                assert.ok(bounds.left>=-.95&&bounds.right<=.95&&bounds.bottom>=-.90&&bounds.top<=.90,label);
+                assert.ok(Math.max(Math.abs(result.position.x),Math.abs(result.position.z))<26,label);
+                if(zone===6)assert.ok(result.position.y<=6.5,label);
+                if(zone===5)assert.ok(result.position.y<=10.25,label);
+                scenarios++;if(result.adjusted)adjusted++;
+                // At the default zoom both wide camera modes fit the specimen.
+                if(mode==='tracking'&&zoom===1){
+                    for(const wide of ['fixed','overview']){
+                        const cam=H.wideCamera(T,world,wide,1),b=H.screenFrame(T,focus,cam.position,cam.aim,16/9,cam.fov);
+                        assert.ok(b.left>-1&&b.right<1&&b.bottom>-1&&b.top<1,label+' '+wide);
+                    }
+                }
+            }
+        }finally{H.disposeScene(world.scene);}
+    }
+    assert.equal(scenarios,6144);assert.ok(adjusted>0);
+    console.log(`  ${scenarios} frame checks; ${adjusted} adjusted camera angles/distances.`);
 });
 console.log(`${checks} regression groups passed.`);
 

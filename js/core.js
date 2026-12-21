@@ -116,14 +116,14 @@ function switchTab(tabId, event) {
     });
     panel.classList.add('active');
     if (tabId === 'parkView') {
-        const unlocked = getUnlockedDinos();
-        if (!unlocked.some(d => d.id === dinoDatabase[activeFeedIndex]?.id)) activeFeedIndex = dinoDatabase.indexOf(unlocked[0]);
+        if (!activeAnimal()) activeFeedIndex=0;
         updateFeedSelectors();
-        if (activeFeedIndex >= 0) loadOpticFeed(activeFeedIndex);
+        if (activeAnimal()) loadOpticFeed(activeFeedIndex);
     } else if (tabId === 'sectorDetailView') renderSectorCensus(activeSectorFilter);
     else if (tabId === 'biosphere') renderBiosphereRegistry();
     else if (tabId === 'genomeVault') renderGenomeVault();
     else if (tabId === 'genetics') updateLabUI();
+    else if (tabId === 'hatchery') {updateHatcherySelect();renderHatchery();}
     else if (tabId === 'miningScreen') { updateMiningUI(); drawMiningCanvas(); }
 }
 
@@ -137,6 +137,7 @@ function logMessage(text) {
 
 function initApp() {
     const restored = loadGame();
+    seedAnimals();
     const sectorBtnContainer = document.getElementById('sectorFilterButtons');
     sectorBtnContainer.innerHTML = '';
     sectorList.forEach(sec => {
@@ -150,7 +151,8 @@ function initApp() {
     initMiningCanvas();
     refreshGameUI();
     switchTab('sectors');
-    logMessage(restored ? 'Saved park restored. Terminal v8.8 online.' : 'Terminal v8.8 online.');
+    logMessage(restored ? 'Saved park restored. Terminal v9.0 online.' : 'Terminal v9.0 online.');
+    startBiosphereClock();
     document.addEventListener('visibilitychange', () => {
         if (document.hidden) stopMiningSession('Mining session ended while terminal was hidden.');
     });
@@ -161,19 +163,9 @@ function getUnlockedDinos() {
 }
 
 function updateFeedSelectors() {
-    let unlocked = getUnlockedDinos();
-    const selectorContainer = document.getElementById('feedSelectorButtons');
-    if(!selectorContainer) return;
-    selectorContainer.innerHTML = '';
-    unlocked.forEach((d) => {
-        let realIdx = dinoDatabase.findIndex(item => item.id === d.id);
-        let btn = document.createElement('button');
-        btn.className = 'sector-btn';
-        btn.style.whiteSpace = 'nowrap';
-        btn.innerText = `${d.id}. ${d.name}`;
-        btn.onclick = () => jumpToFeed(realIdx);
-        selectorContainer.appendChild(btn);
-    });
+    const container=document.getElementById('feedSelectorButtons'); if(!container)return;
+    container.innerHTML='';
+    animals.forEach((a,i)=>{const btn=document.createElement('button');btn.className='sector-btn';btn.style.whiteSpace='nowrap';btn.textContent=individualLabel(a);btn.onclick=()=>jumpToFeed(i);container.appendChild(btn);});
 }
 
 function renderGenomeVault() {
@@ -242,9 +234,9 @@ function mineAt(x, y) {
     amber += (node.isRare ? 20 : 5) * drillLevel;
     const unlocked = before < record.required && record.count === record.required;
     if (unlocked) {
-        logMessage(`Genome unlocked: ${node.dinoName}. Specimen added to the registry.`);
+        logMessage(`Genome unlocked: ${node.dinoName}. Genome available in the hatchery.`);
         renderGenomeVault();
-        renderBiosphereRegistry();
+        renderBiosphereRegistry();updateHatcherySelect();
     } else logMessage(`Extracted ${record.count - before} ${node.dinoName} shards plus amber and DNA.`);
     if (!miningNodes.length) spawnMiningNodes();
     updateResourceUI();
@@ -349,50 +341,25 @@ function upgradeDrillRig() {
 }
 
 function updateWuTargetSelect() {
-    const select = document.getElementById('wuTargetSelect');
-    const previous = select.value;
-    select.innerHTML = '';
-    for (const d of getUnlockedDinos()) {
-        const opt = document.createElement('option');
-        opt.value = String(d.id); opt.textContent = `${d.id}. ${d.name} [${d.rarity}]`;
-        select.appendChild(opt);
-    }
-    if (Array.from(select.options).some(opt => opt.value === previous)) select.value = previous;
-    updateSpliceCostDisplay();
-    updateHybridBaseSelect();
+    const select=document.getElementById('wuTargetSelect'),previous=select.value;
+    setOptions('wuTargetSelect',animals.map(a=>String(a.id)),previous);
+    Array.from(select.options).forEach(o=>{const a=animals.find(a=>a.id===Number(o.value));if(a)o.textContent=individualLabel(a);});
+    updateSpliceCostDisplay(); updateHybridBaseSelect();
 }
 
 function updateSpliceCostDisplay() {
-    const dino = getUnlockedDinos().find(d => d.id === Number(document.getElementById('wuTargetSelect').value));
-    document.getElementById('spliceCostLabel').textContent = dino
-        ? `Target: ${dino.name} // Current trait: ${dino.trait} // Cost: ${dino.requiredShards * 3} DNA.`
-        : 'Unlock a specimen to splice its genome.';
-    document.getElementById('spliceButton').disabled = !dino;
+    const a=animals.find(a=>a.id===Number(document.getElementById('wuTargetSelect').value)),s=a&&speciesFor(a.speciesId);
+    text('spliceCostLabel',a?`Target: ${individualLabel(a)} · Current trait: ${a.trait} · Cost: ${s.requiredShards*3} DNA.`:'Hatch a specimen to splice its genome.');
+    byId('spliceButton').disabled=!a;
 }
 
 function renderBiosphereRegistry() {
-    const rosterGrid = document.getElementById('masterRosterGrid');
-    if(!rosterGrid) return;
-    rosterGrid.innerHTML = '';
-    let unlockedDinos = getUnlockedDinos();
-    document.getElementById('unlockedBiosphereCount').innerText = `Discovered: ${unlockedDinos.filter(d => !d.hybrid).length} / ${BASE_SPECIES_COUNT} | Hybrids: ${unlockedDinos.filter(d => d.hybrid).length}`;
-
-    unlockedDinos.forEach((d) => {
-        let realIdx = dinoDatabase.findIndex(item => item.id === d.id);
-        let rCard = document.createElement('div');
-        rCard.className = 'card';
-        rCard.innerHTML = `
-            <div class="sector-details">
-                <strong style="color:var(--neon-green);">${d.name} [ID: ${d.id}]</strong>
-                <p style="font-size:0.8rem;">Sector: <strong>${d.zone}</strong></p>
-                <p style="font-size:0.8rem; color:var(--neon-amber);">Paddock: <strong>${d.paddock}</strong></p>
-                <p style="font-size:0.8rem;">Trait: ${d.trait}</p>
-                ${d.hybrid ? `<p style="font-size:0.8rem;">Donors: ${d.donor1} + ${d.donor2}</p>` : ""}
-                <button class="sector-btn" style="margin-top:8px;" onclick="jumpToFeed(${realIdx})">🌐 Live Optic Feed</button>
-            </div>
-        `;
-        rosterGrid.appendChild(rCard);
-    });
+    const grid=byId('masterRosterGrid');if(!grid)return;
+    grid.innerHTML='';
+    const species=getUnlockedDinos();
+    text('unlockedBiosphereCount',`${animals.length} living · ${species.filter(s=>!s.hybrid).length}/50 genomes · ${species.filter(s=>s.hybrid).length} hybrids`);
+    for(const animal of animals)grid.appendChild(animalCard(animal));
+    if(!animals.length)grid.innerHTML='<p class="empty-state">No living animals. Open the hatchery to get started.</p>';
 }
 
 function jumpToFeed(index) {
@@ -410,17 +377,7 @@ function boostClimateVoltage(zoneNum) {
     logMessage(`Fence boost applied to ${sectorList[i]} (10 amber).`); saveGame();
 }
 
-function triggerDinoMood(action) {
-    const dino = dinoDatabase[activeFeedIndex];
-    if (!dino || !getUnlockedDinos().includes(dino)) return;
-    if (action === 'feed') {
-        dino.moodState = 'calm'; dino.baseMood = '🥗 [FED & CONTENT]'; dino.emoji = '🥗';
-    } else if (action === 'agitate') {
-        dino.moodState = 'agitated'; dino.baseMood = '⚡ [AGITATED / THREATENING]'; dino.emoji = '⚡';
-    } else return;
-    updateTelemetry(dino);
-    logMessage(`${dino.name}: ${dino.baseMood}`); saveGame();
-}
+function triggerDinoMood(action) {careForAnimal(activeAnimal(),action);}
 
 function openSectorDetail(sectorName) {
     activeSectorFilter = sectorName;
@@ -428,194 +385,85 @@ function openSectorDetail(sectorName) {
 }
 
 function renderSectorCensus(sectorName) {
-    let titleEl = document.getElementById('selectedSectorTitle');
-    if(titleEl) titleEl.innerText = `Paddocks & Census // ${sectorName}`;
-    
-    let unlockedDinos = getUnlockedDinos();
-    let filteredDinos = unlockedDinos.filter(d => d.zone === sectorName);
-    
-    let popCountEl = document.getElementById('sectorPopCount');
-    if(popCountEl) popCountEl.innerText = `Registered Specimens: ${filteredDinos.length}`;
-
-    let paddocksContainer = document.getElementById('paddocksContainer');
-    if(paddocksContainer) {
-        paddocksContainer.innerHTML = '';
-        paddocksBySector[sectorName].forEach(pad => {
-            let padDinos = filteredDinos.filter(d => d.paddock === pad);
-            let padDiv = document.createElement('div');
-            padDiv.className = 'paddock-card';
-            padDiv.innerHTML = `<strong style="color:var(--neon-amber);">${pad}</strong> (${padDinos.length} specimens: ${padDinos.map(d => d.name).join(', ') || 'Empty'})`;
-            paddocksContainer.appendChild(padDiv);
-        });
+    const profile=biomeProfiles[sectorList.indexOf(sectorName)];
+    if(!profile)return;
+    text('selectedSectorTitle', `Paddocks & Census // ${sectorName}`);
+    const residents=animals.filter(a=>a.zone===sectorName);
+    text('sectorPopCount',`${residents.length} living • ${eggs.filter(e=>e.zone===sectorName).length} egg reservations`);
+    const container=byId('paddocksContainer'); container.innerHTML='';
+    const warnings=[];
+    for(const pad of paddocksBySector[sectorName]){
+        const occupants=residents.filter(a=>a.paddock===pad), used=occupancy(sectorName,pad),cap=profile.capacity;
+        const reservations=eggs.filter(e=>e.zone===sectorName&&e.paddock===pad).length;
+        const names=occupants.map(individualLabel).join(', ')||'Empty';
+        const card=document.createElement('div');card.className='paddock-card';
+        card.innerHTML=`<strong>${pad}</strong> · ${used}/${cap} spaces (${reservations} reserved)<progress value="${Math.min(used,cap)}" max="${cap}"></progress><p>${names}</p>`;
+        container.appendChild(card);
+        if(used>cap)warnings.push(`${pad}: overcrowded`);
+        if(occupants.some(a=>!suitable(speciesFor(a.speciesId),a.zone)))warnings.push(`${pad}: habitat mismatch`);
+        if(occupants.some(a=>cohabitRisk(a).mixed))warnings.push(`${pad}: mixed predators and prey`);
+        if(occupants.some(a=>cohabitRisk(a).territorial))warnings.push(`${pad}: territorial conflict`);
     }
-
-    const mixed = paddocksBySector[sectorName].filter(pad => {
-        const animals = filteredDinos.filter(d => d.paddock === pad);
-        return animals.some(d => d.diet === 'Carnivore') && animals.some(d => d.diet !== 'Carnivore');
-    });
-    document.getElementById('sectorCompatSummary').textContent = !filteredDinos.length ? 'Cohabitation: no registered specimens.'
-        : mixed.length ? `Cohabitation warning: mixed carnivore and non-carnivore residents in ${mixed.join(', ')}. Review assignments.`
-        : 'Cohabitation: no mixed carnivore/non-carnivore paddocks detected (basic screening only).';
-    const censusGrid = document.getElementById('sectorCensusGrid');
-    if(censusGrid) {
-        censusGrid.innerHTML = '';
-        filteredDinos.forEach(d => {
-            let globalIdx = dinoDatabase.findIndex(item => item.id === d.id);
-            let cCard = document.createElement('div');
-            cCard.className = 'card';
-            cCard.innerHTML = `
-                <div class="sector-details">
-                    <strong style="color:var(--neon-green);">${d.name} [ID: ${d.id}]</strong>
-                    <div class="sector-row"><span>Paddock:</span> <strong style="color: var(--neon-amber);">${d.paddock}</strong></div>
-                    <div class="sector-row"><span>Diet:</span> <strong style="color: var(--neon-cyan);">${d.diet}</strong></div>
-                    <button class="sector-btn" style="margin-top:8px;" onclick="jumpToFeed(${globalIdx})">🌐 Live Optic Feed</button>
-                </div>
-            `;
-            censusGrid.appendChild(cCard);
-        });
-    }
+    text('sectorCompatSummary',profile.description+' · '+(warnings.length?warnings.join(' | '):'No major habitat or cohabitation warnings.'));
+    const grid=byId('sectorCensusGrid');grid.innerHTML='';
+    for(const a of residents)grid.appendChild(animalCard(a));
 }
 
 function reassignSectorFromTelemetry(newSector) {
-    const dino = dinoDatabase[activeFeedIndex];
-    if (!dino || !getUnlockedDinos().includes(dino) || !sectorList.includes(newSector)) return;
-    dino.zone = newSector;
-    if (!paddocksBySector[newSector].includes(dino.paddock)) dino.paddock = paddocksBySector[newSector][0];
-    updateTelemetry(dino); renderBiosphereRegistry(); renderSectorCensus(newSector);
-    logMessage(`Telemetry Transfer: ${dino.name} moved to ${newSector}.`); saveGame();
+    const a=activeAnimal();if(!a||!paddocksBySector[newSector])return;
+    const pads=paddocksBySector[newSector];
+    const pad=pads.includes(a.paddock)&&occupancy(newSector,a.paddock,a.id)<capacity(newSector)?a.paddock:pads.find(p=>occupancy(newSector,p,a.id)<capacity(newSector));
+    if(!pad){logMessage('No available space in this zone.');updateTelemetry(a);return;}
+    moveAnimal(a,newSector,pad);
 }
 
-function reassignPaddockFromTelemetry(newPaddock) {
-    const dino = dinoDatabase[activeFeedIndex];
-    if (!dino || !getUnlockedDinos().includes(dino) || !paddocksBySector[dino.zone].includes(newPaddock)) return;
-    dino.paddock = newPaddock; updateTelemetry(dino); renderBiosphereRegistry(); renderSectorCensus(dino.zone);
-    logMessage(`Telemetry Partition: ${dino.name} moved to ${newPaddock}.`); saveGame();
-}
+function reassignPaddockFromTelemetry(pad) {const a=activeAnimal();if(a)moveAnimal(a,a.zone,pad);}
 
 // CRYSTAL-CLEAR OPTIC FEED RENDERER WITH SHARP CANVASES
 function loadOpticFeed(index) {
-    activeFeedIndex = index;
-    let currentDino = dinoDatabase[activeFeedIndex];
-
-    if (!currentDino || !getUnlockedDinos().includes(currentDino)) return;
-    updateTelemetry(currentDino);
-    const canvas = document.getElementById('uniqueOpticCanvas');
-    if(!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if(animationFrameId !== null) cancelAnimationFrame(animationFrameId);
-
-    let entityX = 200; let targetX = 400; let legCycle = 0; let previousFrame = null;
-
-    function renderOpticFeed(timestamp = performance.now()) {
-        const dt = Math.min(0.05, (timestamp - (previousFrame ?? timestamp)) / 1000); previousFrame = timestamp;
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-        if(currentDino.zone.includes("Canopy")) {
-            ctx.fillStyle = '#020f05'; ctx.fillRect(0, 0, canvas.width, canvas.height);
-            ctx.fillStyle = '#051f0a'; ctx.fillRect(0, 0, canvas.width, 60);
-        } else if(currentDino.zone.includes("Security")) {
-            ctx.fillStyle = '#0d0f12'; ctx.fillRect(0, 0, canvas.width, canvas.height);
-            ctx.fillStyle = '#161a22'; ctx.fillRect(0, 240, canvas.width, 110);
-        } else if(currentDino.zone.includes("Plains")) {
-            ctx.fillStyle = '#101407'; ctx.fillRect(0, 0, canvas.width, canvas.height);
-            ctx.fillStyle = '#1a220c'; ctx.fillRect(0, 250, canvas.width, 100);
-        } else if(currentDino.zone.includes("Volcanic")) {
-            ctx.fillStyle = '#140303'; ctx.fillRect(0, 0, canvas.width, canvas.height);
-            ctx.fillStyle = '#ff330022'; ctx.fillRect(0, 260, canvas.width, 90);
-        } else if(currentDino.zone.includes("Wetland")) {
-            ctx.fillStyle = '#030810'; ctx.fillRect(0, 0, canvas.width, canvas.height);
-            ctx.fillStyle = '#061220'; ctx.fillRect(0, 220, canvas.width, 130);
-        } else if(currentDino.zone.includes("Aviary")) {
-            ctx.fillStyle = '#030b14'; ctx.fillRect(0, 0, canvas.width, canvas.height);
-        } else if(currentDino.zone.includes("Lagoon")) {
-            ctx.fillStyle = '#010814'; ctx.fillRect(0, 0, canvas.width, canvas.height);
-            ctx.fillStyle = '#021630'; ctx.fillRect(0, 200, canvas.width, 150);
-        } else if(currentDino.zone.includes("Tundra")) {
-            ctx.fillStyle = '#0a121c'; ctx.fillRect(0, 0, canvas.width, canvas.height);
-            ctx.fillStyle = '#ffffff11'; ctx.fillRect(0, 260, canvas.width, 90);
-        } else {
-            ctx.fillStyle = '#050a05'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    const a=animals[index];if(!a)return;
+    activeFeedIndex=index;updateTelemetry(a);
+    const s=speciesFor(a.speciesId);
+    const canvas=byId('uniqueOpticCanvas'),ctx=canvas.getContext('2d');if(!ctx)return;
+    if(animationFrameId!==null)cancelAnimationFrame(animationFrameId);
+    let position=0.5,direction=1,prev=null;
+    function frame(now=performance.now()) {
+        if(!byId('parkView').classList.contains('active'))return;
+        const dt=Math.min(.1,(now-(prev??now))/1000);prev=now;
+        const zone=sectorList.indexOf(a.zone);
+        const w=canvas.width,h=canvas.height;
+        ctx.fillStyle=['#183927','#2f3439','#605a37','#422621','#304c43','#426274','#133c57','#769aa9'][zone]||'#14291e';ctx.fillRect(0,0,w,h);
+        if(biomeAtlas?.complete&&biomeAtlas.naturalWidth){
+            const bw=biomeAtlas.naturalWidth/2,bh=biomeAtlas.naturalHeight/4;
+            const cropH=Math.min(bh,bw*h/w),cropW=Math.min(bw,bh*w/h);
+            ctx.drawImage(biomeAtlas,(zone%2)*bw+(bw-cropW)/2,Math.floor(zone/2)*bh+(bh-cropH)/2,cropW,cropH,0,0,w,h);
         }
-
-        ctx.strokeStyle = '#1e331e'; ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.moveTo(0, 270); ctx.lineTo(canvas.width, 270); ctx.stroke();
-
-        if(Math.abs(entityX - targetX) < 2) targetX = Math.random() * (canvas.width - 200) + 100;
-        if(Math.abs(targetX - entityX) > 0.5) {
-            entityX += Math.sign(targetX - entityX) * Math.min(Math.abs(targetX - entityX), 60 * dt);
-            legCycle += 15 * dt;
+        // Slow, elapsed-time movement; the animal stays within the camera frame.
+        position+=direction*dt*(a.stress>60?.075:.035);
+        if(position>.76||position<.24){direction*=-1;position=Math.max(.24,Math.min(.76,position));}
+        const maturity=stage(a)==='Adult'?1:stage(a)==='Adolescent'?.73:.47;
+        const flying=['pterosaur','small_flyer'].includes(s.type),aquatic=s.type==='aquatic';
+        const scale=['tiny_ceratopsian','swarm','small_flyer'].includes(s.type)?.7:1;
+        const size=Math.min(w*.47,h*.76)*maturity*scale;
+        const x=w*position-size/2;
+        const y=(flying?h*.08:aquatic?h*.28:h*.89-size)+Math.sin(now/700)*3;
+        if(animalAtlas?.complete&&animalAtlas.naturalWidth){
+            const cell=spriteCells[s.type]??1,sw=animalAtlas.naturalWidth/4,sh=animalAtlas.naturalHeight/3;
+            ctx.save();ctx.translate(x+size/2,y+size/2);
+            if(direction<0)ctx.scale(-1,1);
+            if(a.trait==='Bioluminescent Chromatophores'){ctx.shadowColor='#65f7d2';ctx.shadowBlur=12;}
+            ctx.drawImage(animalAtlas,(cell%4)*sw,Math.floor(cell/4)*sh,sw,sh,-size/2,-size/2,size,size);
+            ctx.restore();
+        }else{
+            ctx.fillStyle='#d5dfd9';ctx.font='14px monospace';ctx.fillText('Specimen artwork unavailable',20,h/2);
         }
-
-        let skinColor = currentDino.color || '#2ecc71';
-        if(currentDino.moodState === 'agitated') skinColor = '#ff3344';
-
-        ctx.save();
-        ctx.translate(entityX, 0);
-        let lOffset = Math.sin(legCycle) * 6;
-
-        let pType = currentDino.type;
-        ctx.fillStyle = skinColor;
-
-        if(pType === 'longneck') {
-            ctx.fillRect(-20, 190, 90, 45);
-            ctx.fillRect(50, 130, 14, 70);
-            ctx.fillRect(44, 120, 24, 14);
-            ctx.fillRect(-30, 200, 70, 30);
-        } else if(pType === 'raptor' || pType === 'frilled_raptor') {
-            ctx.fillRect(-15, 205, 60, 35);
-            ctx.fillRect(35, 180, 14, 30);
-            ctx.beginPath(); ctx.arc(44, 175, 8, 0, Math.PI*2); ctx.fill();
-            ctx.fillRect(-45, 210, 45, 12);
-        } else if(pType === 'trex') {
-            ctx.fillRect(-25, 190, 85, 50);
-            ctx.fillRect(45, 160, 22, 45);
-            ctx.beginPath(); ctx.arc(58, 150, 14, 0, Math.PI*2); ctx.fill();
-            ctx.fillRect(-55, 205, 65, 20);
-        } else if(pType === 'aquatic' || pType === 'spinosaurus') {
-            ctx.fillRect(-30, 200, 100, 40);
-            ctx.beginPath(); ctx.moveTo(0, 200); ctx.lineTo(20, 160); ctx.lineTo(40, 200); ctx.fill();
-            ctx.fillRect(55, 185, 25, 25);
-        } else if(pType === 'pterosaur' || pType === 'small_flyer') {
-            ctx.fillRect(-15, 120, 40, 20);
-            ctx.beginPath(); ctx.moveTo(-15, 130); ctx.lineTo(-60, 100); ctx.lineTo(-10, 140); ctx.fill();
-            ctx.beginPath(); ctx.moveTo(25, 130); ctx.lineTo(70, 100); ctx.lineTo(20, 140); ctx.fill();
-        } else {
-            ctx.fillRect(-20, 200, 80, 40);
-            ctx.fillRect(45, 180, 15, 30);
-            ctx.beginPath(); ctx.arc(52, 175, 10, 0, Math.PI*2); ctx.fill();
-        }
-
-        if (!['aquatic', 'pterosaur', 'small_flyer'].includes(pType)) {
-            ctx.fillStyle = '#111d11';
-            ctx.fillRect(-5, 235, 10, 35 + lOffset);
-            ctx.fillRect(35, 235, 10, 35 - lOffset);
-        }
-        ctx.restore();
-
-        ctx.font = '12px Courier New';
-        ctx.fillStyle = '#00f0ff';
-        ctx.fillText(`CAM-FEED // ID: ${currentDino.id} - ${currentDino.name.toUpperCase()}`, 15, 25);
-        
-        ctx.fillStyle = 'rgba(0,0,0,0.85)';
-        ctx.fillRect(canvas.width - 55, 12, 42, 32);
-        ctx.strokeStyle = currentDino.moodState === 'agitated' ? '#ff3344' : '#ffb000';
-        ctx.strokeRect(canvas.width - 55, 12, 42, 32);
-        ctx.font = '18px sans-serif';
-        ctx.fillText(currentDino.emoji, canvas.width - 45, 34);
-
-        ctx.font = '11px Courier New';
-        ctx.fillStyle = 'rgba(0,0,0,0.85)';
-        ctx.fillRect(12, 35, 230, 22);
-        ctx.strokeStyle = currentDino.moodState === 'agitated' ? '#ff3344' : '#ffb000';
-        ctx.strokeRect(12, 35, 230, 22);
-        ctx.fillStyle = '#ffb000';
-        ctx.fillText(`STATUS: ${currentDino.baseMood}`, 18, 50);
-
-        if(document.getElementById('parkView').classList.contains('active')) {
-            animationFrameId = requestAnimationFrame(renderOpticFeed);
-        }
+        ctx.fillStyle='rgba(3,10,12,.66)';ctx.fillRect(0,0,w,58);ctx.fillRect(0,h-36,w,36);
+        ctx.fillStyle='#d6f7e7';ctx.font='13px monospace';ctx.fillText(individualLabel(a),13,22);
+        ctx.fillStyle='#6df0bb';ctx.font='11px monospace';ctx.fillText(`CAM ${String(zone+1).padStart(2,'0')} · ${stage(a).toUpperCase()} · ${a.paddock}`,13,40);
+        ctx.fillStyle='#f4e5b7';ctx.fillText(`HEALTH ${a.health}% | HUNGER ${a.hunger}% | STRESS ${a.stress}%`,13,h-14);
+        animationFrameId=requestAnimationFrame(frame);
     }
-    renderOpticFeed();
+    frame();
 }
 
 window.onload = initApp;

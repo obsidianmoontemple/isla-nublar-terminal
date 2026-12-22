@@ -1,6 +1,14 @@
-# Isla Nublar Terminal — v9.4 The Age of Diversity
+# Isla Nublar Terminal — v9.5 The Awakening
 
 Static browser park-management simulation. Open `index.html` through a static HTTP server or GitHub Pages; no build step or backend is required.
+
+## v9.5 The Awakening
+
+- First four original procedural, articulated 3D models: Brachiosaurus, Velociraptor, Triceratops and Mosasaurus. Each has a real Three.js Bone hierarchy, Skeleton and SkinnedMesh with blended joint weights. Articulated legs/paddles, neck, head, jaw and tail move according to its activity. These are stylized first-generation models, not photorealistic scans or film/game assets.
+- In Live Optics the Specimens control selects articulated models when available or the existing species artwork. The other 64 base species and hybrids preserve their individual artwork until their own rigs are made. The illustrated feed remains a separate fallback. Models scale with life stage; juvenile-specific anatomy is not yet modeled.
+- All specimens follow deterministic bounded routes driven by the visible park clock, with eased stops, visual roaming, resting, surveying, browsing, alert, flight and swimming activities based on type and vitals. The two feed modes share position and activity. An activity is not a new game transaction: grazing/searching does not replenish hunger, damage animals or award resources. Collision, inverse-kinematic foot planting, social interactions, containment pursuit and real predator/prey simulation are future work.
+- Tracking/orbit cameras account for a conservative 3D model volume; test model framing, preserve the existing obstruction checks, and retain the fallback. Existing graphics presets, progression, catalog, saves, costs and gameplay rules are unchanged. Save v3 remains under the v9.4 save key, intentionally, so no migration is necessary.
+- Test: `node tests/regression.cjs` runs all v9.4 regressions plus 68-species autonomous behavior checks, normalized weighted geometry, animation, 160 actual skinned-mesh camera cases and rig/artwork switching and disposal. Actual browser GPU visualization must still be verified separately.
 
 ## v9.4 the age of diversity
 

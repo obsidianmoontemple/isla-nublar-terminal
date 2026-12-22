@@ -3,13 +3,13 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ISLA NUBLAR // MASTER CONTROL TERMINAL v9.4 - THE AGE OF DIVERSITY</title>
-    <link rel="stylesheet" href="css/main.css?v=9.4">
-    <link rel="stylesheet" href="css/crt.css?v=9.4">
+    <title>ISLA NUBLAR // MASTER CONTROL TERMINAL v9.5 - THE AWAKENING</title>
+    <link rel="stylesheet" href="css/main.css?v=9.5">
+    <link rel="stylesheet" href="css/crt.css?v=9.5">
 </head>
 <body>
     <header>
-        <div class="logo" onclick="switchTab('sectors', event)">ISLA NUBLAR // MASTER CONTROL TERMINAL v9.4</div>
+        <div class="logo" onclick="switchTab('sectors', event)">ISLA NUBLAR // MASTER CONTROL TERMINAL v9.5</div>
         <nav>
             <button data-tab="sectors" onclick="switchTab('sectors', event)" class="active">🌴 Climate Sectors</button>
             <button data-tab="biosphere" onclick="switchTab('biosphere', event)">🦖 Biosphere Registry</button>
@@ -277,7 +277,7 @@
         </p>
         <div class="genome-filters">
             <label for="vaultCollection">Collection</label>
-            <select id="vaultCollection" onchange="renderGenomeVault()">
+            <select class="sector-select" id="vaultCollection" onchange="renderGenomeVault()">
                 <option value="All">All specimens</option>
                 <option value="Terrestrial">Terrestrial</option>
                 <option value="Glacial">Glacial</option>
@@ -365,6 +365,7 @@
                     <label>Render mode<select class="sector-select" id="opticRenderMode" onchange="syncHabitatControls()"><option value="3d">3D habitat</option><option value="artwork">Illustrated feed</option></select></label>
                     <fieldset id="habitatCameraControls" class="habitat-controls">
                         <label>Graphics<select class="sector-select" id="habitatGraphicsQuality" onchange="Habitat3D.setQuality(this.value)"><option value="low">Low</option><option value="medium" selected>Medium</option><option value="high">High</option><option value="ultra">Ultra</option></select></label>
+                        <label>Specimens<select class="sector-select" id="habitatCreatureMode"><option value="rigged">Articulated when available</option><option value="artwork">Species artwork</option></select></label>
                         <label>Camera<select class="sector-select" id="habitatCameraMode" onchange="Habitat3D.setCamera(this.value)"><option value="tracking">Specimen tracking</option><option value="fixed">Fixed security</option><option value="orbit">Free orbit</option><option value="overview">High overview</option></select></label>
                         <div class="habitat-orbit"><button class="sector-btn" onclick="Habitat3D.rotate(-0.35)" aria-label="Rotate camera left">↶</button><button class="sector-btn" onclick="Habitat3D.rotate(0.35)" aria-label="Rotate camera right">↷</button></div>
                         <label>Zoom<input id="habitatZoom" type="range" min=".7" max="1.65" value="1" step=".05" oninput="Habitat3D.setZoom(this.value)"></label>
@@ -417,7 +418,7 @@
                     <button class="sector-btn" onclick="triggerDinoMood('agitate')" style="border-color: var(--neon-alert); color: var(--neon-alert);">⚡ Agitate</button>
                 </div>
                 <div style="margin-top: auto; background: #0a100a; border: 1px solid var(--panel-border); padding: 10px; font-size: 0.75rem; font-family: monospace;">
-                    <span style="color: var(--neon-amber);">[OPTIC SYNC]:</span> 3D habitats · species-specific artwork · automatic specimen framing and obstruction avoidance. Articulated creatures are planned for a future phase.
+                    <span style="color: var(--neon-amber);">[OPTIC SYNC]:</span> 3D habitats · autonomous creature behavior · first four articulated species · species artwork fallback · obstruction-aware camera.
                 </div>
             </div>
         </div>
@@ -487,16 +488,18 @@
     <!-- SYSTEM LOG -->
     <div class="log-container">
         <small style="color: var(--neon-cyan);">SYSTEM EVENT LOG: <span id="parkDay" style="color:var(--neon-cyan);margin-left:10px;">Park day 1</span><span id="saveStatus" role="status" style="color:var(--neon-green);margin-left:10px;">Loading save…</span></small>
-        <div id="logOutput" class="log-box" role="log" aria-live="polite">[SYS_INIT] Terminal v9.4 online. Optic feeds dynamically sync with sector assignments.</div>
+        <div id="logOutput" class="log-box" role="log" aria-live="polite">[SYS_INIT] Terminal v9.5 online. Optic feeds dynamically sync with sector assignments.</div>
     </div>
 
-    <script src="js/park-state.js?v=9.4"></script>
-    <script src="js/biosphere.js?v=9.4"></script>
-    <script src="vendor/three.min.js?v=9.4"></script>
-    <script src="js/specimen-art.js?v=9.4"></script>
-    <script src="js/pbr-environment.js?v=9.4"></script>
-    <script src="js/habitat-3d.js?v=9.4"></script>
-    <script src="js/core.js?v=9.4"></script>
+    <script src="js/park-state.js?v=9.5"></script>
+    <script src="js/biosphere.js?v=9.5"></script>
+    <script src="vendor/three.min.js?v=9.5"></script>
+    <script src="js/specimen-art.js?v=9.5"></script>
+    <script src="js/pbr-environment.js?v=9.5"></script>
+    <script src="js/behavior.js?v=9.5"></script>
+    <script src="js/creature-rigs.js?v=9.5"></script>
+    <script src="js/habitat-3d.js?v=9.5"></script>
+    <script src="js/core.js?v=9.5"></script>
 </body>
 </html>
 

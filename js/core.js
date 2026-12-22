@@ -176,7 +176,7 @@ function initApp() {
     initMiningCanvas();
     refreshGameUI();
     switchTab('sectors');
-    logMessage(restored ? 'Saved park restored. Terminal v9.4 online.' : 'Terminal v9.4 online.');
+    logMessage(restored ? 'Saved park restored. Terminal v9.5 online.' : 'Terminal v9.5 online.');
     startBiosphereClock();
     document.addEventListener('visibilitychange', () => {
         if (document.hidden) stopMiningSession('Mining session ended while terminal was hidden.');
@@ -475,7 +475,7 @@ function loadOpticFeed(index) {
     activeFeedIndex=index;updateTelemetry(initial);
     const canvas=byId('uniqueOpticCanvas'),ctx=canvas.getContext('2d');if(!ctx)return;
     if(animationFrameId!==null)cancelAnimationFrame(animationFrameId);
-    let position=0.5,direction=1,prev=null,clock=parkSeconds;
+    let prev=null,clock=parkSeconds;
     syncHabitatControls();
     function frame(now=performance.now()) {
         if(!byId('parkView').classList.contains('active'))return;
@@ -505,9 +505,9 @@ function loadOpticFeed(index) {
             const cropH=Math.min(bh,bw*h/w),cropW=Math.min(bw,bh*w/h);
             ctx.drawImage(biomeAtlas,(zone%2)*bw+(bw-cropW)/2,Math.floor(zone/2)*bh+(bh-cropH)/2,cropW,cropH,0,0,w,h);
         }
-        // Slow, elapsed-time movement; the animal stays within the camera frame.
-        position+=direction*dt*(a.stress>60?.075:.035);
-        if(position>.76||position<.24){direction*=-1;position=Math.max(.24,Math.min(.76,position));}
+        // Same autonomous route and activity as the 3D feed. Artwork itself remains static.
+        const pose=Habitat3D.specimenPose(a,s.type,zone,clock,s.diet);
+        const position=.5+(pose.x-3)*.028,direction=pose.heading<0?-1:1;
         const maturity=stage(a)==='Adult'?1:stage(a)==='Adolescent'?.73:.47;
         const flying=['pterosaur','small_flyer','insect_flyer'].includes(s.type),aquatic=['aquatic','sea_arthropod'].includes(s.type);
         const scale=['tiny_ceratopsian','swarm','small_flyer','insect_flyer','arthropod','sea_arthropod'].includes(s.type)?.7:1;
@@ -515,7 +515,7 @@ function loadOpticFeed(index) {
         const art=SpecimenArt.resolve(s),source=art.image,c=SpecimenArt.coordinates(art);
         const aspect=c.aspect,drawW=size*aspect/Math.max(1,aspect),drawH=size/Math.max(1,aspect);
         const cx=Math.max(drawW/2,Math.min(w-drawW/2,w*position));
-        const cy=(flying?h*.30:aquatic?h*.48:h*.89-drawH/2)+Math.sin(now/700)*3;
+        const cy=(flying?h*.30:aquatic?h*.48:h*.89-drawH/2)+((flying||aquatic)?Math.sin(clock*1.5)*3:0);
         if(SpecimenArt.ready(source)){
             ctx.save();ctx.translate(cx,cy);
             if(direction<0)ctx.scale(-1,1);
@@ -528,6 +528,7 @@ function loadOpticFeed(index) {
         ctx.fillStyle='rgba(3,10,12,.66)';ctx.fillRect(0,0,w,58);ctx.fillRect(0,h-36,w,36);
         ctx.fillStyle='#d6f7e7';ctx.font='13px monospace';ctx.fillText(individualLabel(a),13,22);
         ctx.fillStyle='#6df0bb';ctx.font='11px monospace';ctx.fillText(`CAM ${String(zone+1).padStart(2,'0')} · ${stage(a).toUpperCase()} · ${a.paddock} · ${SpecimenArt.label(s,art)}`,13,40);
+        ctx.fillText(pose.activity,13,54);
         ctx.fillStyle='#f4e5b7';ctx.fillText(`HEALTH ${a.health}% | HUNGER ${a.hunger}% | STRESS ${a.stress}%`,13,h-14);
         animationFrameId=requestAnimationFrame(frame);
     }

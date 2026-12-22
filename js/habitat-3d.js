@@ -1,5 +1,4 @@
-// v9.4 — species-specific artwork in textured PBR habitats and obstruction-aware optics. The current animal artwork is
-// placed on depth-tested billboards; articulated meshes are a later upgrade.
+// v9.5 — autonomous movement and selectively articulated specimens in PBR habitats.
 const Habitat3D = (() => {
     const profiles = [
         {name:'Canopy / Jungle',sky:0x9abdb0,ground:0x526641,detail:0x9b8555,water:0x397a73,green:0x386444,trees:30,pool:[-12,-7,6,4]},
@@ -31,7 +30,8 @@ const Habitat3D = (() => {
         return y;
     }
     // The same visible play clock drives motion between visits; no save fields are needed.
-    function specimenPose(animal, type, zone, seconds) {
+    function specimenPose(animal, type, zone, seconds, diet) {
+        if(animal.health!==undefined)return CreatureBehavior.pose(animal,type,zone,seconds,groundHeight,diet);
         const id=animal.id, phase=(seedOf(id)%360)*Math.PI/180;
         const airborne=['pterosaur','small_flyer','insect_flyer'].includes(type) && zone===5;
         const aquatic=['aquatic','sea_arthropod'].includes(type) && zone===6;
@@ -340,8 +340,14 @@ const Habitat3D = (() => {
         const {right,forward,up,center}=billboardBasis(T,focus,position,aim);
         const tan=Math.tan(fov*radians/2);
         let left=Infinity,rightEdge=-Infinity,bottom=Infinity,top=-Infinity;
-        for(const x of [-.5,.5])for(const y of [-.5,.5]){
-            const v=center.clone().addScaledVector(right,focus.width*x).addScaledVector(up,focus.height*y).sub(position);
+        const corners=[];
+        if(focus.rigged){
+            const base=new T.Vector3(focus.pose.x,focus.pose.y,focus.pose.z),angle=focus.pose.yaw,
+                along=new T.Vector3(Math.cos(angle),0,-Math.sin(angle)),side=new T.Vector3(Math.sin(angle),0,Math.cos(angle));
+            for(const x of [-.5,.5])for(const y of [0,1])for(const z of [-.22,.22])corners.push(base.clone().addScaledVector(along,focus.width*x).addScaledVector(side,focus.width*z).add(new T.Vector3(0,focus.height*(y-focus.anchor),0)));
+        }else for(const x of [-.5,.5])for(const y of [-.5,.5])corners.push(center.clone().addScaledVector(right,focus.width*x).addScaledVector(up,focus.height*y));
+        for(const corner of corners){
+            const v=corner.sub(position);
             const depth=v.dot(forward);
             if(depth<=.1)return {left:-Infinity,right:Infinity,bottom:-Infinity,top:Infinity};
             const u=v.dot(right)/(depth*tan*aspect),w=v.dot(up)/(depth*tan);
@@ -359,7 +365,7 @@ const Habitat3D = (() => {
         const wide=mode==='orbit'?1.14:1;
         const fit=Math.max(2.2,focus.height/(2*tan*.82),focus.width/(2*tan*aspect*.88));
         const desired=Math.max(fit,wide*Math.max(3.2,focus.height/(2*tan*.61),focus.width/(2*tan*aspect*.68))/zoom);
-        const distances=[...new Set([desired,Math.max(fit,desired*.82),fit])];
+        const distances=[...new Set(focus.rigged?[desired+focus.width*.32,desired+focus.width*.5,desired+focus.width*.7,desired,fit+focus.width*.45]:[desired,Math.max(fit,desired*.82),fit])];
         const angles=[];
         if(Number.isFinite(lastAngle))angles.push(lastAngle);
         for(const offset of [0,.35,-.35,.70,-.70,1.05,-1.05,1.57,-1.57,2.09,-2.09,2.62,-2.62,Math.PI]){
@@ -436,6 +442,7 @@ const Habitat3D = (() => {
     }
     function unloadHabitat(){
         if(!view?.world)return;
+        for(const entity of view.creatures.values())if(entity.rig){view.world.scene.remove(entity.rig.group);entity.rig.dispose();}
         disposeScene(view.world.scene);view.world=null;view.key=null;view.creatures.clear();view.lastAngle=null;view.cameraKey=null;
         view.renderer.renderLists.dispose();
     }
@@ -445,11 +452,12 @@ const Habitat3D = (() => {
         shadow.rotation.x=-Math.PI/2;world.scene.add(shadow);
         const mat=new T.SpriteMaterial({transparent:true,alphaTest:.1,depthWrite:false,color:0xffffff});
         const sprite=new T.Sprite(mat);sprite.center.set(.5,.015);sprite.visible=false;world.scene.add(sprite);
-        const entity={sprite,shadow,artKey:null};
+        const entity={sprite,shadow,artKey:null,rig:null,rigFailed:false};
         view.creatures.set(a.id,entity);return entity;
     }
     function removeCreature(entity){
         const scene=view.world.scene;
+        if(entity.rig){scene.remove(entity.rig.group);entity.rig.dispose();}
         scene.remove(entity.sprite,entity.shadow);entity.sprite.material.map?.dispose();entity.sprite.material.dispose();
         // Sprite geometry is shared internally by Three; only dispose unique circle.
         entity.shadow.geometry.dispose();entity.shadow.material.dispose();
@@ -478,8 +486,14 @@ const Habitat3D = (() => {
             let focus=null;
             for(const a of residents){
                 const s=speciesFor(a.speciesId);if(!s)continue;
-                const e=view.creatures.get(a.id)||addCreature(a,s),pose=specimenPose(a,s.type,index,seconds);
-                const art=SpecimenArt.resolve(s),frame=frameForArt(s.type,art,stage(a),pose);
+                const e=view.creatures.get(a.id)||addCreature(a,s),pose=specimenPose(a,s.type,index,seconds,s.diet);
+                const art=SpecimenArt.resolve(s),lifeStage=stage(a);
+                let frame=frameForArt(s.type,art,lifeStage,pose),artLabel=SpecimenArt.label(s,art);
+                const wanted=document.getElementById("habitatCreatureMode")?.value!=="artwork"&&CreatureRigs.supports(s.id);
+                if(wanted&&!e.rig&&!e.rigFailed){
+                    try{e.rig=CreatureRigs.create(T,s.id);view.world.scene.add(e.rig.group);}
+                    catch(error){e.rigFailed=true;console.warn("Specimen rig unavailable; using species artwork:",error);}
+                }
                 if(e.artKey!==art.key&&SpecimenArt.ready(art.image)){
                     const map=new T.Texture(art.image);map.colorSpace=T.SRGBColorSpace;
                     // Keep individual UV transforms while allowing Three to share
@@ -497,10 +511,19 @@ const Habitat3D = (() => {
                 e.sprite.center.set(.5,frame.anchor);
                 e.sprite.scale.set(frame.width,frame.height,1);e.sprite.position.set(pose.x,pose.y,pose.z);
                 e.sprite.material.color.set(a.trait==='Bioluminescent Chromatophores'?0xb3ffe4:0xffffff);
+                const rigged=Boolean(wanted&&e.rig);
+                if(e.rig)e.rig.group.visible=rigged;
+                e.sprite.visible=!rigged&&Boolean(e.sprite.material.map);
+                if(rigged){
+                    e.rig.animate(pose,lifeStage,seconds);
+                    e.rig.mesh.material.emissive.set(a.trait==='Bioluminescent Chromatophores'?0x126f55:0x000000);
+                    e.rig.mesh.material.emissiveIntensity=.4;
+                    frame=CreatureRigs.frame(s.id,lifeStage);artLabel='SKELETAL 3D';
+                }
                 e.shadow.visible=!pose.aquatic&&!pose.airborne;
                 e.shadow.position.set(pose.x,groundHeight(index,pose.x,pose.z)+.045,pose.z);
                 e.shadow.scale.set(frame.width*.33,frame.width*.14,1);
-                if(a.id===target.id)focus={pose,width:frame.width,height:frame.height,anchor:frame.anchor,artLabel:SpecimenArt.label(s,art)};
+                if(a.id===target.id)focus={pose,width:frame.width,height:frame.height,anchor:frame.anchor,artLabel,rigged};
             }
             focus=focus||{pose:{x:3,y:0,z:3},width:4,height:4,anchor:.015};
             const {pose}=focus,keyForCamera=key+'|'+target.id+'|'+cameraMode;
@@ -508,7 +531,8 @@ const Habitat3D = (() => {
             if(!sameCamera){view.lastAngle=null;view.cameraKey=keyForCamera;}
             let cameraResult, cameraInfo='';
             if(cameraMode==='tracking'||cameraMode==='orbit'){
-                cameraResult=resolveSpecimenCamera(T,view.world,focus,yaw,zoom,cameraMode,camera.aspect,view.lastAngle);
+                const preferred=focus.rigged&&cameraMode==='tracking'?-.45+pose.yaw:yaw;
+                cameraResult=resolveSpecimenCamera(T,view.world,focus,preferred,zoom,cameraMode,camera.aspect,view.lastAngle);
                 view.lastAngle=cameraResult.angle;
                 // Smooth camera motion only if the intermediate pose is also
                 // safe and fully framed. Never interpolate blindly through foliage.

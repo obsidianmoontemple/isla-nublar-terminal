@@ -900,5 +900,41 @@ test('Wild Reserves dimensions, sustained travel, pools and action director are 
     assert.equal(B.actionTarget(subjects.slice(1),1,7,0).id,2);
     assert.equal(B.actionTarget([],1,7,0),null);
 });
+test('Visible Instincts: grounded rest lowers the torso, folds actual joints, holds feet near terrain and separates threat and feeding poses',()=>{
+    const R=run('CreatureRigs'),H=run('Habitat3D'),T=THREE,all=run('baseSpecies'),zones=run('sectorList');
+    let tested=0;
+    for(const sp of all){
+        const zone=zones.indexOf(sp.zone);if(zone===5||zone===6)continue;
+        const r=R.create(T,sp),world=[4,2,3,1,1001].includes(sp.id)?H.createScene(T,zone,sp.paddock,'low'):null;
+        const ground=()=>0,base={x:0,y:.08,z:0,yaw:0,moving:0,runBlend:0,restBlend:1,stride:0,phase:0,groundHeight:ground,terrainZone:zone};
+        const torso=r.bones.find(b=>b.name==='pelvis'||b.name==='thorax'),head=r.bones.find(b=>b.name==='head'),jaw=r.bones.find(b=>b.name==='jaw'||b.name==='mouth parts');
+        const point=b=>b.getWorldPosition(new T.Vector3());
+        for(const stage of ['Adult','Juvenile']){
+            r.animate({...base,action:'alert'},stage,1);
+            const standY=point(torso).y,standHead=point(head).y,standJoints=r.bones.map(b=>[b.rotation.x,b.rotation.y,b.rotation.z]),size=r.group.scale.x;
+            const rest={...base,action:'rest'};r.animate(rest,stage,1);r.mesh.skeleton.update();
+            assert.ok(point(torso).y<standY-.08*size,sp.name+' torso did not descend');
+            assert.ok(r.bones.some((b,i)=>Math.max(...[b.rotation.x,b.rotation.y,b.rotation.z].map((v,k)=>Math.abs(v-standJoints[i][k])))>.20),sp.name+' no folded joints');
+            if(r.profile.family!=='arthropod')assert.ok(point(head).y<standHead-.12*size,sp.name+' head did not lower');
+            let min=Infinity;
+            for(let i=0;i<r.mesh.geometry.attributes.position.count;i+=7){const p=r.mesh.getVertexPosition(i,new T.Vector3()).applyMatrix4(r.mesh.matrixWorld);min=Math.min(min,p.y);}
+            assert.ok(min>-.16*size,sp.name+' rest skin penetration '+min);
+            if(sp.id===4||sp.id===2||sp.id===3||sp.id===1||sp.id===1001){
+                const focus={pose:rest,...r.frame(stage,rest),rigged:true},c=H.resolveSpecimenCamera(T,world,focus,.72,1,'tracking');
+                assert.equal(c.score,5,sp.name+' rest camera');
+                const camera=new T.PerspectiveCamera(48,16/9,.1,650);camera.position.copy(c.position);camera.lookAt(c.aim);camera.updateMatrixWorld();
+                for(let i=0;i<r.mesh.geometry.attributes.position.count;i+=17){const p=r.mesh.getVertexPosition(i,new T.Vector3()).applyMatrix4(r.mesh.matrixWorld).project(camera);assert.ok(Math.abs(p.x)<1&&Math.abs(p.y)<1,sp.name+' rest clipping');}
+            }
+            r.animate({...base,action:'graze'},stage,1);const grazeY=point(head).y,bite=jaw.rotation.z;
+            r.animate({...base,action:'graze'},stage,1.4);assert.ok(Math.abs(jaw.rotation.z-bite)>.002,sp.name+' no chewing');
+            if(r.profile.family!=='arthropod')assert.ok(grazeY<standHead-.08*size,sp.name+' browsing head position');
+            r.animate({...base,action:'display'},stage,1);assert.ok(jaw.rotation.z<-.12,sp.name+' display jaw not open');
+            r.animate({...base,action:'alert'},stage,1);assert.ok(Math.abs(point(torso).y-standY)<.02*size,sp.name+' failed to stand back up');
+            tested++;
+        }
+        r.dispose();if(world)H.disposeScene(world.scene);
+    }
+    console.log('  '+tested+' adult/juvenile grounded posture checks.');
+});
 console.log(`${checks} regression groups passed.`);
 

@@ -79,8 +79,9 @@ const CreatureBehavior=(()=>{
         let activity,action;
         if(air){activity=stressed?'WATCHFUL FLIGHT':type==='insect_flyer'?'FLUTTERING':Math.sin(t*.13+phase)>.25?'SOARING':'GLIDING';action='fly';}
         else if(water){activity=crawl?'PADDLING':hungry?'SEARCHING FOR FOOD':'SWIMMING';action='swim';}
+        else if(part<travel&&runner&&diet==='Carnivore'&&hungry&&!stressed&&moving>.20&&moving<.68&&(cycle+seed)%3===0){activity='STALKING / SEARCHING';action='stalk';}
         else if(part<travel){activity=runBlend>.64?(stressed?'RUNNING / ALERT':'TROTTING'):stressed?'PACING':hungry?'FORAGING':crawl?'CRAWLING':'ROAMING';action=runBlend>.64?'run':'walk';}
-        else if(stressed){activity='KEEPING WATCH';action='alert';}
+        else if(stressed){activity=(cycle+seed)%3===0?'THREAT DISPLAY':'KEEPING WATCH';action=(cycle+seed)%3===0?'display':'alert';}
         else if(weak){activity='RESTING';action='rest';}
         else if(hungry){activity=diet==='Carnivore'?'SCANNING FOR FOOD':diet==='Detritivore'?'SIFTING LITTER':'GRAZING';action=diet==='Carnivore'?'alert':'graze';}
         else {action=['rest','alert','graze'][(cycle+seed)%3];if(diet==='Carnivore'&&action==='graze')action='alert';activity=action==='rest'?'RESTING':action==='graze'?'BROWSING':'SURVEYING';}
@@ -89,11 +90,11 @@ const CreatureBehavior=(()=>{
         // limb animation naturally stops when the animal stops.
         const strides=['tiny_ceratopsian','swarm','arthropod','small_flyer','insect_flyer'].includes(type)?15:['raptor','frilled_raptor','tundra','flocky','ice_predator'].includes(type)?9:type==='longneck'||type==='mammoth'?4:6;
         const stride=(cycle+progress)*tau*strides;
-        return {x,y,z,airborne:air,aquatic:water,heading:dx,yaw:Math.atan2(-dz,dx),moving,runBlend,restBlend,stride,activity,action,phase,terrainZone:zone,groundHeight:ground};
+        return {x,y,z,postureBlend:action==='stalk'?smooth(Math.min(1,(moving-.20)/.16))*smooth(Math.min(1,(.68-moving)/.16)):0,airborne:air,aquatic:water,heading:dx,yaw:Math.atan2(-dz,dx),moving,runBlend,restBlend,stride,activity,action,phase,terrainZone:zone,groundHeight:ground};
     }
     // Rank visual activity only. The camera does not alter needs or gameplay.
     function actionScore(pose){
-        return pose.action==='run'?5+pose.runBlend:pose.action==='wade'?4.5:pose.action==='swim'?3.8:pose.action==='fly'?3.5:pose.action==='walk'?2+pose.moving:pose.action==='alert'?1.5:1;
+        return pose.action==='display'?6.2:pose.action==='stalk'?4.8:pose.action==='run'?5+pose.runBlend:pose.action==='wade'?4.5:pose.action==='swim'?3.8:pose.action==='fly'?3.5:pose.action==='walk'?2+pose.moving:pose.action==='alert'?1.5:1;
     }
     function actionTarget(candidates,currentId,seconds,lastSwitch){
         if(!candidates.length)return null;

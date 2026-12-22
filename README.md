@@ -1,6 +1,12 @@
-# Isla Nublar Terminal — v9.6.0 The Wild Reserves
+# Isla Nublar Terminal — v9.6.1 Visible Instincts
 
 Static browser park-management simulation. Open `index.html` through a static HTTP server or GitHub Pages; no build step or backend is required.
+
+## v9.6.1 Visible Instincts
+
+- Grounded rest is a visibly lowered, joint-folded pose, with crouched legs solved against terrain, a lowered head, relaxed tail and closed/relaxed eyelids on redesigned models. Brachiosaurus receives its own two-link kneeling solve. Ground clearance samples posed skin; rest depth is reduced if a knee would penetrate terrain.
+- Stronger neck and jaw movements separate browsing, bite/drink pose rehearsals, threat display and stalking from normal standing/walking. Hungry carnivorous land runners can visually stalk and stressed animals can display; the action director prioritizes displays. No feeding resources, actual prey pursuit, drinking mechanics, combat or new save changes. Flying and aquatic locomotion remain unchanged.
+- These are original stylized skeletal performances, not validated paleobiological reenactments. Every grounded pose is an approximation, not a physical ragdoll.
 
 ## v9.6.0 The Wild Reserves
 - Eight biome-specific square reserves, expanded relative to the previous 52 × 52 game-unit enclosures: Jungle 156, Heavy Security 130, Savannah 208, Volcanic 156, Wetland 182, Aviary 182, Lagoon 182, Glacial 208 units across. Creature models retain their original sizes. Dimensions are game-world design choices, not scientifically reconstructed territory sizes.

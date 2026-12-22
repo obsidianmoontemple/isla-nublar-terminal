@@ -174,16 +174,29 @@ const RefinedBrachiosaurusRig=(()=>{
         const skinMap=map(albedo,true),normalMap=map(normals),roughnessMap=map(rough);
         const material=new T.MeshStandardMaterial({vertexColors:true,map:skinMap,normalMap,roughnessMap,normalScale:new T.Vector2(.82,.82),roughness:.95,metalness:0,side:T.DoubleSide});
         const mesh=new T.SkinnedMesh(g,material);mesh.name='Weighted skin';mesh.add(bones[0]);mesh.bind(new T.Skeleton(bones));mesh.normalizeSkinWeights();mesh.frustumCulled=false;mesh.castShadow=true;mesh.receiveShadow=true;group.add(mesh);
+        let postureDrop=0;
+        function foldLeg(l,drop,pose,size){
+            const A=bind[l.upper],K=bind[l.knee],F=bind[l.foot],U=K.clone().sub(A),L=F.clone().sub(K),a=U.length(),b=L.length(),dx=F.x-A.x,dy=F.y-A.y+drop;
+            const dist=Math.max(Math.abs(a-b)+1e-5,Math.min(a+b-1e-5,Math.hypot(dx,dy))),dir=Math.atan2(dy,dx),ref=Math.atan2(U.y,U.x),base=Math.atan2(F.y-A.y,F.x-A.x);
+            const sign=Math.atan2(Math.sin(ref-base),Math.cos(ref-base))<0?-1:1;
+            const theta=dir+sign*Math.acos(Math.max(-1,Math.min(1,(a*a+dist*dist-b*b)/(2*a*dist))));
+            const phi=Math.atan2(Math.sin(dir)*dist-a*Math.sin(theta),Math.cos(dir)*dist-a*Math.cos(theta));
+            const hip=theta-ref,knee=phi-Math.atan2(L.y,L.x)-hip;
+            bones[l.upper].rotation.z=hip;bones[l.knee].rotation.z=knee;bones[l.foot].rotation.z=-hip-knee;
+        }
         function animate(pose,stage,seconds){
             group.position.set(pose.x,pose.y,pose.z);group.rotation.y=pose.yaw;group.scale.setScalar(scaleFor(stage));
             for(const b of bones)b.rotation.set(0,0,0);
             const wave=pose.stride,move=pose.moving,rest=pose.restBlend,t=seconds+pose.phase;
+            const settle=pose.action==='rest'?rest:0,eat=['graze','drink','feed'].includes(pose.action)?rest:0,display=pose.action==='display'?rest:0;
+            postureDrop=settle*1.12+eat*(pose.action==='drink'?.58:.10);
+            group.position.y-=postureDrop*scaleFor(stage);
             const n1=bones[neck],n2=bones[neck2],hb=bones[head];
             n1.rotation.z=Math.sin(t*1.2)*.028;n2.rotation.y=Math.sin(t*.72)*.09;
             hb.rotation.y=Math.sin(t*.8)*(.06+(pose.action==='alert'?.15*rest:0));
-            if(pose.action==='graze'){n1.rotation.z-=rest*(c.kind==='sauropod'?.64:.25);n2.rotation.z-=rest*.22;bones[jaw].rotation.z=-rest*(.045+.045*Math.sin(t*4));}
-            if(pose.action==='rest'){n1.rotation.z-=rest*.09;hb.rotation.z=-rest*.11;}
-            if(pose.action==='alert'){hb.rotation.z=rest*.11;if(c.kind==='raptor')bones[jaw].rotation.z=-rest*(.07+.08*Math.max(0,Math.sin(t*1.8)));}
+            if(eat){const drink=pose.action==='drink';n1.rotation.z-=eat*(drink?1.0:.55);n2.rotation.z-=eat*(drink?1.1:.48);hb.rotation.z-=eat*.19;bones[jaw].rotation.z=-eat*(.045+.085*(.5+.5*Math.sin(t*4)));}
+            if(settle){n1.rotation.z-=settle*.47;n2.rotation.z-=settle*.35;hb.rotation.z=-settle*.12;hb.rotation.y*=1-settle;}
+            if(pose.action==='alert'||display){hb.rotation.z=rest*.18+display*.12;hb.rotation.y=Math.sin(t*.8)*.22; bones[jaw].rotation.z=-display*.20*(.5+.5*Math.sin(t*1.4));}
             for(const [i,b] of [tail,tail2,tail3].entries())bones[b].rotation.y=Math.sin((c.kind==='marine'?t*2.3:wave)-i*.8)*(.10+i*.045)*(c.kind==='marine'?1.8:(.30+.70*move));
             if(c.kind==='marine'){
                 bones[spine].rotation.y=Math.sin(t*2.3)*.055;
@@ -191,6 +204,7 @@ const RefinedBrachiosaurusRig=(()=>{
             }else{
                 for(const l of limbs){
                     const a=wave+l.phase;
+                    if(postureDrop>.001){foldLeg(l,postureDrop,pose,scaleFor(stage));continue;}
                     bones[l.upper].rotation.z=Math.sin(a)*move*(c.kind==='raptor'?.38:.21);
                     bones[l.knee].rotation.z=-Math.max(0,Math.cos(a))*move*(c.kind==='raptor'?.42:.21);
                     bones[l.foot].rotation.z=-bones[l.upper].rotation.z*.55-bones[l.knee].rotation.z*.7;
@@ -198,11 +212,20 @@ const RefinedBrachiosaurusRig=(()=>{
                 bones[pelvis].rotation.x=Math.sin(wave)*move*.018;
             }
             group.updateMatrixWorld(true);
-            if(c.kind==='sauropod'){let lowest=Infinity;for(const l of limbs)lowest=Math.min(lowest,bones[l.foot].getWorldPosition(new T.Vector3()).y);
+            if(c.kind==='sauropod'&&postureDrop<.001){let lowest=Infinity;for(const l of limbs)lowest=Math.min(lowest,bones[l.foot].getWorldPosition(new T.Vector3()).y);
                 group.position.y-=lowest-(pose.y+.175*scaleFor(stage));group.updateMatrixWorld(true);}
+            if(postureDrop>.001){
+                mesh.skeleton.update();const p=new T.Vector3();let clearance=Infinity;const size=scaleFor(stage);
+                for(let i=0;i<g.attributes.position.count;i+=Math.max(1,Math.floor(g.attributes.position.count/360))){
+                    mesh.getVertexPosition(i,p).applyMatrix4(mesh.matrixWorld);
+                    const ground=typeof pose.groundHeight==='function'?pose.groundHeight(pose.terrainZone,p.x,p.z):pose.y-.08;
+                    clearance=Math.min(clearance,p.y-ground);
+                }
+                const lift=Math.max(0,-.055*size-clearance);if(lift){group.position.y+=lift;postureDrop=Math.max(0,postureDrop-lift/size);group.updateMatrixWorld(true);}
+            }
         }
         function dispose(){mesh.skeleton.dispose();g.dispose();material.dispose();skinMap.dispose();normalMap.dispose();roughnessMap.dispose();}
-        return {group,mesh,bones,animate,dispose};
+        return {group,mesh,bones,animate,dispose,postureDrop:()=>postureDrop};
     }
     return {supports,create,frame,scaleFor};
 })();

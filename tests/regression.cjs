@@ -50,6 +50,20 @@ function fixture(storage = new Map(), extras = {}) {
 }
 const {run,ids,storage,frames,intervals}=fixture();
 let checks=0;const test=(label,fn)=>{fn();checks++;console.log('PASS '+label)};
+test('release assets share the HTML version and resolve to local files',()=>{
+    const version=html.match(/<title>[^<]*? v([0-9.]+) - /)?.[1];
+    assert.ok(version);
+    const refs=[...html.matchAll(/(?:<script src|<link rel="stylesheet" href)="([^"]+)"/g)].map(m=>new URL(m[1],'https://local.test/'));
+    assert.equal(refs.length,8);
+    for(const ref of refs){
+        assert.equal(ref.origin,'https://local.test');
+        assert.equal(ref.searchParams.get('v'),version);
+        assert.ok(fs.existsSync(path.join(root,ref.pathname.slice(1))));
+    }
+    assert.deepEqual(refs.filter(r=>r.pathname.endsWith('.js')).map(r=>r.pathname),[
+        '/js/park-state.js','/js/biosphere.js','/vendor/three.min.js','/js/pbr-environment.js','/js/habitat-3d.js','/js/core.js'
+    ]);
+});
 test('initial balances and full 50-species catalog',()=>{
     assert.equal(run('BASE_SPECIES_COUNT'),50); assert.equal(run('getUnlockedDinos().length'),1);assert.equal(run('animals.length'),1);assert.equal(run('stage(animals[0])'),'Adult');
     assert.equal(ids.amberCount.textContent,'250'); assert.equal(ids.miningDnaCount.textContent,'500');

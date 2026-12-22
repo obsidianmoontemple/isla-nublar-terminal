@@ -138,6 +138,12 @@ const Habitat3D = (() => {
             if(underwater&&size>.42&&CreatureBehavior.routeClearance(index,x,z)===0)continue;
             rock(x,z,size,index===3?[0x474748,0x69605b,0x8f7767][i%3]:p.detail);
         }
+        // Quality-independent logical obstacles in the shared movement
+        // meadow. Their visual meshes also participate in camera obstruction.
+        for(const o of Ecology.obstacles(index,paddock)){
+            if(o.kind==='tree')tree(o.x,o.z,o.size);
+            else rock(o.x,o.z,o.size,index===3?0x646060:p.detail);
+        }
         const plantCount=Math.min(3800,Math.round((index===0?650:index===2?540:index===4?580:underwater?400:index===7?120:230)*scale*scale*.42));
         for(let i=0;i<plantCount;i++){
             const [x,z]=randomPoint();
@@ -584,6 +590,28 @@ const Habitat3D = (() => {
         if(!group)return;scene.remove(group);
         for(const m of group.children){m.geometry.dispose();m.material.dispose();}
     }
+    function updateCollisionRing(T,world,entity,pose,enabled){
+        if(!enabled||!Number.isFinite(pose?.collisionRadius)){
+            if(entity.collisionRing)entity.collisionRing.visible=false;
+            return;
+        }
+        if(!entity.collisionRing){
+            const g=new T.BufferGeometry();
+            g.setAttribute('position',new T.BufferAttribute(new Float32Array(64*3),3));
+            const m=new T.LineBasicMaterial({color:0x6de7c6,transparent:true,opacity:.78,depthWrite:false});
+            const ring=new T.LineLoop(g,m);ring.name='Collision envelope';ring.frustumCulled=false;world.scene.add(ring);entity.collisionRing=ring;
+        }
+        const ring=entity.collisionRing,v=ring.geometry.attributes.position;
+        ring.visible=true;for(let i=0;i<v.count;i++){
+            const a=i/v.count*Math.PI*2,x=pose.x+Math.cos(a)*pose.collisionRadius,z=pose.z+Math.sin(a)*pose.collisionRadius;
+            v.setXYZ(i,x,groundHeight(world.profile,x,z)+.13,z);
+        }
+        v.needsUpdate=true;
+    }
+    function removeCollisionRing(scene,entity){
+        if(!entity.collisionRing)return;
+        scene.remove(entity.collisionRing);entity.collisionRing.geometry.dispose();entity.collisionRing.material.dispose();entity.collisionRing=null;
+    }
     function addCreature(a,s){
         const {T,world}=view;
         const shadow=new T.Mesh(new T.CircleGeometry(1,30),new T.MeshBasicMaterial({color:0x0b1817,transparent:true,opacity:.22,depthWrite:false}));
@@ -594,7 +622,7 @@ const Habitat3D = (() => {
         view.creatures.set(a.id,entity);return entity;
     }
     function removeCreature(entity){
-        const scene=view.world.scene;removeCareProp(scene,entity);disposeCoastalWake(scene,entity.wake);
+        const scene=view.world.scene;removeCollisionRing(scene,entity);removeCareProp(scene,entity);disposeCoastalWake(scene,entity.wake);
         if(entity.helper){scene.remove(entity.helper);entity.helper.geometry.dispose();entity.helper.material.dispose();}
         if(entity.rig){scene.remove(entity.rig.group);entity.rig.dispose();}
         scene.remove(entity.sprite,entity.shadow);entity.sprite.material.map?.dispose();entity.sprite.material.dispose();
@@ -620,6 +648,7 @@ const Habitat3D = (() => {
             const width=Math.max(1,Math.min(q.width,Math.round(canvas.clientWidth||600))),height=Math.max(1,Math.round(width*9/16));
             if(width!==view.width||height!==view.height){renderer.setSize(width,height,false);camera.aspect=width/height;camera.updateProjectionMatrix();view.width=width;view.height=height;}
             const residents=animals.filter(a=>a.zone===target.zone&&a.paddock===target.paddock);
+            if(index!==5&&index!==6&&residents.some(a=>!ecologyEngine?.items.has(a.id)))ecologySync();
             const current=new Set(residents.map(a=>a.id));
             for(const [id,entity] of view.creatures)if(!current.has(id)){removeCreature(entity);view.creatures.delete(id);}
             let focus=null;const candidates=[];
@@ -660,6 +689,7 @@ const Habitat3D = (() => {
                     if(a.id===target.id&&document.getElementById('habitatShowSkeleton')?.checked&&!e.helper){e.helper=new T.SkeletonHelper(e.rig.mesh);e.helper.material.depthTest=false;e.helper.material.transparent=true;e.helper.material.opacity=.9;e.helper.renderOrder=999;view.world.scene.add(e.helper);}
                 }
                 updateCareProp(T,view.world,e,pose);
+                updateCollisionRing(T,view.world,e,pose,Boolean(document.getElementById('habitatShowCollision')?.checked));
                 if(e.helper)e.helper.visible=rigged&&a.id===target.id&&Boolean(document.getElementById('habitatShowSkeleton')?.checked);
                 e.shadow.visible=!pose.aquatic&&!pose.airborne&&(!pose.amphibious||pose.swimBlend<.12);
                 e.shadow.position.set(pose.x,groundHeight(index,pose.x,pose.z)+.045,pose.z);
@@ -745,5 +775,5 @@ const Habitat3D = (() => {
     }
     function getQuality(){return qualityName;}
     function setNight(enabled){night=Boolean(enabled);}
-    return {currentSubject:()=>view?.subjectId,encounterCamera,updateCareProp,removeCareProp,profiles,seedOf,groundHeight,specimenPose,specimenFrame,frameForArt,createScene,disposeScene,resolveSpecimenCamera,visibility,rayClear,cameraAim,screenFrame,wideCamera,updateReserveLighting,updateCoastalLighting,createCoastalWake,updateCoastalWake,disposeCoastalWake,draw,unloadHabitat,setCamera,rotate,setZoom,setNight,setQuality,getQuality};
+    return {currentSubject:()=>view?.subjectId,updateCollisionRing,removeCollisionRing,encounterCamera,updateCareProp,removeCareProp,profiles,seedOf,groundHeight,specimenPose,specimenFrame,frameForArt,createScene,disposeScene,resolveSpecimenCamera,visibility,rayClear,cameraAim,screenFrame,wideCamera,updateReserveLighting,updateCoastalLighting,createCoastalWake,updateCoastalWake,disposeCoastalWake,draw,unloadHabitat,setCamera,rotate,setZoom,setNight,setQuality,getQuality};
 })();

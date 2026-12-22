@@ -37,6 +37,16 @@ function suitable(species,zone) {
     return [0,2,4].includes(i);
 }
 function isHerdSpecies(s) { if(typeof s.herd==='boolean')return s.herd; return ['longneck','ceratopsian','tiny_ceratopsian','hadrosaur','stegosaur','ankylosaur','flocky'].includes(s.type); }
+// Routine land assignments do not intentionally create predator/prey
+// encounters. Same-species carnivores and compatible herbivores can share
+// an enclosure; legacy mixed saves stay intact so players can separate them.
+function safeAssignment(s,zone,pad,exclude=0){
+    const index=sectorList.indexOf(zone);
+    if(index===5||index===6)return true; // specialized ecosystems arrive later
+    const incomingPredator=s.diet==='Carnivore';
+    return [...animals.filter(a=>a.id!==exclude),...eggs].filter(a=>a.zone===zone&&a.paddock===pad)
+        .every(a=>{const mate=speciesFor(a.speciesId);return mate&&(mate.diet==='Carnivore')===incomingPredator&&(!incomingPredator||mate.id===s.id);});
+}
 function cohabitRisk(a) {
     const s=speciesFor(a.speciesId);
     const neighbors=animals.filter(b=>b.id!==a.id && b.zone===a.zone && b.paddock===a.paddock);
@@ -72,18 +82,19 @@ function updateHatcheryDestination(resetZone=false) {
     setOptions('hatchZone',recommended,zone);
     const p=byId('hatchPaddock').value;
     const pads=paddocksBySector[zoneSelect.value]||[];
-    const room=pads.filter(p=>occupancy(zoneSelect.value,p)<capacity(zoneSelect.value));
+    const room=pads.filter(p=>occupancy(zoneSelect.value,p)<capacity(zoneSelect.value)&&safeAssignment(s,zoneSelect.value,p));
     setOptions('hatchPaddock',room,p);
     const c=hatchCost(s);
     SpecimenArt.decorate(byId('hatchPortrait'),s);
     text('hatchCost',`${c.amber} amber + ${c.dna} DNA · ${hatchDuration(s)} sec incubation`);
     byId('hatchStartButton').disabled=room.length===0||eggs.length>=MAX_EGGS||animals.length+eggs.length>=MAX_ANIMALS;
-    text('hatchCapacity',room.length===0?'No space in this zone. Create a paddock or move a specimen.':`${room.length} paddock(s) with room`);
+    text('hatchCapacity',room.length===0?'No compatible space in this zone. Create a paddock or move a specimen.':`${room.length} paddock(s) with room`);
 }
 function startIncubation() {
     const s=speciesFor(Number(byId('hatchSpecies').value)),zone=byId('hatchZone').value,pad=byId('hatchPaddock').value;
     if(!s||!getUnlockedDinos().includes(s)||!suitable(s,zone)||!paddocksBySector[zone]?.includes(pad)) {logMessage('Choose an unlocked genome and a compatible destination.');return;}
     if(eggs.length>=MAX_EGGS||animals.length+eggs.length>=MAX_ANIMALS||occupancy(zone,pad)>=capacity(zone)){logMessage('Incubator or destination is full.');return;}
+    if(!safeAssignment(s,zone,pad)){logMessage('Destination contains incompatible wildlife. Choose a separate paddock.');return;}
     const c=hatchCost(s);
     if(amber<c.amber||dna<c.dna){logMessage('Insufficient amber or DNA to incubate this genome.');return;}
     amber-=c.amber;dna-=c.dna;
@@ -106,6 +117,7 @@ function renderHatchery() {
 // Ecology state is owned by the park clock, independent of any open camera.
 function ecologyRecord(a,s=speciesFor(a.speciesId)){
     return {...a,zone:sectorList.indexOf(a.zone),diet:s.diet,type:s.type,herd:isHerdSpecies(s),
+        baseId:s.hybrid?s.baseId:s.id,maturity:stage(a)==='Adult'?1:stage(a)==='Adolescent'?.73:.47,
         size:(RigCatalog.resolve(s)?.size??1)*(stage(a)==='Adult'?1:stage(a)==='Adolescent'?.73:.47)};
 }
 function ecologyRecords(list=animals,lookup=speciesFor){return list.map(a=>ecologyRecord(a,lookup(a.speciesId)));}
@@ -115,7 +127,7 @@ function ecologySync(){
     Ecology.sync(ecologyEngine,ecologyRecords(),parkSeconds);
 }
 function ecologyPose(a,s,seconds){
-    return ecologySettings?.enabled&&Ecology.pose(ecologyEngine,ecologyRecord(a,s),Math.max(parkSeconds,seconds),Habitat3D.groundHeight)
+    return Ecology.pose(ecologyEngine,ecologyRecord(a,s),Math.max(parkSeconds,seconds),Habitat3D.groundHeight)
         ||Habitat3D.specimenPose(a,s.type,sectorList.indexOf(a.zone),seconds,s.diet);
 }
 function refreshEcologyControls(){
@@ -204,6 +216,7 @@ function moveAnimal(a,zone,pad) {
     if(occupancy(zone,pad,a.id)>=capacity(zone)){logMessage('Destination paddock is full.');updateTelemetry(a);return false;}
     const s=speciesFor(a.speciesId);
     if(!suitable(s,zone)){logMessage('Transfer rejected: unsuitable habitat for this species.');updateTelemetry(a);return false;}
+    if(!safeAssignment(s,zone,pad,a.id)){logMessage('Transfer rejected: incompatible wildlife. Choose a separate paddock.');updateTelemetry(a);return false;}
     a.zone=zone;a.paddock=pad;ecologySync();
     updateTelemetry(a);renderSectorCensus(activeSectorFilter);renderBiosphereRegistry();
     logMessage(`${individualLabel(a)} transferred to ${zone}, ${pad}.`);saveGame();return true;

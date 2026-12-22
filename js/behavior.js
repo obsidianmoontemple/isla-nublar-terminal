@@ -126,9 +126,113 @@ const Ecology=(()=>{
     }
     const groundAnimal=r=>r&&Number.isInteger(r.zone)&&r.zone>=0&&r.zone<8&&r.zone!==5&&r.zone!==6;
     const extent=z=>CreatureBehavior.reserve(z).extent;
-    const radius=z=>extent(z)*.36;
+    // An expanded, foliage-cleared navigation meadow: still well inside
+    // fence, shoreline and service structures.
+    const radius=z=>extent(z)*.45;
     const clearance=(zone,x,z)=>zone===5||zone===6?Infinity:Math.max(0,Math.hypot(x,z)-radius(zone));
     const body=r=>clamp(r.size??1,.18,2.5);
+    // Adult horizontal swept-envelope radii in game units, measured from
+    // weighted mesh poses (walk/run/stalk/rest/feed/drink/graze/display),
+    // including neck/tail/limb reach plus 10% and .18 units of margin.
+    const adultRadii=Object.freeze({"1":5.51,"2":2.39,"3":4.18,"4":5.71,"5":5.24,"6":3.15,"7":4.61,"8":4.92,"9":2.53,"10":1.32,"11":1.23,"12":4.08,"13":1.81,"14":5.32,"15":4.18,"16":3.25,"17":6.5,"18":4.44,"19":4.07,"20":4.04,"21":6.28,"22":1.98,"23":5.36,"24":3.91,"25":6.16,"26":3.05,"27":3.59,"28":6.05,"29":2.24,"30":4.42,"31":2.09,"32":3.69,"33":3.49,"34":4.65,"35":3.44,"36":4.87,"37":2.03,"38":4.02,"39":5.67,"40":3.61,"41":4.2,"42":1.92,"43":4.02,"44":3.86,"45":2.34,"46":2.47,"47":3.1,"48":3.82,"49":3.95,"50":3.58,"1001":4.42,"1002":3.24,"1003":1.84,"1004":3.02,"1005":3.16,"1006":6.85,"1007":3.07,"1008":3.49,"1009":4.42,"1010":3.75,"1011":6.3,"1012":1.96,"1013":1.62,"1014":4.41,"1015":1.72,"1016":2.87,"1017":1.3,"1018":2.31});
+    const gap=.12,epsilon=1e-7;
+    function footprint(r){
+        const ad=adultRadii[r.baseId??r.speciesId];
+        const age=Number.isFinite(r.maturity)?clamp(r.maturity,.35,1):1;
+        return Math.max(.35,ad?ad*age:5.5*body(r));
+    }
+    // Same logical obstacles are generated for the simulator and renderer,
+    // independent of graphics quality. Perimeter greenery, pools, fence and
+    // buildings remain outside the cleared disk. These two are deliberate
+    // solid obstacles INSIDE the meadow, with conservative full crown bounds.
+    function obstacles(zone,paddock){
+        if(zone===5||zone===6)return [];
+        const e=extent(zone),seed=hash(zone+'|'+paddock),flip=seed%2?1:-1;
+        return [{id:'meadow-rock',kind:'rock',x:e*.09*flip,z:e*.195,radius:2.3,size:1.55},
+            {id:'meadow-tree',kind:zone===3?'rock':'tree',x:-e*.13*flip,z:-e*.18,radius:zone===3?2.6:4.0,size:zone===3?1.8:3.4}];
+    }
+    // Minimum distance between two centers moving along simultaneous linear
+    // segments: exact analytic closest approach, not an endpoint or sampled
+    // test. Rendering shares the same eased alpha, so every inter-tick frame
+    // stays separated as well as the authoritative endpoints.
+    function sweptDistance(a,b,c,d){
+        const x=a.x-c.x,z=a.z-c.z,dx=(b.x-a.x)-(d.x-c.x),dz=(b.z-a.z)-(d.z-c.z),vv=dx*dx+dz*dz;
+        const t=vv>epsilon?clamp(-(x*dx+z*dz)/vv):0;
+        return Math.hypot(x+dx*t,z+dz*t);
+    }
+    function centerLimit(r){return Math.max(1,radius(r.zone)-footprint(r)-gap);}
+    function inBounds(r,p){return Math.hypot(p.x,p.z)<=centerLimit(r)+epsilon;}
+    function clearPath(r,a,b,neighbors,solids){
+        if(!inBounds(r,a)||!inBounds(r,b))return false;
+        const rr=footprint(r);
+        for(const obs of solids)if(sweptDistance(a,b,obs,obs)+epsilon<rr+obs.radius+gap)return false;
+        for(const n of neighbors)if(sweptDistance(a,b,n.start,n.end)+epsilon<rr+n.radius+gap)return false;
+        return true;
+    }
+    function limitCenter(r,p){
+        const lim=centerLimit(r),len=Math.hypot(p.x,p.z);
+        return len>lim?{x:p.x*lim/len,z:p.z*lim/len}:{x:p.x,z:p.z};
+    }
+    function findVacancy(r,preferred,placed,solids){
+        const first=limitCenter(r,preferred),valid=p=>clearPath(r,p,p,placed,solids);
+        if(valid(first))return first;
+        const a=hash(r.id+'|vacancy')%6283/1000,lim=centerLimit(r);
+        // Start close to the existing pose (hatching, transfer, aging, or
+        // an old overlapping save), then search the full bounded reserve.
+        for(let ring=1;ring<=Math.ceil(lim*2);ring++){
+            const count=Math.max(12,Math.ceil(tau*ring/1.8));
+            for(let i=0;i<count;i++){
+                const theta=a+i*tau/count,p={x:first.x+Math.cos(theta)*ring,z:first.z+Math.sin(theta)*ring};
+                if(valid(p))return p;
+            }
+        }
+        return null;
+    }
+    function settlePaddocks(engine,records){
+        const groups=new Map();
+        for(const r of records.filter(groundAnimal)){const key=location(r);if(!groups.has(key))groups.set(key,[]);groups.get(key).push(r);}
+        for(const group of groups.values()){
+            // Place large individuals first; stable ID order breaks ties.
+            const ordered=[...group].sort((a,b)=>footprint(b)-footprint(a)||a.id-b.id),solids=obstacles(group[0].zone,group[0].paddock),placed=[];
+            let repaired=false;
+            for(const r of ordered){
+                const s=engine.items.get(r.id),safe=findVacancy(r,s,placed,solids);
+                if(!safe)throw Error('No collision-safe space in '+r.paddock+'; separate the residents into another paddock.');
+                if(dist(s,safe)>epsilon){s.x=safe.x;s.z=safe.z;repaired=true;}
+                placed.push({start:{x:s.x,z:s.z},end:{x:s.x,z:s.z},radius:footprint(r),id:r.id});
+            }
+            // An imported v9.7.0 path can cross another animal even if
+            // both final positions are safe. A size change can also invalidate
+            // its previous endpoint. Snap only on repair/migration, never
+            // interpolate an invalid path through a body or fixed obstacle.
+            for(const r of ordered){
+                const s=engine.items.get(r.id),prev={x:s.px,z:s.pz};
+                const neighbors=ordered.filter(q=>q.id!==r.id).map(q=>{const n=engine.items.get(q.id);return {start:{x:n.px,z:n.pz},end:n,radius:footprint(q)};});
+                if(!clearPath(r,prev,s,neighbors,solids)){repaired=true;break;}
+            }
+            if(repaired)for(const r of ordered){const s=engine.items.get(r.id);s.px=s.x;s.pz=s.z;s.pyaw=s.yaw;s.pstride=s.stride;s.pmoving=s.moving=0;s.prun=s.run=0;s.prest=s.rest;}
+        }
+    }
+    function safeMove(r,start,target,speed,neighbors,solids){
+        const dx=target.x-start.x,dz=target.z-start.z,len=Math.hypot(dx,dz);
+        if(len<=.08)return {x:start.x,z:start.z};
+        const m=Math.min(len,speed),a=Math.atan2(dz,dx),sign=r.id%2?1:-1;
+        const direct=limitCenter(r,{x:start.x+dx*m/len,z:start.z+dz*m/len});
+        if(clearPath(r,start,direct,neighbors,solids))return direct;
+        // Steer around a resting animal or a tree; choose the legal move with
+        // the best progress, preferring a consistent side on ties. If every
+        // direction is blocked, wait instead of clipping/teleporting.
+        let best={x:start.x,z:start.z},score=-Infinity;
+        for(const off of [0,sign*.35,-sign*.35,sign*.70,-sign*.70,sign*1.05,-sign*1.05,sign*1.57,-sign*1.57,sign*2.1,-sign*2.1,Math.PI]){
+            for(const scale of [1,.65,.35]){
+                const p=limitCenter(r,{x:start.x+Math.cos(a+off)*m*scale,z:start.z+Math.sin(a+off)*m*scale}),moved=dist(start,p);
+                if(moved<=.06||!clearPath(r,start,p,neighbors,solids))continue;
+                const value=(len-dist(p,target))+.14*moved-.04*Math.abs(off)-.001*(off*sign<0);
+                if(value>score){best=p;score=value;}
+            }
+        }
+        return best;
+    }
     // Reserved common wildlife meadow and managed care sites, all bounded
     // inside the shared ground navigation disk. Trees/large rocks are kept
     // outside this disk plus body clearance by the scene builder.
@@ -155,16 +259,23 @@ const Ecology=(()=>{
         const valid=new Set();
         for(const r of records){if(!groundAnimal(r))continue;valid.add(r.id);const old=engine.items.get(r.id);if(!old||old.key!==location(r))engine.items.set(r.id,fresh(r,tick));}
         for(const id of engine.items.keys())if(!valid.has(id))engine.items.delete(id);
+        settlePaddocks(engine,records);
         return engine;
     }
     function requestRation(engine,id){const s=engine?.items.get(id);if(s)s.ration=true;}
-    function siteGoal(r,kind,slot=0){
-        const p=sites(r.zone)[kind],a=(hash(r.id)%6283)/1000+slot*.55;
-        // A distinct bay around each site prevents a whole herd occupying
-        // one identical position. Water and food serving geometry is local
-        // to the animal's visible muzzle rather than an invisible status.
-        const spread=kind==='shelter'?5.0:4.5;
-        return within(r.zone,{x:p.x+Math.cos(a)*spread,z:p.z+Math.sin(a)*spread});
+    function siteGoal(r,kind,group=[],old=new Map()){
+        const p=sites(r.zone)[kind],a=hash(r.id)%6283/1000,spread=Math.max(kind==='shelter'?5.0:4.5,footprint(r)+2.5);
+        const solids=obstacles(r.zone,r.paddock);
+        const peers=group.filter(q=>q.id!==r.id).map(q=>({start:old.get(q.id),end:old.get(q.id),radius:footprint(q)}));
+        let fallback=null;
+        // Try separated serving bays around a site instead of repeatedly
+        // targeting an occupied trough or a rock. The rendered serving is
+        // placed locally at the settled muzzle, so each bay remains usable.
+        for(let i=0;i<20;i++){
+            const b=a+i*tau/20,g=limitCenter(r,{x:p.x+Math.cos(b)*spread,z:p.z+Math.sin(b)*spread});
+            if(clearPath(r,g,g,[],solids)){fallback??=g;if(clearPath(r,g,g,peers,solids))return g;}
+        }
+        return fallback||findVacancy(r,p,[],solids)||limitCenter(r,p);
     }
     const holding=new Set(['drink','graze','feed','rest','display','recover']);
     const modeAction={roam:'walk',herd:'walk',water:'walk',drink:'drink',food:'walk',graze:'graze',ration:'walk',feed:'feed',shelter:'walk',rest:'rest',stalk:'stalk',pursuit:'run',flee:'run',display:'display',recover:'alert'};
@@ -173,7 +284,6 @@ const Ecology=(()=>{
         // A duplicate tick must never apply a meal or an injury twice.
         if(tick<=engine.time)return {events:[],effects:[]};
         sync(engine,records,tick);
-        if(!prefs.enabled){engine.time=tick;return {effects:[],events:[]};}
         const effects=[],events=[],byId=new Map(records.filter(groundAnimal).map(r=>[r.id,r]));
         const old=new Map([...engine.items].map(([id,s])=>[id,{...s}]));
         const groups=new Map();
@@ -204,26 +314,26 @@ const Ecology=(()=>{
                 // At the fence-side edge turn tangentially instead of
                 // pinning the animal against a mathematical boundary.
                 if(dist(escape,s)<2){const a=Math.atan2(s.z,s.x)+(r.id%2?1:-1)*.52;escape=within(r.zone,{x:Math.cos(a)*(radius(r.zone)-2),z:Math.sin(a)*(radius(r.zone)-2)});}
-                pick('flee',escape,threat.r.id,threat.r.id);
+                pick('flee',limitCenter(r,escape),threat.r.id,threat.r.id);
             }else if(holding.has(s.mode)&&s.until>tick&&!(s.mode==='display'&&!prefs.pursuit&&!prefs.territoryStress)&&!(s.mode==='drink'&&!prefs.hydration)&&!(s.mode==='graze'&&!prefs.forage)){
                 pick(s.mode,s,s.targetId,s.related,s.until);
             }else if(s.ration){
-                const goal=siteGoal(r,'ration');
+                const goal=siteGoal(r,'ration',group,old);
                 pick(dist(s,goal)<1.2?'feed':'ration',goal,0,0,dist(s,goal)<1.2?tick+7:0);
             }else if(prefs.hydration&&s.thirst>=48){
-                const goal=siteGoal(r,'water');
+                const goal=siteGoal(r,'water',group,old);
                 pick(dist(s,goal)<1.2?'drink':'water',goal,0,0,dist(s,goal)<1.2?tick+6:0);
             }else if(hunters.has(r.id)){
-                const p=byId.get(hunters.get(r.id)),q=old.get(p.id),d=dist(s,q),contact=Math.max(2.6,(body(r)+body(p))*3.2);
+                const p=byId.get(hunters.get(r.id)),q=old.get(p.id),d=dist(s,q),contact=footprint(r)+footprint(p)+gap+1.1;
                 const timedOut=['stalk','pursuit'].includes(s.mode)&&s.related===p.id&&tick-s.since>35;
                 if(timedOut){pick('recover',s,p.id,p.id,tick+5);}
                 else if(d<=contact){pick('display',s,p.id,p.id,tick+4);}
-                else {const k=Math.max(0,(d-contact*.82)/d);pick(d<14?'pursuit':'stalk',{x:s.x+(q.x-s.x)*k,z:s.z+(q.z-s.z)*k},p.id,p.id);}
+                else {const k=Math.max(0,(d-contact*.82)/d);pick(d<Math.max(14,contact+5)?'pursuit':'stalk',{x:s.x+(q.x-s.x)*k,z:s.z+(q.z-s.z)*k},p.id,p.id);}
             }else if(prefs.forage&&r.diet!=='Carnivore'&&r.hunger>=55&&s.cooldown<=tick){
-                const goal=siteGoal(r,'food');
+                const goal=siteGoal(r,'food',group,old);
                 pick(dist(s,goal)<1.2?'graze':'food',goal,0,0,dist(s,goal)<1.2?tick+9:0);
             }else if(s.energy<36||r.health<35&&s.energy<65){
-                const goal=siteGoal(r,'shelter');
+                const goal=siteGoal(r,'shelter',group,old);
                 pick(dist(s,goal)<1.2?'rest':'shelter',goal,0,0,dist(s,goal)<1.2?tick+12:0);
             }else {
                 const rival=prefs.territoryStress&&r.diet==='Carnivore'&&s.cooldown<=tick&&group.find(p=>p.id!==r.id&&p.diet==='Carnivore'&&p.speciesId!==r.speciesId&&dist(s,old.get(p.id))<7);
@@ -231,14 +341,19 @@ const Ecology=(()=>{
                 else if(r.herd&&r.diet!=='Carnivore'){
                     const herd=group.filter(p=>p.speciesId===r.speciesId).sort((a,b)=>a.id-b.id),leader=herd[0];
                     if(herd.length>1&&leader.id!==r.id){
-                        const lead=old.get(leader.id),rank=herd.findIndex(x=>x.id===r.id),gap=Math.max(3.4,(body(r)+body(leader))*3.6),side=(rank%2?1:-1)*gap*.7,back=gap*(1+Math.floor((rank-1)/2)*.75);
-                        const goal=within(r.zone,{x:lead.x-Math.cos(lead.yaw)*back+Math.sin(lead.yaw)*side,z:lead.z+Math.sin(lead.yaw)*back+Math.cos(lead.yaw)*side});
+                        const lead=old.get(leader.id),rank=herd.findIndex(x=>x.id===r.id),gap=footprint(r)+footprint(leader)+1.5,side=(rank%2?1:-1)*gap*.7,back=gap*(1+Math.floor((rank-1)/2)*.75);
+                        const goal=limitCenter(r,{x:lead.x-Math.cos(lead.yaw)*back+Math.sin(lead.yaw)*side,z:lead.z+Math.sin(lead.yaw)*back+Math.cos(lead.yaw)*side});
                         pick('herd',goal,leader.id,leader.id);
                     }
                 }
             }
             decisions.set(r.id,{mode,target,targetId,related,until});
         }
+        // Reserve trajectories in stable ID order. Earlier accepted motions
+        // must clear all not-yet-moved animals at their old centers; later
+        // motions must clear the actual accepted trajectories as well.
+        const accepted=new Map(),solidByGroup=new Map();
+        for(const [key,group] of groups)solidByGroup.set(key,obstacles(group[0].zone,group[0].paddock));
         for(const r of [...byId.values()].sort((a,b)=>a.id-b.id)){
             const prev=old.get(r.id),s=engine.items.get(r.id),d=decisions.get(r.id);
             s.px=prev.x;s.pz=prev.z;s.pyaw=prev.yaw;s.pstride=prev.stride;s.prest=prev.rest;s.pmoving=prev.moving;s.prun=prev.run;
@@ -276,22 +391,18 @@ const Ecology=(()=>{
                     if(d.mode==='recover')s.cooldown=tick+35;
                 }
             }else{
-                let target=within(r.zone,d.target),dx=target.x-s.x,dz=target.z-s.z,len=Math.hypot(dx,dz);
-                // A modest broad-phase separation force steers away from
-                // nearby bodies, not through them. Pursuit has contact range.
-                if(!['pursuit','stalk','flee'].includes(d.mode)){
-                    for(const q of groups.get(s.key)){if(q.id===r.id)continue;const other=old.get(q.id),near=dist(s,other),gap=Math.max(1.1,(body(r)+body(q))*2.4);
-                        if(near<gap&&near>.01){dx+=(s.x-other.x)/near*(gap-near)*1.2;dz+=(s.z-other.z)/near*(gap-near)*1.2;}}
-                }
-                len=Math.hypot(dx,dz);const speed=d.mode==='pursuit'?2.65:d.mode==='flee'?2.3:d.mode==='stalk'?.92:d.mode==='herd'?1.75:1.45;
-                if(len>.08){
-                    const m=Math.min(len,speed),next=within(r.zone,{x:s.x+dx/len*m,z:s.z+dz/len*m});
-                    const actual=dist(s,next);
-                    if(actual>.001){s.yaw=Math.atan2(-(next.z-s.z),next.x-s.x);s.x=next.x;s.z=next.z;s.stride+=actual*(body(r)<.5?4.7:body(r)>1.3?1.65:2.5);s.moving=clamp(actual/(speed*.90));s.run=['pursuit','flee'].includes(d.mode)?s.moving:0;}
+                const intended=limitCenter(r,d.target),solids=solidByGroup.get(s.key),target=clearPath(r,intended,intended,[],solids)?intended:findVacancy(r,intended,[],solids)||intended,speed=d.mode==='pursuit'?2.65:d.mode==='flee'?2.3:d.mode==='stalk'?.92:d.mode==='herd'?1.75:1.45;
+                const near=groups.get(s.key).filter(q=>q.id!==r.id).map(q=>({start:old.get(q.id),end:accepted.get(q.id)||old.get(q.id),radius:footprint(q)}));
+                const next=safeMove(r,prev,target,speed,near,solids),actual=dist(prev,next);
+                if(actual>.001){
+                    s.yaw=Math.atan2(-(next.z-prev.z),next.x-prev.x);s.x=next.x;s.z=next.z;
+                    s.stride+=actual*(body(r)<.5?4.7:body(r)>1.3?1.65:2.5);
+                    s.moving=clamp(actual/(speed*.90));s.run=['pursuit','flee'].includes(d.mode)?s.moving:0;
                 }
                 if(changed&&d.mode==='stalk')events.push({kind:'stalk',id:r.id,target:d.related});
                 if(changed&&d.mode==='pursuit')events.push({kind:'pursuit',id:r.id,target:d.related});
             }
+            accepted.set(r.id,s);
         }
         // Prevent duplicate contacts by multiple hunters within the same
         // tick; prey get a short escape window regardless of injury mode.
@@ -309,7 +420,7 @@ const Ecology=(()=>{
         const x=lerp(s.px,s.x),z=lerp(s.pz,s.z),yaw=s.pyaw+Math.atan2(Math.sin(s.yaw-s.pyaw),Math.cos(s.yaw-s.pyaw))*alpha;
         const moving=lerp(s.pmoving,s.moving),rest=lerp(s.prest,s.rest),run=lerp(s.prun,s.run);
         return {x,y:ground(r.zone,x,z)+.08,z,yaw,heading:Math.cos(yaw),airborne:false,aquatic:false,moving,runBlend:run,restBlend:rest,stride:lerp(s.pstride,s.stride),phase:hash(r.id)%6283/1000,
-            action:modeAction[s.mode],activity:activity[s.mode],postureBlend:s.mode==='stalk'?moving:0,terrainZone:r.zone,groundHeight:ground,interaction:s.mode,relatedId:s.related,thirst:Math.round(s.thirst),energy:Math.round(s.energy),site:['drink','graze','feed'].includes(s.mode)?s.mode:null,siteProgress:clamp(((engine?.time??seconds)-s.since)/Math.max(1,s.until-s.since))};
+            action:moving<.03&&!holding.has(s.mode)?'alert':modeAction[s.mode],activity:moving<.03&&!holding.has(s.mode)?activity[s.mode]+' · WAITING FOR CLEAR PATH':activity[s.mode],postureBlend:s.mode==='stalk'?moving:0,terrainZone:r.zone,groundHeight:ground,interaction:s.mode,relatedId:s.related,thirst:Math.round(s.thirst),energy:Math.round(s.energy),site:['drink','graze','feed'].includes(s.mode)?s.mode:null,siteProgress:clamp(((engine?.time??seconds)-s.since)/Math.max(1,s.until-s.since)),collisionRadius:footprint(r)};
     }
     function exportState(engine){
         return engine?{time:engine.time,items:[...engine.items.values()].sort((a,b)=>a.id-b.id).map(s=>({...s}))}:null;
@@ -329,5 +440,5 @@ const Ecology=(()=>{
         }
         return sync(engine,records,tick);
     }
-    return {defaults,presets,settings,groundAnimal,clearance,sites,radius,create,sync,requestRation,step,pose,exportState,restore};
+    return {defaults,presets,settings,groundAnimal,clearance,sites,radius,footprint,adultRadii,obstacles,sweptDistance,clearPath,safeMove,centerLimit,create,sync,requestRation,step,pose,exportState,restore};
 })();

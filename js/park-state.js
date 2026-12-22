@@ -71,7 +71,7 @@ function updateTelemetry(a) {
     text('telemetryHealth',a.health+'%');text('telemetryHunger',a.hunger+'%');text('telemetryStress',a.stress+'%');
     text('telemetryHabitat',!suitable(s,a.zone)?'Mismatched biome':risk.mixed?'Mixed predators/prey':risk.territorial?'Territorial conflict':risk.alone?'Herd companion recommended':'Compatible habitat');
     setOptions('telemetrySectorSelect',sectorList.filter(z=>suitable(s,z)||z===a.zone),a.zone);
-    setOptions('telemetryPaddockSelect',paddocksBySector[a.zone],a.paddock);
+    setOptions('telemetryPaddockSelect',paddocksBySector[a.zone].filter(p=>p===a.paddock||occupancy(a.zone,p,a.id)<capacity(a.zone)&&safeAssignment(s,a.zone,p,a.id)),a.paddock);
 }
 function setOptions(id, values, chosen) {
     const select = byId(id);

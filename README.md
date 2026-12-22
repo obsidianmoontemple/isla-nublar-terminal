@@ -1,6 +1,16 @@
-# Isla Nublar Terminal — v9.7.0 Instinct & Survival
+# Isla Nublar Terminal — v9.7.1 Solid Reserves
 
 Static browser park-management simulation. Open `index.html` through a static HTTP server or GitHub Pages; no build step or backend is required.
+
+## v9.7.1 Solid Reserves
+
+- Species-specific horizontal collision envelopes were measured from the original 68 weighted rigs in 32 adult animation samples per species; life-stage scaling and a conservative margin cover necks, tails and limbs. They are circles, not precise anatomical colliders: large animals may visibly leave extra space.
+- Analytic swept-center collision checks reserve the full path of each land specimen and every stationary body before accepting movement. Render interpolation shares one easing factor; opposing or crossing movements cannot tunnel through each other between ticks. A blocked animal steers, takes a shorter step or waits instead of walking in place.
+- Spawn, hatching, transfers, growth and old overlapping saves find collision-safe positions. Existing proximity cooldowns and injury settings are retained. The need/encounter toggle no longer disables land collision navigation. Display-only independent routes in aviaries, lagoons and coastal Spinosaurus remain a later 3D navigation task.
+- The cleared meadow includes quality-independent visible solid rock/tree obstacles, and a body-radius-aware movement boundary well inside the reserve perimeter. Low grass and flat care sites are intentionally traversable. The camera can show the exact conservative collision circles with **Show collision boundaries**.
+- Regular new land assignments reject incompatible predator/prey and differing carnivore species, including reserved eggs. Existing mixed saves are not erased: the player can transfer animals to separate paddocks. The nonlethal display/retreat encounter system remains for legacy mixed paddocks; future breaches and optional mortality are planned.
+- The project direction is recorded in [the development roadmap](docs/DEVELOPMENT-ROADMAP.md). Real-money Cash, commerce and multiplayer are design plans only, not active.
+- Verification: `node tests/collision.cjs` (analytic swept movement, interpolated frames, full enclosures, growth, imported overlaps, obstacle and separation checks), `node tests/ecology.cjs`, `node tests/regression.cjs`. The optional `node tests/collision-mesh.cjs` re-audits measured skin sample envelopes. GPU visual acceptance remains a separate check.
 
 ## v9.7.0 Instinct & Survival
 

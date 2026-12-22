@@ -3,13 +3,13 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ISLA NUBLAR // MASTER CONTROL TERMINAL v9.1.1 - THE LIVING WORLD</title>
+    <title>ISLA NUBLAR // MASTER CONTROL TERMINAL v9.2 - REALISTIC PBR ENVIRONMENTS</title>
     <link rel="stylesheet" href="css/main.css">
     <link rel="stylesheet" href="css/crt.css">
 </head>
 <body>
     <header>
-        <div class="logo" onclick="switchTab('sectors', event)">ISLA NUBLAR // MASTER CONTROL TERMINAL v9.1.1</div>
+        <div class="logo" onclick="switchTab('sectors', event)">ISLA NUBLAR // MASTER CONTROL TERMINAL v9.2</div>
         <nav>
             <button data-tab="sectors" onclick="switchTab('sectors', event)" class="active">🌴 Climate Sectors</button>
             <button data-tab="biosphere" onclick="switchTab('biosphere', event)">🦖 Biosphere Registry</button>
@@ -341,6 +341,7 @@
                 <div class="habitat-tools">
                     <label>Render mode<select class="sector-select" id="opticRenderMode" onchange="syncHabitatControls()"><option value="3d">3D habitat</option><option value="artwork">Illustrated feed</option></select></label>
                     <fieldset id="habitatCameraControls" class="habitat-controls">
+                        <label>Graphics<select class="sector-select" id="habitatGraphicsQuality" onchange="Habitat3D.setQuality(this.value)"><option value="low">Low</option><option value="medium" selected>Medium</option><option value="high">High</option><option value="ultra">Ultra</option></select></label>
                         <label>Camera<select class="sector-select" id="habitatCameraMode" onchange="Habitat3D.setCamera(this.value)"><option value="tracking">Specimen tracking</option><option value="fixed">Fixed security</option><option value="orbit">Free orbit</option><option value="overview">High overview</option></select></label>
                         <div class="habitat-orbit"><button class="sector-btn" onclick="Habitat3D.rotate(-0.35)" aria-label="Rotate camera left">↶</button><button class="sector-btn" onclick="Habitat3D.rotate(0.35)" aria-label="Rotate camera right">↷</button></div>
                         <label>Zoom<input id="habitatZoom" type="range" min=".7" max="1.65" value="1" step=".05" oninput="Habitat3D.setZoom(this.value)"></label>
@@ -463,12 +464,13 @@
     <!-- SYSTEM LOG -->
     <div class="log-container">
         <small style="color: var(--neon-cyan);">SYSTEM EVENT LOG: <span id="parkDay" style="color:var(--neon-cyan);margin-left:10px;">Park day 1</span><span id="saveStatus" role="status" style="color:var(--neon-green);margin-left:10px;">Loading save…</span></small>
-        <div id="logOutput" class="log-box" role="log" aria-live="polite">[SYS_INIT] Terminal v9.1.1 online. Optic feeds dynamically sync with sector assignments.</div>
+        <div id="logOutput" class="log-box" role="log" aria-live="polite">[SYS_INIT] Terminal v9.2 online. Optic feeds dynamically sync with sector assignments.</div>
     </div>
 
     <script src="js/park-state.js"></script>
     <script src="js/biosphere.js"></script>
     <script src="vendor/three.min.js"></script>
+    <script src="js/pbr-environment.js"></script>
     <script src="js/habitat-3d.js"></script>
     <script src="js/core.js"></script>
 </body>

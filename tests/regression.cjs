@@ -7,7 +7,7 @@ const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const read = name => fs.readFileSync(path.join(root,name),'utf8');
 function fixture(storage = new Map(), extras = {}) {
     const noop = () => {};
-    const canvasCtx = new Proxy({}, {get:(o,k)=>o[k]??noop});
+    const canvasCtx = new Proxy(extras.canvasContext??{}, {get:(o,k)=>o[k]??noop});
     function element(tag='div', attrs='') {
         let content='', value='', classes = new Set((attrs.match(/class="([^"]*)"/)?.[1] || '').split(' '));
         let children=[];
@@ -42,7 +42,7 @@ function fixture(storage = new Map(), extras = {}) {
     const context=vm.createContext({console,document,localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)},performance:{now:()=>0},setTimeout:noop,
         setInterval:()=>{intervals.add(++timer);return timer;},clearInterval:id=>intervals.delete(id),requestAnimationFrame:()=>{frames.add(++timer);return timer;},cancelAnimationFrame:id=>frames.delete(id),confirm:()=>true,...extras});
     context.window=context;
-    for (const p of ['js/park-state.js','js/biosphere.js','js/habitat-3d.js','js/core.js']) vm.runInContext(read(p),context,{filename:p});
+    for (const p of ['js/park-state.js','js/biosphere.js','js/pbr-environment.js','js/habitat-3d.js','js/core.js']) vm.runInContext(read(p),context,{filename:p});
     const run=code=>vm.runInContext(code,context);
     ids.opticRenderMode.value='artwork';
     run('initApp()');
@@ -303,6 +303,112 @@ test('6,144 seeded tracking/orbit combinations keep all five sight rays clear an
     }
     assert.equal(scenarios,6144);assert.ok(adjusted>0);
     console.log(`  ${scenarios} frame checks; ${adjusted} adjusted camera angles/distances.`);
+});
+test('PBR presets keep all eight habitat layouts and collision proxies invariant while scaling geometry and shadows',()=>{
+    const H=run('Habitat3D'),P=run('EnvironmentPBR'),T=THREE;
+    for(let zone=0;zone<8;zone++){
+        const worlds=['low','medium','high','ultra'].map(q=>H.createScene(T,zone,'Paddock Alpha',q));
+        try{
+            const signature=w=>w.obstacles.map(b=>[...b.min.toArray(),...b.max.toArray()]);
+            const count=w=>w.scene.children.filter(o=>o.isInstancedMesh&&o.name.startsWith('PBR foliage:')).reduce((sum,o)=>sum+o.count,0);
+            const terrain=w=>w.scene.getObjectByName('PBR terrain');
+            for(const [i,w] of worlds.entries()){
+                const q=P.presets[w.quality],mesh=terrain(w);
+                assert.deepEqual(signature(w),signature(worlds[0]));
+                assert.equal(mesh.geometry.attributes.position.count,(q.groundSegments+1)**2);
+                assert.ok(mesh.material.isMeshStandardMaterial&&mesh.material.map.isTexture);
+                assert.equal(mesh.material.map.colorSpace,T.SRGBColorSpace);
+                assert.equal(Boolean(mesh.material.normalMap),q.normal);
+                assert.equal(Boolean(mesh.material.roughnessMap),q.normal);
+                if(q.normal)assert.equal(mesh.material.normalMap.colorSpace,T.NoColorSpace);
+                assert.equal(w.sun.castShadow,Boolean(q.shadow)&&zone!==6);
+                if(w.sun.castShadow)assert.equal(w.sun.shadow.mapSize.x,q.shadow);
+                assert.equal(mesh.receiveShadow,Boolean(q.shadow));
+                assert.equal(Boolean(w.scene.environment),q.sky);
+                const water=w.scene.getObjectByName('PBR water');
+                assert.ok(water?.material.isMeshPhysicalMaterial&&water.material.normalMap.isTexture);
+                assert.equal(water.material.ior,1.333);
+                const cards=w.scene.children.filter(o=>o.name.startsWith('PBR foliage:'));
+                assert.ok(cards.length>0&&cards.every(o=>o.geometry.type==='PlaneGeometry'&&o.material.alphaTest>0&&!o.material.transparent));
+                assert.ok(count(w)>0);
+                if(i)assert.ok(count(w)>=count(worlds[i-1]));
+                const type=zone===5?'pterosaur':zone===6?'aquatic':'longneck',cell=zone===5?9:zone===6?8:0;
+                const pose=H.specimenPose({id:19},type,zone,12),focus={pose,...H.specimenFrame(type,cell,'Adult',pose)};
+                const cam=H.resolveSpecimenCamera(T,w,focus,1,1.65,'tracking',16/9);
+                assert.equal(cam.score,5);
+            }
+            assert.ok(count(worlds[3])>count(worlds[0]));
+            const medium=worlds[1],day=medium.sun.intensity,env=terrain(medium).material.envMapIntensity;
+            P.animate(medium,100,true);
+            assert.ok(medium.sun.intensity<day&&medium.scene.backgroundIntensity<1);
+            assert.ok(terrain(medium).material.envMapIntensity<env);
+            assert.equal(medium.windMaterials[0].userData.wind.value,100);
+            assert.notEqual(medium.waterMap.offset.x,0);
+            P.animate(medium,101,false);assert.equal(medium.sun.intensity,day);
+            assert.equal(terrain(medium).material.envMapIntensity,env);
+            let disposed=0;medium.scene.environment.addEventListener('dispose',()=>disposed++);
+            H.disposeScene(medium.scene);assert.equal(disposed,1);
+        }finally{worlds.forEach(w=>H.disposeScene(w.scene));}
+    }
+});
+test('original atlases load locally; image-derived color, normal, roughness and alpha cutouts are created',()=>{
+    const imgs=[];
+    function MockImage(){this.complete=false;this.naturalWidth=0;this.naturalHeight=0;imgs.push(this);}
+    const canvasContext={drawImage(){},getImageData(x,y,w,h){
+        const data=new Uint8ClampedArray(w*h*4);
+        for(let yy=0;yy<h;yy++)for(let xx=0;xx<w;xx++){
+            const i=(yy*w+xx)*4;data[i]=xx%256;data[i+1]=yy%256;data[i+2]=100;data[i+3]=xx>5&&xx<w-5&&yy>5&&yy<h-5?255:0;
+        }return {data};
+    }};
+    const f=fixture(new Map(),{Image:MockImage,canvasContext}),P=f.run('EnvironmentPBR');
+    assert.equal(P.state().key,'--');
+    const s=imgs.find(i=>i.src==='assets/pbr-surface-atlas.webp'),v=imgs.find(i=>i.src==='assets/pbr-foliage-atlas.webp');
+    assert.ok(s&&v);
+    Object.assign(s,{complete:true,naturalWidth:1254,naturalHeight:1254});
+    assert.equal(P.state().key,'s-');
+    Object.assign(v,{complete:true,naturalWidth:1536,naturalHeight:1024});
+    assert.equal(P.state().label,'PBR TEXTURES');
+    const q=P.presets.medium,surface=P.surfaceMaterial(THREE,0,q),leaf=P.foliageMaterial(THREE,0,q);
+    assert.ok(surface.map.isCanvasTexture&&leaf.map.isCanvasTexture);
+    assert.equal(surface.normalMap.flipY,true);
+    assert.equal(surface.roughnessMap.colorSpace,THREE.NoColorSpace);
+    assert.ok(leaf.map.image.width<384&&leaf.map.image.height<384);
+    const shader={uniforms:{},vertexShader:'#include <begin_vertex>'};leaf.onBeforeCompile(shader);
+    assert.equal(shader.uniforms.habitatWindTime,leaf.userData.wind);
+    assert.match(shader.vertexShader,/USE_INSTANCING/);
+    for(const mat of [surface,leaf]){for(const val of Object.values(mat))if(val?.isTexture)val.dispose();mat.dispose();}
+    for(const asset of ['pbr-surface-atlas.webp','pbr-foliage-atlas.webp']){
+        const bytes=fs.readFileSync(path.join(root,'assets',asset));
+        assert.equal(bytes.toString('ascii',0,4),'RIFF');assert.equal(bytes.toString('ascii',8,12),'WEBP');
+        assert.equal(bytes.readUInt32LE(4)+8,bytes.length);
+        if(asset.includes('foliage')){assert.equal(bytes.toString('ascii',12,16),'VP8X');assert.ok(bytes[20]&16);}
+    }
+});
+test('changing and reloading graphics preferences rebuilds optics without changing the park save',()=>{
+    let last,renderer,cleanup=0;
+    class MockRenderer {
+        constructor(){renderer=this;this.shadowMap={enabled:false};this.renderLists={dispose(){cleanup++}};}
+        setPixelRatio(value){this.ratio=value;}setSize(w,h){this.size=[w,h];}render(scene){last=scene;}
+    }
+    const stored=new Map(),f=fixture(stored,{THREE:{...THREE,WebGLRenderer:MockRenderer},devicePixelRatio:2});
+    f.ids.opticRenderMode.value='3d';f.run('jumpToFeed(0);saveGame()');
+    const gameKey=f.run('SAVE_KEY'),game=stored.get(gameKey);
+    assert.equal(f.run('Habitat3D.getQuality()'),'medium');
+    assert.equal(f.ids.habitatGraphicsQuality.value,'medium');
+    const first=last;let disposed=0;first.getObjectByName('PBR terrain').material.map.addEventListener('dispose',()=>disposed++);
+    for(const name of ['low','high','ultra','medium']){
+        f.run('Habitat3D.setQuality("'+name+'"); Habitat3D.draw(activeAnimal(),12)');
+        assert.equal(f.ids.habitatGraphicsQuality.value,name);
+        assert.equal(stored.get('isla-optics-quality-v92'),name);assert.equal(stored.get(gameKey),game);
+        const q=f.run('EnvironmentPBR.presets.'+name);
+        assert.equal(renderer.ratio,q.dpr);assert.equal(renderer.shadowMap.enabled,Boolean(q.shadow));
+        assert.match(f.ids.habitatRendererStatus.textContent,new RegExp(name.toUpperCase()));
+    }
+    assert.notEqual(last,first);assert.equal(disposed,1);assert.ok(cleanup>=4);
+    f.run('Habitat3D.setQuality("ultra")');
+    assert.equal(fixture(stored).run('Habitat3D.getQuality()'),'ultra');
+    f.run('Habitat3D.setQuality("invalid")');assert.equal(f.run('Habitat3D.getQuality()'),'medium');
+    f.run('switchTab("sectors")');assert.equal(f.frames.size,0);
 });
 console.log(`${checks} regression groups passed.`);
 

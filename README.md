@@ -1,6 +1,24 @@
-# Isla Nublar Terminal — v9.1.1 The Living World
+# Isla Nublar Terminal — v9.2 Realistic PBR Environments
 
 Static browser park-management simulation. Open `index.html` through a static HTTP server or GitHub Pages; no build step or backend is required.
+
+## v9.2 realistic PBR environments
+
+- All eight habitats receive distinct photographed-style terrain color textures, repeated with mirrored tiling: jungle litter, dry pen soil, savannah thatch, basalt, wetland mud, coastal sand, seabed sediment and snow. Bark and rocks have their own textured materials. Medium and above add approximate normal and roughness maps for surface detail in directional light.
+- Replace the old solid green canopy and cone grass with textured alpha-cutout broadleaf branches, palms, ferns, grass, reeds and evergreen boughs, layered on 3D crossed planes. Trunks and branching geometry provide three-dimensional structure. Instancing keeps vegetation draw calls low, and subtle shader-driven wind moves the foliage in Medium and above.
+- Sun and hemisphere lighting, procedural environment sky illumination, water ripple normals, roughness and sky reflections, plus optional soft directional shadows. Water is translucent and moves with the visible park clock. Night optics dim direct and ambient illumination; the familiar green surveillance filter remains.
+- Graphics quality is set in Live Optics and saved independently of the park. Switching presets changes render resolution, geometry density, normal maps, vegetation density and shadows without changing specimen paths or game state.
+
+| Preset | Terrain segments | Plants | Render width cap | Shadows |
+| --- | ---: | ---: | ---: | --- |
+| Low | 44 | 42% | 720 px | Off |
+| Medium (default) | 64 | 72% | 1100 px | Off |
+| High | 80 | 100% | 1350 px | 1024² |
+| Ultra | 96 | 100%, more leaf layers | 1600 px | 2048² |
+
+- The seeded layout and camera-clearance system are retained. Additional branches and canopy card bounds participate in obstruction testing. Rebuilding on a quality or texture-load change releases the previous scene's GPU resources. Missing image assets have procedural material fallbacks; WebGL failure still uses the original illustrated feed.
+- Two locally shipped WebP atlases are original AI-generated artwork created specifically for this project: `assets/pbr-surface-atlas.webp` (3 × 3 tiles, 1254²; last tile bark) and `assets/pbr-foliage-atlas.webp` (3 × 2 transparent tiles, 1536 × 1024; broadleaf, palm, fern, grass, reed, evergreen). No new external assets or runtime network services are required. Three.js remains MIT-licensed.
+- Limitations: the surface maps are artistic estimates derived from color rather than measured scans; vegetation uses textured planar foliage and 3D trunks, not individual leaf meshes. Water uses sky/environment reflections, not real-time reflections of animals or scenery. Specimens still use the existing 2D art, not articulated skeletons. These are graphical updates only; save format, 50-species catalog, economy and gameplay are unchanged.
 
 ## v9.1.1 camera hotfix
 
@@ -23,7 +41,7 @@ Static browser park-management simulation. Open `index.html` through a static HT
 ### Browser smoke checks
 
 1. Open Live Optics with the starter Brachiosaurus; confirm the 3D habitat and resident artwork appear.
-2. Change camera mode, rotate, zoom and toggle night optics. Return to tracking.
+2. Change camera mode, rotate, zoom and toggle night optics. Return to tracking. Cycle Low / Medium / High / Ultra. Check foliage alpha, terrain textures, water, shadow rendering and performance, and verify quality is remembered on reload.
 3. Switch to Illustrated feed and then back to 3D habitat. Move the individual between compatible zones/paddocks; verify the geometry updates. Hatch a companion and select its feed to verify both residents appear.
 4. Open another terminal tab and return; confirm the rendering resumes without duplicating the animation loop. Test on a WebGL-disabled device for the fallback.
 5. Test the previous v9.0 save on the same Pages origin. No balances, genomes, incubation timers or individual records should change merely from switching camera modes.

@@ -1,6 +1,15 @@
-# Isla Nublar Terminal — v9.2 Realistic PBR Environments
+# Isla Nublar Terminal — v9.3 The Specimen Collection
 
 Static browser park-management simulation. Open `index.html` through a static HTTP server or GitHub Pages; no build step or backend is required.
+
+## v9.3 the specimen collection
+
+- Every one of the existing 50 base genomes has a unique, original adult illustration with distinct anatomy and coloration. Artwork includes the three pterosaurs, Mosasaurus, the fictional Cryo-Raptor and the terrestrial catalog. The original artwork is AI-generated for this project, not copied from movie/game assets; depictions are artistic reconstructions, not guaranteed scientific reference illustrations.
+- Six local transparent WebP sheets (`assets/specimens-1.webp` through `assets/specimens-6.webp`) map immutable species IDs 1–50 to successive 384 × 384 cells. Sheets 1–5 are 3 × 3, sheet 6 is 3 × 2 with the last cell empty. The alpha bounds were checked from the final files and each art cell cropped independently to avoid clipping, neighbors or stretched silhouettes.
+- Live 3D optics, illustrated fallback, hatchery, biosphere/census cards and all 50 Genome Vault entries use the same art mapping. Locked genome previews do not unlock or hatch animals. Camera framing uses the new cropped proportions; life stages are still scaled adult images.
+- New art loads from the same origin; while a sheet is unavailable or invalid, the original 12-body-type atlas remains the fallback. The 3D renderer swaps material maps on load; common texture image sources may be shared while each species keeps its own UV mapping.
+- Existing hybrid specimens use the art of their base genome and are explicitly identified as such. No new species IDs, gameplay systems, costs, balances, save fields or save migration are introduced in this release. All JS/CSS refs use the release version.
+- This release is the species-art foundation, not skeletal animation or expansion of the genome list. Articulated models and age-specific anatomy remain future work. Marine, aerial, polar and invertebrate additions will require distinct new IDs and backward-compatible save migration rather than renumbering existing genomes or hybrids.
 
 ## v9.2 realistic PBR environments
 

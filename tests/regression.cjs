@@ -42,7 +42,7 @@ function fixture(storage = new Map(), extras = {}) {
     const context=vm.createContext({console,document,localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)},performance:{now:()=>0},setTimeout:noop,
         setInterval:()=>{intervals.add(++timer);return timer;},clearInterval:id=>intervals.delete(id),requestAnimationFrame:()=>{frames.add(++timer);return timer;},cancelAnimationFrame:id=>frames.delete(id),confirm:()=>true,...extras});
     context.window=context;
-    for (const p of ['js/park-state.js','js/biosphere.js','js/pbr-environment.js','js/habitat-3d.js','js/core.js']) vm.runInContext(read(p),context,{filename:p});
+    for (const p of ['js/park-state.js','js/biosphere.js','js/specimen-art.js','js/pbr-environment.js','js/habitat-3d.js','js/core.js']) vm.runInContext(read(p),context,{filename:p});
     const run=code=>vm.runInContext(code,context);
     ids.opticRenderMode.value='artwork';
     run('initApp()');
@@ -54,14 +54,14 @@ test('release assets share the HTML version and resolve to local files',()=>{
     const version=html.match(/<title>[^<]*? v([0-9.]+) - /)?.[1];
     assert.ok(version);
     const refs=[...html.matchAll(/(?:<script src|<link rel="stylesheet" href)="([^"]+)"/g)].map(m=>new URL(m[1],'https://local.test/'));
-    assert.equal(refs.length,8);
+    assert.equal(refs.length,9);
     for(const ref of refs){
         assert.equal(ref.origin,'https://local.test');
         assert.equal(ref.searchParams.get('v'),version);
         assert.ok(fs.existsSync(path.join(root,ref.pathname.slice(1))));
     }
     assert.deepEqual(refs.filter(r=>r.pathname.endsWith('.js')).map(r=>r.pathname),[
-        '/js/park-state.js','/js/biosphere.js','/vendor/three.min.js','/js/pbr-environment.js','/js/habitat-3d.js','/js/core.js'
+        '/js/park-state.js','/js/biosphere.js','/vendor/three.min.js','/js/specimen-art.js','/js/pbr-environment.js','/js/habitat-3d.js','/js/core.js'
     ]);
 });
 test('initial balances and full 50-species catalog',()=>{
@@ -423,6 +423,112 @@ test('changing and reloading graphics preferences rebuilds optics without changi
     assert.equal(fixture(stored).run('Habitat3D.getQuality()'),'ultra');
     f.run('Habitat3D.setQuality("invalid")');assert.equal(f.run('Habitat3D.getQuality()'),'medium');
     f.run('switchTab("sectors")');assert.equal(f.frames.size,0);
+});
+test('all 50 immutable genome IDs have distinct padded alpha cells in six original WebP atlases',()=>{
+    const art=run('SpecimenArt'),species=run('baseSpecies');
+    const seen=new Set();
+    for(const s of species){
+        const a=art.lookup(s),uv=art.coordinates(a);
+        assert.equal(a.id,s.id);assert.ok(a.unique);
+        assert.equal(a.sheet,Math.floor((s.id-1)/9));assert.equal(a.cell,(s.id-1)%9);
+        assert.ok(!seen.has(a.file+'|'+a.cell));seen.add(a.file+'|'+a.cell);
+        assert.ok(a.bounds[0]>=10&&a.bounds[1]>=10&&a.bounds[2]<=374&&a.bounds[3]<=374);
+        assert.ok(uv.u0>=0&&uv.v0>=0&&uv.u1<=1&&uv.v1<=1&&uv.width>0&&uv.height>0);
+        assert.ok(uv.left>=0&&uv.top>=0&&uv.left+uv.width<=1+1e-10&&uv.top+uv.height<=1+1e-10);
+        const hybrid=art.lookup({id:1000,hybrid:true,baseId:s.id,type:s.type});
+        assert.equal(hybrid.key,a.key);assert.equal(hybrid.unique,false);
+    }
+    assert.equal(seen.size,50);
+    assert.equal(art.lookup({id:51,type:'raptor'}),null);
+    for(const sheet of art.sheets){
+        const bytes=fs.readFileSync(path.join(root,sheet.file));
+        assert.equal(bytes.toString('ascii',0,4),'RIFF');assert.equal(bytes.toString('ascii',8,16),'WEBPVP8X');
+        assert.equal(bytes.readUInt32LE(4)+8,bytes.length);assert.ok(bytes[20]&16);
+        assert.equal(bytes.readUIntLE(24,3)+1,384*sheet.cols);
+        assert.equal(bytes.readUIntLE(27,3)+1,384*sheet.rows);
+    }
+});
+test('registry and hatchery switch from family fallback to species artwork, with honest hybrid labels',()=>{
+    const imgs=[];
+    function MockImage(){this.complete=false;this.naturalWidth=0;this.naturalHeight=0;imgs.push(this);}
+    const f=fixture(new Map(),{Image:MockImage}),A=f.run('SpecimenArt');
+    const s=f.run('baseSpecies[0]'),fallback=A.resolve(s);
+    assert.equal(fallback.key,'family:0');assert.match(f.ids.hatchPortrait.style.backgroundImage,/prehistoric-atlas/);
+    const sheet=imgs.find(x=>x.src==='assets/specimens-1.webp');
+    assert.ok(sheet);Object.assign(sheet,{complete:true,naturalWidth:100,naturalHeight:100});
+    assert.equal(A.resolve(s).key,'family:0'); // malformed sheet
+    for(let i=1;i<=6;i++){
+        const img=imgs.find(x=>x.src==='assets/specimens-'+i+'.webp');assert.ok(img);
+        Object.assign(img,{complete:true,naturalWidth:1152,naturalHeight:i===6?768:1152});img.onload();
+    }
+    f.run('updateHatcheryDestination();renderGenomeVault()');
+    assert.equal(A.resolve(s).key,'species:1');
+    assert.match(f.ids.hatchPortrait.style.backgroundImage,/specimens-1/);
+    assert.equal(f.ids.genomeVaultGrid.children.length,50);
+    assert.match(f.ids.genomeVaultGrid.children[49].innerHTML,/specimens-6\.webp/);
+    assert.match(f.ids.genomeVaultGrid.children[49].innerHTML,/Concavenator — original species illustration/);
+    const hybrid=f.run('makeHybrid(baseSpecies[3],PRIMARY_DONORS[0],SECONDARY_DONORS[0],51)');
+    assert.equal(A.resolve(hybrid).key,'species:4');
+    assert.match(A.portraitLabel(hybrid),/base-species illustration/);
+    assert.equal(f.run('getUnlockedDinos().length'),1);
+    assert.equal(f.run('animals.length'),1);
+});
+test('live 3D replaces fallback maps when a real species sheet loads and keeps separate per-species UVs',()=>{
+    const imgs=[];let rendered;
+    function MockImage(){this.complete=false;this.naturalWidth=0;this.naturalHeight=0;imgs.push(this);}
+    class MockRenderer{constructor(){this.renderLists={dispose(){}};}setPixelRatio(){}setSize(){}render(scene){rendered=scene;}}
+    const f=fixture(new Map(),{Image:MockImage,THREE:{...THREE,WebGLRenderer:MockRenderer}});
+    const old=imgs.find(x=>x.src==='assets/prehistoric-atlas.png');
+    Object.assign(old,{complete:true,naturalWidth:1448,naturalHeight:1086});
+    f.ids.opticRenderMode.value='3d';f.run('jumpToFeed(0)');
+    const sprite=rendered.children.find(o=>o.isSprite),oldMap=sprite.material.map;
+    assert.equal(oldMap.image,old);let disposed=0;oldMap.addEventListener('dispose',()=>disposed++);
+    const sheet=imgs.find(x=>x.src==='assets/specimens-1.webp');
+    Object.assign(sheet,{complete:true,naturalWidth:1152,naturalHeight:1152});
+    f.run('Habitat3D.draw(activeAnimal(),10)');
+    assert.equal(sprite.material.map.image,sheet);assert.equal(disposed,1);
+    assert.match(f.ids.habitatRendererStatus.textContent,/SPECIES ART/);
+    f.run('animals.push(makeAnimal(speciesFor(3),animals[0].zone,animals[0].paddock));Habitat3D.draw(activeAnimal(),10)');
+    const sprites=rendered.children.filter(o=>o.isSprite);
+    assert.equal(sprites.length,2);assert.notEqual(sprites[0].material.map,sprites[1].material.map);
+    assert.equal(sprites[0].material.map.source,sprites[1].material.map.source);
+    assert.notDeepEqual(sprites[0].material.map.offset.toArray(),sprites[1].material.map.offset.toArray());
+    f.run('switchTab("sectors")');assert.equal(f.frames.size,0);
+});
+test('illustrated camera uses exact source crop and preserves species proportions',()=>{
+    const imgs=[],draws=[];
+    function MockImage(){this.complete=false;this.naturalWidth=0;this.naturalHeight=0;imgs.push(this);}
+    const f=fixture(new Map(),{Image:MockImage,canvasContext:{drawImage(...args){draws.push(args);}}});
+    const A=f.run('SpecimenArt'),art=A.lookup(f.run('baseSpecies[0]')),c=A.coordinates(art);
+    const sheet=imgs.find(x=>x.src===art.file);
+    Object.assign(sheet,{complete:true,naturalWidth:1152,naturalHeight:1152});
+    f.ids.opticRenderMode.value='artwork';f.run('jumpToFeed(0)');
+    const args=draws.find(a=>a[0]===sheet);assert.ok(args);
+    assert.ok(Math.abs(args[1]-c.left*1152)<1e-9&&Math.abs(args[2]-c.top*1152)<1e-9);
+    assert.ok(Math.abs(args[3]-c.width*1152)<1e-9&&Math.abs(args[4]-c.height*1152)<1e-9);
+    assert.ok(Math.abs(args[7]/args[8]-c.aspect)<1e-9);
+    f.run('switchTab("sectors")');assert.equal(f.frames.size,0);
+});
+test('2,400 new species-art camera cases retain stage proportions and clear framing',()=>{
+    const H=run('Habitat3D'),A=run('SpecimenArt'),T=THREE,species=run('baseSpecies'),zones=run('sectorList');
+    const worlds=zones.map((z,i)=>H.createScene(T,i,'Paddock Alpha'));
+    let checked=0;
+    try{
+        for(const s of species){
+            const zone=zones.indexOf(s.zone),world=worlds[zone],art=A.lookup(s);
+            for(const lifeStage of ['Adult','Juvenile'])for(const seconds of [0,12,36,65])for(const mode of ['tracking','orbit'])for(const zoom of [.7,1,1.65]){
+                const pose=H.specimenPose({id:s.id},s.type,zone,seconds);
+                const focus={pose,...H.frameForArt(s.type,art,lifeStage,pose)};
+                assert.ok(Math.abs(focus.width/focus.height-A.crop(art).aspect)<1e-9);
+                const result=H.resolveSpecimenCamera(T,world,focus,.72+s.id/12,zoom,mode,16/9);
+                assert.equal(result.score,5,s.name+'/'+lifeStage+'/'+seconds+'/'+mode+'/'+zoom);
+                const b=H.screenFrame(T,focus,result.position,result.aim,16/9);
+                assert.ok(b.left>=-.95&&b.right<=.95&&b.bottom>=-.9&&b.top<=.9,s.name);
+                checked++;
+            }
+        }
+    }finally{worlds.forEach(w=>H.disposeScene(w.scene));}
+    assert.equal(checked,2400);
 });
 console.log(`${checks} regression groups passed.`);
 

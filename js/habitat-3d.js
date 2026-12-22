@@ -1,4 +1,4 @@
-// v9.2 — textured PBR habitats and obstruction-aware optics. The current animal artwork is
+// v9.3 — species-specific artwork in textured PBR habitats and obstruction-aware optics. The current animal artwork is
 // placed on depth-tested billboards; articulated meshes are a later upgrade.
 const Habitat3D = (() => {
     const profiles = [
@@ -285,16 +285,14 @@ const Habitat3D = (() => {
         for(const geo of geometries)geo.dispose();
     }
     const bodySizes={longneck:9,trex:6.8,ceratopsian:5.6,stegosaur:5.5,ankylosaur:4.6,hadrosaur:5.2,spinosaurus:7,baryonyx:5.7,pterosaur:5.3,aquatic:8,raptor:3.5,frilled_raptor:3.6,flocky:3.4,tundra:5.6,small_flyer:2.8,tiny_ceratopsian:2.8,swarm:2.4};
-    // Alpha bounds measured from the original 362 x 362 cells. Add two pixels
-    // of transparent margin, crop unused space, and preserve natural proportions.
-    const inkBounds=[[13,11,351,349],[4,109,356,323],[3,96,359,313],[3,97,357,314],[6,75,357,286],[4,63,356,306],[5,120,358,277],[8,44,354,324],[6,100,360,265],[13,40,353,335],[4,99,358,285],[3,65,356,290]];
+    // Use measured alpha bounds so each species fills the camera without
+    // stretching, clipping anatomy, or leaving large transparent margins.
+    function frameForArt(type,art,lifeStage,pose) {
+        const c=SpecimenArt.crop(art),size=(bodySizes[type]||4)*(lifeStage==='Adult'?1:lifeStage==='Adolescent'?.73:.47);
+        return {...c,width:size*c.aspect/Math.max(1,c.aspect),height:size/Math.max(1,c.aspect),anchor:(pose.airborne||pose.aquatic)?.5:.015};
+    }
     function specimenFrame(type,cell,lifeStage,pose) {
-        const [x0,y0,x1,y1]=inkBounds[cell]||inkBounds[1];
-        const left=Math.max(0,x0-2),top=Math.max(0,y0-2),right=Math.min(362,x1+2),bottom=Math.min(362,y1+2);
-        const w=right-left,h=bottom-top;
-        const size=(bodySizes[type]||4)*(lifeStage==='Adult'?1:lifeStage==='Adolescent'?.73:.47);
-        return {u0:left/362,v0:top/362,u1:right/362,v1:bottom/362,
-            width:size*w/Math.max(w,h),height:size*h/Math.max(w,h),anchor:(pose.airborne||pose.aquatic)? .5 : .015};
+        return frameForArt(type,SpecimenArt.legacy(cell),lifeStage,pose);
     }
     const radians=Math.PI/180, trackingFov=48, axes=['x','y','z'];
     // Conservative segment vs. AABB slab test. Includes the starting camera point
@@ -425,7 +423,7 @@ const Habitat3D = (() => {
         const select=document.getElementById('habitatGraphicsQuality');if(select)select.value=qualityName;
         renderer.outputColorSpace=T.SRGBColorSpace;
         renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;
-        view={T,renderer,canvas,camera:new T.PerspectiveCamera(48,1,.1,150),world:null,key:null,creatures:new Map(),width:0,height:0};
+        view={T,renderer,canvas,camera:new T.PerspectiveCamera(48,1,.1,150),world:null,key:null,creatures:new Map(),artSources:new WeakMap(),width:0,height:0};
         canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();unloadHabitat();showFallback('3D context lost · artwork feed active. Reload to retry.');});
         canvas.addEventListener('pointerdown',e=>{
             if(cameraMode!=='orbit')return;
@@ -447,7 +445,7 @@ const Habitat3D = (() => {
         shadow.rotation.x=-Math.PI/2;world.scene.add(shadow);
         const mat=new T.SpriteMaterial({transparent:true,alphaTest:.1,depthWrite:false,color:0xffffff});
         const sprite=new T.Sprite(mat);sprite.center.set(.5,.015);sprite.visible=false;world.scene.add(sprite);
-        const entity={sprite,shadow,cell:spriteCells[s.type]??1};
+        const entity={sprite,shadow,artKey:null};
         view.creatures.set(a.id,entity);return entity;
     }
     function removeCreature(entity){
@@ -481,14 +479,20 @@ const Habitat3D = (() => {
             for(const a of residents){
                 const s=speciesFor(a.speciesId);if(!s)continue;
                 const e=view.creatures.get(a.id)||addCreature(a,s),pose=specimenPose(a,s.type,index,seconds);
-                const frame=specimenFrame(s.type,e.cell,stage(a),pose);
-                if(!e.sprite.material.map && animalAtlas?.complete && animalAtlas.naturalWidth){
-                    const map=new T.Texture(animalAtlas);map.colorSpace=T.SRGBColorSpace;
-                    // Tight alpha crop; no neighboring cell bleeding at lower zoom.
-                    map.repeat.set((frame.u1-frame.u0)/4,(frame.v1-frame.v0)/3);
-                    map.offset.set((e.cell%4+frame.u0)/4,1-(Math.floor(e.cell/4)+frame.v1)/3);
+                const art=SpecimenArt.resolve(s),frame=frameForArt(s.type,art,stage(a),pose);
+                if(e.artKey!==art.key&&SpecimenArt.ready(art.image)){
+                    const map=new T.Texture(art.image);map.colorSpace=T.SRGBColorSpace;
+                    // Keep individual UV transforms while allowing Three to share
+                    // the underlying source across residents from the same sheet.
+                    if(view.artSources.has(art.image))map.source=view.artSources.get(art.image);
+                    else view.artSources.set(art.image,map.source);
+                    const c=SpecimenArt.coordinates(art);
+                    map.repeat.set(c.width,c.height);
+                    map.offset.set(c.left,1-c.top-c.height);
                     map.generateMipmaps=false;map.minFilter=T.LinearFilter;
-                    map.needsUpdate=true;e.sprite.material.map=map;e.sprite.material.needsUpdate=true;e.sprite.visible=true;
+                    map.needsUpdate=true;
+                    e.sprite.material.map?.dispose();e.sprite.material.map=map;e.sprite.material.needsUpdate=true;
+                    e.artKey=art.key;e.sprite.visible=true;
                 }
                 e.sprite.center.set(.5,frame.anchor);
                 e.sprite.scale.set(frame.width,frame.height,1);e.sprite.position.set(pose.x,pose.y,pose.z);
@@ -496,7 +500,7 @@ const Habitat3D = (() => {
                 e.shadow.visible=!pose.aquatic&&!pose.airborne;
                 e.shadow.position.set(pose.x,groundHeight(index,pose.x,pose.z)+.045,pose.z);
                 e.shadow.scale.set(frame.width*.33,frame.width*.14,1);
-                if(a.id===target.id)focus={pose,width:frame.width,height:frame.height,anchor:frame.anchor};
+                if(a.id===target.id)focus={pose,width:frame.width,height:frame.height,anchor:frame.anchor,artLabel:SpecimenArt.label(s,art)};
             }
             focus=focus||{pose:{x:3,y:0,z:3},width:4,height:4,anchor:.015};
             const {pose}=focus,keyForCamera=key+'|'+target.id+'|'+cameraMode;
@@ -546,7 +550,7 @@ const Habitat3D = (() => {
             EnvironmentPBR.animate(view.world,seconds,night);
             canvas.classList.toggle('night-optics',night);
             renderer.render(view.world.scene,camera);
-            setStatus('habitatRendererStatus',profiles[index].name+' · '+residents.length+' resident'+(residents.length===1?'':'s')+' · '+(night?'LOW-LIGHT SIM':'3D CAMERA')+' · '+textures.label+' / '+q.label.toUpperCase()+cameraInfo);
+            setStatus('habitatRendererStatus',profiles[index].name+' · '+residents.length+' resident'+(residents.length===1?'':'s')+' · '+(night?'LOW-LIGHT SIM':'3D CAMERA')+' · '+textures.label+' / '+q.label.toUpperCase()+cameraInfo+' · '+(focus.artLabel||'FAMILY ART'));
             setStatus('habitatActivity',pose.activity||'OBSERVING');
             return true;
         }catch(error){
@@ -565,5 +569,5 @@ const Habitat3D = (() => {
     }
     function getQuality(){return qualityName;}
     function setNight(enabled){night=Boolean(enabled);}
-    return {profiles,seedOf,groundHeight,specimenPose,specimenFrame,createScene,disposeScene,resolveSpecimenCamera,visibility,rayClear,cameraAim,screenFrame,wideCamera,draw,unloadHabitat,setCamera,rotate,setZoom,setNight,setQuality,getQuality};
+    return {profiles,seedOf,groundHeight,specimenPose,specimenFrame,frameForArt,createScene,disposeScene,resolveSpecimenCamera,visibility,rayClear,cameraAim,screenFrame,wideCamera,draw,unloadHabitat,setCamera,rotate,setZoom,setNight,setQuality,getQuality};
 })();

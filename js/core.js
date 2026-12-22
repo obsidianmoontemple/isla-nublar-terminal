@@ -152,7 +152,7 @@ function initApp() {
     initMiningCanvas();
     refreshGameUI();
     switchTab('sectors');
-    logMessage(restored ? 'Saved park restored. Terminal v9.2 online.' : 'Terminal v9.2 online.');
+    logMessage(restored ? 'Saved park restored. Terminal v9.3 online.' : 'Terminal v9.3 online.');
     startBiosphereClock();
     document.addEventListener('visibilitychange', () => {
         if (document.hidden) stopMiningSession('Mining session ended while terminal was hidden.');
@@ -182,8 +182,9 @@ function renderGenomeVault() {
         let percentage = Math.min(100, Math.round((record.count / record.required) * 100));
 
         let card = document.createElement('div');
-        card.className = 'card';
+        card.className = 'card genome-art-card';
         card.innerHTML = `
+            <div class="animal-portrait genome-art" data-specimen-art="${d.id}" style="${spriteStyle(d)}" role="img" aria-label="${SpecimenArt.portraitLabel(d)}"></div>
             <div class="sector-details">
                 <div style="display:flex; justify-content:space-between; align-items:center;">
                     <strong style="color: ${isCompleted ? 'var(--neon-green)' : 'var(--text-main)'};">${d.name}</strong>
@@ -471,21 +472,22 @@ function loadOpticFeed(index) {
         const flying=['pterosaur','small_flyer'].includes(s.type),aquatic=s.type==='aquatic';
         const scale=['tiny_ceratopsian','swarm','small_flyer'].includes(s.type)?.7:1;
         const size=Math.min(w*.47,h*.76)*maturity*scale;
-        const x=w*position-size/2;
-        const y=(flying?h*.08:aquatic?h*.28:h*.89-size)+Math.sin(now/700)*3;
-        if(animalAtlas?.complete&&animalAtlas.naturalWidth){
-            const cell=spriteCells[s.type]??1,sw=animalAtlas.naturalWidth/4,sh=animalAtlas.naturalHeight/3;
-            ctx.save();ctx.translate(x+size/2,y+size/2);
+        const art=SpecimenArt.resolve(s),source=art.image,c=SpecimenArt.coordinates(art);
+        const aspect=c.aspect,drawW=size*aspect/Math.max(1,aspect),drawH=size/Math.max(1,aspect);
+        const cx=Math.max(drawW/2,Math.min(w-drawW/2,w*position));
+        const cy=(flying?h*.30:aquatic?h*.48:h*.89-drawH/2)+Math.sin(now/700)*3;
+        if(SpecimenArt.ready(source)){
+            ctx.save();ctx.translate(cx,cy);
             if(direction<0)ctx.scale(-1,1);
             if(a.trait==='Bioluminescent Chromatophores'){ctx.shadowColor='#65f7d2';ctx.shadowBlur=12;}
-            ctx.drawImage(animalAtlas,(cell%4)*sw,Math.floor(cell/4)*sh,sw,sh,-size/2,-size/2,size,size);
+            ctx.drawImage(source,c.left*source.naturalWidth,c.top*source.naturalHeight,c.width*source.naturalWidth,c.height*source.naturalHeight,-drawW/2,-drawH/2,drawW,drawH);
             ctx.restore();
         }else{
             ctx.fillStyle='#d5dfd9';ctx.font='14px monospace';ctx.fillText('Specimen artwork unavailable',20,h/2);
         }
         ctx.fillStyle='rgba(3,10,12,.66)';ctx.fillRect(0,0,w,58);ctx.fillRect(0,h-36,w,36);
         ctx.fillStyle='#d6f7e7';ctx.font='13px monospace';ctx.fillText(individualLabel(a),13,22);
-        ctx.fillStyle='#6df0bb';ctx.font='11px monospace';ctx.fillText(`CAM ${String(zone+1).padStart(2,'0')} · ${stage(a).toUpperCase()} · ${a.paddock}`,13,40);
+        ctx.fillStyle='#6df0bb';ctx.font='11px monospace';ctx.fillText(`CAM ${String(zone+1).padStart(2,'0')} · ${stage(a).toUpperCase()} · ${a.paddock} · ${SpecimenArt.label(s,art)}`,13,40);
         ctx.fillStyle='#f4e5b7';ctx.fillText(`HEALTH ${a.health}% | HUNGER ${a.hunger}% | STRESS ${a.stress}%`,13,h-14);
         animationFrameId=requestAnimationFrame(frame);
     }

@@ -53,6 +53,7 @@ function updatePowerUI() {
     text('gridLoad', `${Math.round(total / base * 160)} MW (simulated)`);
 }
 function refreshGameUI() {
+    ecologySync();refreshEcologyControls();
     updateResourceUI(); updateMiningUI(); updatePowerUI(); updateLabUI();
     renderGenomeVault(); renderBiosphereRegistry(); renderSectorCensus(activeSectorFilter);
     if(!activeAnimal())activeFeedIndex=0;
@@ -66,6 +67,7 @@ function updateTelemetry(a) {
     text('telemetryDiet',s.diet);text('telemetryStatusTag',animalMood(a));text('telemetryType',s.type.toUpperCase()+' PHYSIOLOGY');
     text('telemetryThreat',s.threat);text('telemetryTrait',a.trait);
     text('telemetryAge',`${stage(a)} · ${a.ageDays} days`); text('telemetryTemperament',a.temperament);
+    updateEcologyTelemetry(a);
     text('telemetryHealth',a.health+'%');text('telemetryHunger',a.hunger+'%');text('telemetryStress',a.stress+'%');
     text('telemetryHabitat',!suitable(s,a.zone)?'Mismatched biome':risk.mixed?'Mixed predators/prey':risk.territorial?'Territorial conflict':risk.alone?'Herd companion recommended':'Compatible habitat');
     setOptions('telemetrySectorSelect',sectorList.filter(z=>suitable(s,z)||z===a.zone),a.zone);
@@ -156,7 +158,7 @@ function snapshotGame() {
         ...(d.hybrid ? {baseId: d.baseId, donor1: d.donor1, donor2: d.donor2} : {})}));
     return {version: 3, amber, dna, labLevel, drillLevel, splicedTotal, zoneVoltages: [...zoneVoltages],
         paddockCounts: sectorList.map(zone => paddocksBySector[zone].length),
-        shards: baseSpecies.map(d => genomeVault[d.name].count), specimens, animals: animals.map(a=>({...a})), eggs: eggs.map(e=>({...e})), nextAnimalId,nextEggId,parkSeconds};
+        shards: baseSpecies.map(d => genomeVault[d.name].count), specimens, animals: animals.map(a=>({...a})), eggs: eggs.map(e=>({...e})), nextAnimalId,nextEggId,parkSeconds,ecology:{settings:ecologySettings||Ecology.settings(null),state:Ecology.exportState(ecologyEngine)}};
 }
 function validInt(value, min, max) { return Number.isSafeInteger(value) && value >= min && value <= max; }
 function validateCatalog(data) {
@@ -236,9 +238,12 @@ function validateGame(data) {
         const present=individuals.filter(x=>x.zone===e.zone&&x.paddock===e.paddock).length;
         if(reserved+present>capacity(e.zone))throw Error('Incubator destination over capacity.');
     }
-    return {...result,individuals,pending,nextIndividualId:data.nextAnimalId,nextIncubatorId:data.nextEggId,parkTime:data.parkSeconds,migrated:data.version<3};
+    if(data.ecology!=null&&(typeof data.ecology!=='object'||Array.isArray(data.ecology)||!data.ecology.settings))throw Error('Invalid ecology archive.');
+    const options=Ecology.settings(data.ecology?.settings),engine=Ecology.restore(data.ecology?.state,ecologyRecords(individuals,id=>restored.find(s=>s.id===id)),data.parkSeconds);
+    return {...result,options,engine,individuals,pending,nextIndividualId:data.nextAnimalId,nextIncubatorId:data.nextEggId,parkTime:data.parkSeconds,migrated:data.version<3};
 }
-function applyValidatedGame({data,pads,restored,individuals,pending,nextIndividualId,nextIncubatorId,parkTime}) {
+function applyValidatedGame({data,pads,restored,individuals,pending,nextIndividualId,nextIncubatorId,parkTime,options,engine}) {
+    ecologySettings=options||Ecology.settings(null);ecologyEngine=engine||Ecology.create(parkTime);
     animals=individuals;eggs=pending;nextAnimalId=nextIndividualId;nextEggId=nextIncubatorId;parkSeconds=parkTime;
     amber = data.amber; dna = data.dna; labLevel = data.labLevel; drillLevel = data.drillLevel; splicedTotal = data.splicedTotal;
     zoneVoltages = [...data.zoneVoltages]; Object.assign(paddocksBySector, pads);

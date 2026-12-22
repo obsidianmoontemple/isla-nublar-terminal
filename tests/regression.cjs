@@ -76,6 +76,16 @@ test('every HTML event handler parses; referenced function exists',()=>{
         if(name && name!=='if') assert.equal(run('typeof '+name),'function',name);
     }
 });
+test('ecology options and state persist; legacy saves default safely and invalid settings are rejected',()=>{
+    const f=fixture();f.run("applyEcologyPreset('sanctuary');tickBiosphere();tickBiosphere();saveGame()");
+    assert.equal(f.run('ecologySettings.pursuit'),false);assert.equal(f.ids.ecologyPreset.value,'sanctuary');
+    const restored=fixture(f.storage);assert.equal(restored.run('ecologyEngine.time'),2);assert.equal(restored.run('ecologySettings.pursuit'),false);
+    assert.equal(restored.run('ecologyEngine.items.size'),1);assert.equal(restored.run('parkSeconds'),2);
+    assert.throws(()=>restored.run('validateGame({...snapshotGame(),ecology:{settings:{enabled:true}}})'),/Invalid ecology settings/);
+    assert.equal(restored.run("(()=>{const s=snapshotGame();delete s.ecology;return validateGame(s).options.pursuit})()"),true);
+    restored.run("setEcologyOption('pursuit',true)");
+    assert.equal(restored.ids.ecologyPreset.value,'custom');
+});
 test('rig upgrade synchronizes both resource balances and all metrics',()=>{
     run('upgradeDrillRig()'); assert.equal(run('drillLevel'),2);assert.equal(run('amber'),150);
     assert.equal(ids.miningAmberCount.textContent,'150');assert.equal(ids.drillTier.textContent,'Level 2');

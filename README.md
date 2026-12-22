@@ -1,6 +1,17 @@
-# Isla Nublar Terminal — v9.6.1 Visible Instincts
+# Isla Nublar Terminal — v9.7.0 Instinct & Survival
 
 Static browser park-management simulation. Open `index.html` through a static HTTP server or GitHub Pages; no build step or backend is required.
+
+## v9.7.0 Instinct & Survival
+
+- The one-second park clock owns a deterministic shared **land** ecosystem: position, heading, herd leader/followers, predator/prey targets, thirst, energy, movement, and encounter cooldowns. It runs with any terminal panel open while the document is visible. A camera interpolates those positions without advancing or changing the simulation.
+- Hungry carnivores seek nearby prey in the **same paddock**, stalk, pursue and stop at approximate body-relative contact range; prey turn and flee. Encounters are simplified threat displays/retreats, not bites or physical damage simulation. Optional encounters cause limited injury, never permanent death. Carnivores still need supplied rations; pursuits do not award resources or reduce hunger.
+- Herbivore herds maintain spacing and follow their own species' leaders. Thirst prompts travel to managed water sites; hunger prompts herbivore foraging; fatigue prompts travel to a resting clearing and folded-limb sleep posture. A low-profile care site and a serving placed near the settled muzzle make feeding/drinking visible. Paid feeding retains the existing 3-amber, -45 hunger behavior and queues a visual ration delivery, without awarding the meal twice.
+- Operations > Wildlife & Difficulty: Sanctuary (peaceful), Wildlife (default pursuit without injuries), Survival (optional nonfatal injury and thirst harm), or custom controls for crowding, solitude, habitat mismatch, territorial and mixed-diet stress, hunger and stress damage, and the ecology simulation itself. Thirst damage is separately opt-in. Explicit agitate/treat actions retain their behavior.
+- The Action Director prioritizes genuine pursuits and attempts to frame both animals with unobstructed sight rays. It falls back to ordinary single-subject tracking when both cannot fit. The live HUD follows the director's actual subject; management controls remain on the selected individual.
+- All eight reserve sizes, artwork assets and 68 existing species rigs remain intact. Land nav is a bounded meadow with seeded trees and large rocks outside the travel disk. Aviation, marine and lagoon Spinosaurus coastal motion retain v9.6.1 behavior; complex navigation, interaction with the deep pools, physical collisions, attacks, carcasses, breeding and permanent mortality are future work.
+- Existing v1/v2/v3 archives remain importable. Version 3 gains optional validated ecology settings/state; no economy, genome unlock, hatchery or local storage key changes. Export a backup before switching releases.
+- Verify: `node tests/ecology.cjs` exercises deterministic multi-specimen interactions, settings, persistence, care and pair camera framing with real Three.js geometry. `node tests/regression.cjs` exercises the existing park and rig systems. GPU inspection in a WebGL-capable browser remains part of release acceptance. This update is stacked on v9.6.1 (not yet merged into the main branch).
 
 ## v9.6.1 Visible Instincts
 

@@ -3,13 +3,13 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ISLA NUBLAR // MASTER CONTROL TERMINAL v9.6.1 - VISIBLE INSTINCTS</title>
-    <link rel="stylesheet" href="css/main.css?v=9.6.1">
-    <link rel="stylesheet" href="css/crt.css?v=9.6.1">
+    <title>ISLA NUBLAR // MASTER CONTROL TERMINAL v9.7.0 - INSTINCT &amp; SURVIVAL</title>
+    <link rel="stylesheet" href="css/main.css?v=9.7.0">
+    <link rel="stylesheet" href="css/crt.css?v=9.7.0">
 </head>
 <body>
     <header>
-        <div class="logo" onclick="switchTab('sectors', event)">ISLA NUBLAR // MASTER CONTROL TERMINAL v9.6.1</div>
+        <div class="logo" onclick="switchTab('sectors', event)">ISLA NUBLAR // MASTER CONTROL TERMINAL v9.7.0</div>
         <nav>
             <button data-tab="sectors" onclick="switchTab('sectors', event)" class="active">🌴 Climate Sectors</button>
             <button data-tab="biosphere" onclick="switchTab('biosphere', event)">🦖 Biosphere Registry</button>
@@ -400,6 +400,8 @@
                 <div class="sector-row"><span>Health:</span><strong id="telemetryHealth">100%</strong></div>
                 <div class="sector-row"><span>Hunger:</span><strong id="telemetryHunger">20%</strong></div>
                 <div class="sector-row"><span>Stress:</span><strong id="telemetryStress">10%</strong></div>
+                <div class="sector-row"><span>Thirst:</span><strong id="telemetryThirst">—</strong></div>
+                <div class="sector-row"><span>Energy:</span><strong id="telemetryEnergy">—</strong></div>
                 <div class="sector-row"><span>Habitat:</span><strong id="telemetryHabitat">Compatible</strong></div>
 
                 
@@ -474,6 +476,27 @@
         <p style="font-size: 0.9rem;">Emergency alert control and local game backups. Emergency alerts are currently logged; dynamic incidents are planned.</p>
         <button class="action-btn" style="border-color: var(--neon-alert); color: var(--neon-alert); background: rgba(255,51,102,0.1);" onclick="logMessage('WARNING: Facility Alert Triggered!')">⚠️ Trigger Facility Alert</button>
         <div class="card" style="padding:15px;gap:10px;">
+            <strong style="color:var(--neon-cyan);">WILDLIFE &amp; DIFFICULTY</strong>
+            <label for="ecologyPreset">Experience preset</label>
+            <select class="sector-select" id="ecologyPreset" onchange="applyEcologyPreset(this.value)"><option value="sanctuary">Sanctuary · peaceful</option><option value="wildlife" selected>Wildlife · natural encounters, no injuries</option><option value="survival">Survival · nonfatal injuries and thirst damage</option><option value="custom">Custom</option></select>
+            <p>Land wildlife acts on the park clock, even outside the camera tab. Encounters are nonlethal. Marine and aerial routes remain unchanged. Adjust each setting independently below.</p>
+            <div class="ecology-options">
+                <label><input type="checkbox" id="eco_enabled" onchange="setEcologyOption('enabled',this.checked)"> Shared land-wildlife simulation</label>
+                <label><input type="checkbox" id="eco_pursuit" onchange="setEcologyOption('pursuit',this.checked)"> Predator pursuit</label>
+                <label><input type="checkbox" id="eco_injuries" onchange="setEcologyOption('injuries',this.checked)"> Nonfatal encounter injuries</label>
+                <label><input type="checkbox" id="eco_forage" onchange="setEcologyOption('forage',this.checked)"> Autonomous herbivore foraging</label>
+                <label><input type="checkbox" id="eco_hydration" onchange="setEcologyOption('hydration',this.checked)"> Autonomous drinking</label>
+                <label><input type="checkbox" id="eco_mixedStress" onchange="setEcologyOption('mixedStress',this.checked)"> Predator/prey proximity stress</label>
+                <label><input type="checkbox" id="eco_territoryStress" onchange="setEcologyOption('territoryStress',this.checked)"> Territorial conflict</label>
+                <label><input type="checkbox" id="eco_isolationStress" onchange="setEcologyOption('isolationStress',this.checked)"> Herd isolation stress</label>
+                <label><input type="checkbox" id="eco_crowdStress" onchange="setEcologyOption('crowdStress',this.checked)"> Overcrowding stress</label>
+                <label><input type="checkbox" id="eco_habitatStress" onchange="setEcologyOption('habitatStress',this.checked)"> Habitat mismatch stress and damage</label>
+                <label><input type="checkbox" id="eco_hungerHarm" onchange="setEcologyOption('hungerHarm',this.checked)"> Hunger-related health loss</label>
+                <label><input type="checkbox" id="eco_stressHarm" onchange="setEcologyOption('stressHarm',this.checked)"> Stress-related health loss</label>
+                <label><input type="checkbox" id="eco_waterStress" onchange="setEcologyOption('waterStress',this.checked)"> Thirst-related stress and damage</label>
+            </div>
+        </div>
+        <div class="card" style="padding:15px;gap:10px;">
             <strong style="color:var(--neon-cyan);">PARK SAVE &amp; BACKUP</strong>
             <p>Progress saves automatically in this browser. Export a backup before clearing browser data or switching devices.</p>
             <p>Amber: <strong id="opsAmberCount">250</strong> | DNA: <strong id="opsDnaCount">500</strong></p>
@@ -489,20 +512,20 @@
     <!-- SYSTEM LOG -->
     <div class="log-container">
         <small style="color: var(--neon-cyan);">SYSTEM EVENT LOG: <span id="parkDay" style="color:var(--neon-cyan);margin-left:10px;">Park day 1</span><span id="saveStatus" role="status" style="color:var(--neon-green);margin-left:10px;">Loading save…</span></small>
-        <div id="logOutput" class="log-box" role="log" aria-live="polite">[SYS_INIT] Terminal v9.6.1 online. Optic feeds dynamically sync with sector assignments.</div>
+        <div id="logOutput" class="log-box" role="log" aria-live="polite">[SYS_INIT] Terminal v9.7.0 online. Optic feeds dynamically sync with sector assignments.</div>
     </div>
 
-    <script src="js/park-state.js?v=9.6.1"></script>
-    <script src="js/biosphere.js?v=9.6.1"></script>
-    <script src="vendor/three.min.js?v=9.6.1"></script>
-    <script src="js/specimen-art.js?v=9.6.1"></script>
-    <script src="js/pbr-environment.js?v=9.6.1"></script>
-    <script src="js/behavior.js?v=9.6.1"></script>
-    <script src="js/rig-catalog.js?v=9.6.1"></script>
-    <script src="js/refined-brachiosaurus.js?v=9.6.1"></script>
-    <script src="js/creature-rigs.js?v=9.6.1"></script>
-    <script src="js/habitat-3d.js?v=9.6.1"></script>
-    <script src="js/core.js?v=9.6.1"></script>
+    <script src="js/park-state.js?v=9.7.0"></script>
+    <script src="js/biosphere.js?v=9.7.0"></script>
+    <script src="vendor/three.min.js?v=9.7.0"></script>
+    <script src="js/specimen-art.js?v=9.7.0"></script>
+    <script src="js/pbr-environment.js?v=9.7.0"></script>
+    <script src="js/behavior.js?v=9.7.0"></script>
+    <script src="js/rig-catalog.js?v=9.7.0"></script>
+    <script src="js/refined-brachiosaurus.js?v=9.7.0"></script>
+    <script src="js/creature-rigs.js?v=9.7.0"></script>
+    <script src="js/habitat-3d.js?v=9.7.0"></script>
+    <script src="js/core.js?v=9.7.0"></script>
 </body>
 </html>
 

@@ -128,13 +128,13 @@ const Habitat3D = (() => {
         const randomPoint=()=>[(rnd()-.5)*(layout.width-8),(rnd()-.5)*(layout.width-8)];
         for(let i=0,placed=0;i<treeCount*7&&placed<treeCount;i++){
             const [x,z]=randomPoint(),size=(index===0?5.5:index===7?3.8:3.4)+rnd()*3.2;
-            if(nearPool(x,z,1.25)||CreatureBehavior.routeClearance(index,x,z)<size*1.3+9||Math.hypot(x,z)<10)continue;
+            if(nearPool(x,z,1.25)||Math.min(CreatureBehavior.routeClearance(index,x,z),Ecology.clearance(index,x,z))<size*1.3+9||Math.hypot(x,z)<10)continue;
             tree(x,z,size);placed++;
         }
         const rocks=Math.round((underwater?95:80)*scale*scale*.45);
         for(let i=0;i<rocks;i++){
             const [x,z]=randomPoint(),size=.35+rnd()*(index===3?3.2:1.55);
-            if(!underwater&&(nearPool(x,z,1.15)||CreatureBehavior.routeClearance(index,x,z)<8+size*1.4||Math.hypot(x,z)<8))continue;
+            if(!underwater&&(nearPool(x,z,1.15)||Math.min(CreatureBehavior.routeClearance(index,x,z),Ecology.clearance(index,x,z))<8+size*1.4||Math.hypot(x,z)<8))continue;
             if(underwater&&size>.42&&CreatureBehavior.routeClearance(index,x,z)===0)continue;
             rock(x,z,size,index===3?[0x474748,0x69605b,0x8f7767][i%3]:p.detail);
         }
@@ -266,12 +266,64 @@ const Habitat3D = (() => {
                 ripple.scale.setScalar(size);scene.add(ripple);ripples.push({mesh:ripple,size,phase:rnd()*6.28});
             }
         }
+        if(index!==5&&index!==6)createCareSites(T,scene,index);
         const obstacleGrid=new Map(),cell=12;
         for(const box of obstacles)for(let x=Math.floor(box.min.x/cell);x<=Math.floor(box.max.x/cell);x++)for(let z=Math.floor(box.min.z/cell);z<=Math.floor(box.max.z/cell);z++){
             const key=x+','+z;if(!obstacleGrid.has(key))obstacleGrid.set(key,[]);obstacleGrid.get(key).push(box);
         }
         return {scene,...lights,ripples,obstacles,obstacleGrid,cell,windMaterials,waterMap,profile:index,quality:qualityName,extent,layout,groundSegments,
             ...(underwater?{underwaterBackground:scene.background,surfaceBackground:new T.Color(0xa8c6d3),waterSurface:scene.getObjectByName('PBR water'),coastLighting:null}: {})};
+    }
+    // Small, low-profile care stations in the meadow. The serving prop is
+    // placed once at the settled muzzle; it does not chase the head every frame.
+    function createCareSites(T,scene,index){
+        for(const [kind,p] of Object.entries(Ecology.sites(index))){
+            const group=new T.Group();group.name='Care site: '+kind;
+            const g=new T.Mesh(new T.CylinderGeometry(2.1,2.3,.12,24),new T.MeshStandardMaterial({color:{water:0x577477,food:0x656e3c,ration:0x72746c,shelter:0x8a8067}[kind],roughness:.95}));
+            g.position.y=.05;group.add(g);
+            group.position.set(p.x,groundHeight(index,p.x,p.z)+.07,p.z);scene.add(group);
+            if(kind==='water'){
+                const surface=new T.Mesh(new T.CircleGeometry(1.83,32),new T.MeshStandardMaterial({color:0x477f84,roughness:.24,metalness:.22}));
+                surface.rotation.x=-Math.PI/2;surface.position.y=.13;group.add(surface);
+            }
+            if(kind==='food')for(let i=0;i<7;i++){
+                const tuft=new T.Mesh(new T.ConeGeometry(.4,.7,6),new T.MeshStandardMaterial({color:0x587c39,roughness:1}));
+                tuft.position.set(Math.cos(i*2.4)*1.5,.4,Math.sin(i*2.4)*1.5);group.add(tuft);
+            }
+        }
+    }
+    function removeCareProp(scene,entity){
+        if(!entity.careProp)return;
+        scene.remove(entity.careProp);disposeScene(entity.careProp);entity.careProp=null;
+    }
+    function updateCareProp(T,world,entity,pose){
+        if(!entity.rig?.group.visible||!pose.site||pose.restBlend<.45){
+            removeCareProp(world.scene,entity);return;
+        }
+        if(entity.careProp?.name!==pose.site){removeCareProp(world.scene,entity);}
+        if(!entity.careProp&&pose.restBlend>=.92){
+            const rig=entity.rig,scale=rig.group.scale.x,jaw=rig.bones.find(b=>b.name==='jaw'||b.name==='mouth parts');
+            if(!jaw)return;rig.group.updateMatrixWorld(true);rig.mesh.skeleton.update();
+            const muzzle=jaw.getWorldPosition(new T.Vector3()),forward=new T.Vector3(Math.cos(pose.yaw),0,-Math.sin(pose.yaw));
+            // Sample the visibly deformed head, selecting the front of the jaw
+            // rather than an arbitrary point at the center of the skeleton.
+            const attr=rig.mesh.geometry.attributes.position,point=new T.Vector3(),samples=[];
+            for(const [i,v] of (rig.features?.headVertices||[]).entries())if(i%6===0){point.fromBufferAttribute(attr,v);(rig.mesh.applyBoneTransform||rig.mesh.boneTransform).call(rig.mesh,v,point);rig.mesh.localToWorld(point);if(Math.abs(point.y-muzzle.y)<scale*.75)samples.push({p:point.clone(),d:point.clone().sub(muzzle).dot(forward)});}
+            samples.sort((a,b)=>b.d-a.d);
+            if(samples.length){const n=Math.min(8,samples.length);muzzle.set(0,0,0);for(let i=0;i<n;i++)muzzle.add(samples[i].p);muzzle.multiplyScalar(1/n);}
+            const base=groundHeight(world.profile,muzzle.x,muzzle.z),top=Math.max(base+.15,muzzle.y-scale*.10),r=Math.max(.20,scale*.52),height=Math.max(.08,top-base);
+            const group=new T.Group();group.name=pose.site;group.position.set(muzzle.x,base,muzzle.z);
+            const stand=new T.Mesh(new T.CylinderGeometry(r*.72,r*.86,height,10),new T.MeshStandardMaterial({color:0x606760,roughness:.9}));
+            stand.position.y=height*.5;group.add(stand);
+            const rim=new T.Mesh(new T.CylinderGeometry(r,r*.85,.10*scale,20),new T.MeshStandardMaterial({color:0x777d72,roughness:.75}));
+            rim.position.y=height;group.add(rim);
+            const water=pose.site==='drink',food=new T.Mesh(water?new T.CylinderGeometry(r*.88,r*.88,.02,24):new T.IcosahedronGeometry(r*.68,1),
+                new T.MeshStandardMaterial({color:water?0x66a6a9:pose.site==='graze'?0x537a37:0x854d39,roughness:water?.21:.95}));
+            food.name='serving';food.position.y=height+(water?.06:r*.22);if(!water)food.scale.y=.65;group.add(food);
+            world.scene.add(group);entity.careProp=group;
+        }
+        const serving=entity.careProp?.getObjectByName('serving');
+        if(serving&&pose.site!=='drink'){const left=Math.max(.23,1-pose.siteProgress*.78);serving.scale.set(left,.65*left,left);}
     }
     function disposeScene(scene) {
         const geometries=new Set(),materials=new Set(),textures=new Set();
@@ -425,6 +477,22 @@ const Habitat3D = (() => {
         const position=new T.Vector3(aim.x,water?6.5:Math.max(14,aim.y+7),aim.z+.01);
         return {position,aim,angle:preferred,score:0,adjusted:true};
     }
+    function encounterCamera(T,world,a,b,zoom=1,aspect=16/9){
+        if(!b||a.pose.airborne||b.pose.airborne||a.pose.aquatic||b.pose.aquatic)return null;
+        const pa=cameraAim(T,a),pb=cameraAim(T,b),aim=pa.clone().lerp(pb,.5),gap=Math.hypot(pa.x-pb.x,pa.z-pb.z);
+        if(gap>36)return null;
+        const angle=Math.atan2(pa.z-pb.z,-(pa.x-pb.x));
+        const span=gap+(a.width+b.width)*.5,fit=Math.max(6,span/(2*Math.tan(trackingFov*radians/2)*aspect*.73),Math.max(a.height,b.height)/(2*Math.tan(trackingFov*radians/2)*.68));
+        for(const pitch of [.20,.40,.63])for(const off of [0,Math.PI,.38,-.38,Math.PI+.38,Math.PI-.38,.8,-.8])for(const multiplier of [1,1.25,1.55]){
+            const az=angle+off,d=fit*multiplier/Math.min(1,zoom),h=d*Math.cos(pitch);
+            const pos=new T.Vector3(aim.x+Math.sin(az)*h,aim.y+d*Math.sin(pitch),aim.z+Math.cos(az)*h);
+            pos.y=Math.max(pos.y,groundHeight(world.profile,pos.x,pos.z)+.9);
+            if(Math.max(Math.abs(pos.x),Math.abs(pos.z))>=world.extent-.55||obstructed(world,pos))continue;
+            if([a,b].every(f=>{const v=screenFrame(T,f,pos,aim,aspect);return v.left>=-.94&&v.right<=.94&&v.bottom>=-.9&&v.top<=.9&&visibility(T,world,f,pos,aim)===5;}))
+                return {position:pos,aim,angle:az,score:5,adjusted:false,encounter:true};
+        }
+        return null;
+    }
     function wideCamera(T,world,mode,zoom,focus=null){
         const e=reserve(world.profile).extent,overview=mode==='overview';
         return {position:overview?new T.Vector3(0,e*3.25,e*.50):new T.Vector3(e*.45,e*3.20,e*.83),
@@ -526,7 +594,7 @@ const Habitat3D = (() => {
         view.creatures.set(a.id,entity);return entity;
     }
     function removeCreature(entity){
-        const scene=view.world.scene;disposeCoastalWake(scene,entity.wake);
+        const scene=view.world.scene;removeCareProp(scene,entity);disposeCoastalWake(scene,entity.wake);
         if(entity.helper){scene.remove(entity.helper);entity.helper.geometry.dispose();entity.helper.material.dispose();}
         if(entity.rig){scene.remove(entity.rig.group);entity.rig.dispose();}
         scene.remove(entity.sprite,entity.shadow);entity.sprite.material.map?.dispose();entity.sprite.material.dispose();
@@ -557,7 +625,7 @@ const Habitat3D = (() => {
             let focus=null;const candidates=[];
             for(const a of residents){
                 const s=speciesFor(a.speciesId);if(!s)continue;
-                const e=view.creatures.get(a.id)||addCreature(a,s),pose=specimenPose(a,s.type,index,seconds,s.diet);
+                const e=view.creatures.get(a.id)||addCreature(a,s),pose=ecologyPose(a,s,seconds);
                 const art=SpecimenArt.resolve(s),lifeStage=stage(a);
                 let frame=frameForArt(s.type,art,lifeStage,pose),artLabel=SpecimenArt.label(s,art);
                 const wanted=document.getElementById("habitatCreatureMode")?.value!=="artwork"&&CreatureRigs.supports(s);
@@ -591,6 +659,7 @@ const Habitat3D = (() => {
                     frame=e.rig.frame(lifeStage,pose);artLabel=s.hybrid?'HYBRID BASE RIG':'SKELETAL 3D';
                     if(a.id===target.id&&document.getElementById('habitatShowSkeleton')?.checked&&!e.helper){e.helper=new T.SkeletonHelper(e.rig.mesh);e.helper.material.depthTest=false;e.helper.material.transparent=true;e.helper.material.opacity=.9;e.helper.renderOrder=999;view.world.scene.add(e.helper);}
                 }
+                updateCareProp(T,view.world,e,pose);
                 if(e.helper)e.helper.visible=rigged&&a.id===target.id&&Boolean(document.getElementById('habitatShowSkeleton')?.checked);
                 e.shadow.visible=!pose.aquatic&&!pose.airborne&&(!pose.amphibious||pose.swimBlend<.12);
                 e.shadow.position.set(pose.x,groundHeight(index,pose.x,pose.z)+.045,pose.z);
@@ -605,17 +674,19 @@ const Habitat3D = (() => {
                 const selected=CreatureBehavior.actionTarget(candidates,view.actionId,seconds,view.actionSince);
                 if(selected){if(view.actionId!==selected.id){view.actionId=selected.id;view.actionSince=seconds;}focus=selected;}
             }
+            view.subjectId=focus.id??target.id;
             const {pose}=focus,keyForCamera=key+'|'+(focus.id??target.id)+'|'+cameraMode,extent=view.world.extent;
             const sameCamera=view.cameraKey===keyForCamera;
             if(!sameCamera){view.lastAngle=null;view.cameraKey=keyForCamera;}
             let cameraResult, cameraInfo='';
             if(cameraMode==='tracking'||cameraMode==='orbit'||cameraMode==='action'){
                 const preferred=focus.rigged&&cameraMode!=='orbit'?(focus.flyer?.91:.57)+pose.yaw:yaw;
-                cameraResult=resolveSpecimenCamera(T,view.world,focus,preferred,zoom,cameraMode,camera.aspect,cameraMode==='action'?null:view.lastAngle);
+                const partner=cameraMode==='action'&&['pursuit','stalk','flee','display'].includes(pose.interaction)?candidates.find(c=>c.id===pose.relatedId):null;
+                cameraResult=encounterCamera(T,view.world,focus,partner,zoom,camera.aspect)||resolveSpecimenCamera(T,view.world,focus,preferred,zoom,cameraMode,camera.aspect,cameraMode==='action'?null:view.lastAngle);
                 view.lastAngle=cameraResult.angle;
                 // Smooth camera motion only if the intermediate pose is also
                 // safe and fully framed. Never interpolate blindly through foliage.
-                if(sameCamera&&cameraResult.score===5){
+                if(sameCamera&&cameraResult.score===5&&!cameraResult.encounter){
                     const eased=camera.position.clone().lerp(cameraResult.position,.32);
                     const bounds=screenFrame(T,focus,eased,cameraResult.aim,camera.aspect);
                     if(bounds.left>=-.95&&bounds.right<=.95&&bounds.bottom>=-.90&&bounds.top<=.90&&
@@ -623,7 +694,7 @@ const Habitat3D = (() => {
                         (index!==6||pose.amphibious||eased.y<=6.5)&&(index!==5||eased.y<=reserve(5).roof-.75)&&
                         visibility(T,view.world,focus,eased,cameraResult.aim)===5)cameraResult.position=eased;
                 }
-                cameraInfo=cameraResult.score<5?' · LIMITED VIEW':cameraResult.adjusted?' · ADJUSTED ANGLE':' · AUTO-FRAMED';
+                cameraInfo=cameraResult.encounter?' · ENCOUNTER VIEW':cameraResult.score<5?' · LIMITED VIEW':cameraResult.adjusted?' · ADJUSTED ANGLE':' · AUTO-FRAMED';
             }else {
                 cameraResult=wideCamera(T,view.world,cameraMode,zoom,focus);
                 view.lastAngle=null;
@@ -674,5 +745,5 @@ const Habitat3D = (() => {
     }
     function getQuality(){return qualityName;}
     function setNight(enabled){night=Boolean(enabled);}
-    return {profiles,seedOf,groundHeight,specimenPose,specimenFrame,frameForArt,createScene,disposeScene,resolveSpecimenCamera,visibility,rayClear,cameraAim,screenFrame,wideCamera,updateReserveLighting,updateCoastalLighting,createCoastalWake,updateCoastalWake,disposeCoastalWake,draw,unloadHabitat,setCamera,rotate,setZoom,setNight,setQuality,getQuality};
+    return {currentSubject:()=>view?.subjectId,encounterCamera,updateCareProp,removeCareProp,profiles,seedOf,groundHeight,specimenPose,specimenFrame,frameForArt,createScene,disposeScene,resolveSpecimenCamera,visibility,rayClear,cameraAim,screenFrame,wideCamera,updateReserveLighting,updateCoastalLighting,createCoastalWake,updateCoastalWake,disposeCoastalWake,draw,unloadHabitat,setCamera,rotate,setZoom,setNight,setQuality,getQuality};
 })();

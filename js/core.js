@@ -176,7 +176,7 @@ function initApp() {
     initMiningCanvas();
     refreshGameUI();
     switchTab('sectors');
-    logMessage(restored ? 'Saved park restored. Terminal v9.6.1 online.' : 'Terminal v9.6.1 online.');
+    logMessage(restored ? 'Saved park restored. Terminal v9.7.0 online.' : 'Terminal v9.7.0 online.');
     startBiosphereClock();
     document.addEventListener('visibilitychange', () => {
         if (document.hidden) stopMiningSession('Mining session ended while terminal was hidden.');
@@ -489,7 +489,8 @@ function loadOpticFeed(index) {
         if(document.hidden){animationFrameId=requestAnimationFrame(frame);return;}
         if(Habitat3D.draw(a,clock)){
             byId('habitatHUD').hidden=false;
-            const name=individualLabel(a),vitals=`HEALTH ${a.health}% · HUNGER ${a.hunger}% · STRESS ${a.stress}%`;
+            const subject=animals.find(x=>x.id===Habitat3D.currentSubject())||a;
+            const name=individualLabel(subject),vitals=`HEALTH ${subject.health}% · HUNGER ${subject.hunger}% · STRESS ${subject.stress}%`;
             if(byId('habitatTarget').textContent!==name)text('habitatTarget',name);
             if(byId('habitatVitals').textContent!==vitals)text('habitatVitals',vitals);
             animationFrameId=requestAnimationFrame(frame);return;
@@ -506,8 +507,8 @@ function loadOpticFeed(index) {
             ctx.drawImage(biomeAtlas,(zone%2)*bw+(bw-cropW)/2,Math.floor(zone/2)*bh+(bh-cropH)/2,cropW,cropH,0,0,w,h);
         }
         // Same autonomous route and activity as the 3D feed. Artwork itself remains static.
-        const pose=Habitat3D.specimenPose(a,s.type,zone,clock,s.diet);
-        const position=.5+(pose.x-3)*.028,direction=pose.heading<0?-1:1;
+        const pose=ecologyPose(a,s,clock);
+        const position=.5+pose.x/(CreatureBehavior.reserve(zone).extent*2)*.85,direction=pose.heading<0?-1:1;
         const maturity=stage(a)==='Adult'?1:stage(a)==='Adolescent'?.73:.47;
         const flying=['pterosaur','small_flyer','insect_flyer'].includes(s.type),aquatic=['aquatic','sea_arthropod'].includes(s.type);
         const scale=['tiny_ceratopsian','swarm','small_flyer','insect_flyer','arthropod','sea_arthropod'].includes(s.type)?.7:1;

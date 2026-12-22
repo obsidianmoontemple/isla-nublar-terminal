@@ -1,6 +1,19 @@
-# Isla Nublar Terminal — v9.5.3 The Awakening
+# Isla Nublar Terminal — v9.6.1 Visible Instincts
 
 Static browser park-management simulation. Open `index.html` through a static HTTP server or GitHub Pages; no build step or backend is required.
+
+## v9.6.1 Visible Instincts
+
+- Grounded rest is a visibly lowered, joint-folded pose, with crouched legs solved against terrain, a lowered head, relaxed tail and closed/relaxed eyelids on redesigned models. Brachiosaurus receives its own two-link kneeling solve. Ground clearance samples posed skin; rest depth is reduced if a knee would penetrate terrain.
+- Stronger neck and jaw movements separate browsing, bite/drink pose rehearsals, threat display and stalking from normal standing/walking. Hungry carnivorous land runners can visually stalk and stressed animals can display; the action director prioritizes displays. No feeding resources, actual prey pursuit, drinking mechanics, combat or new save changes. Flying and aquatic locomotion remain unchanged.
+- These are original stylized skeletal performances, not validated paleobiological reenactments. Every grounded pose is an approximation, not a physical ragdoll.
+
+## v9.6.0 The Wild Reserves
+- Eight biome-specific square reserves, expanded relative to the previous 52 × 52 game-unit enclosures: Jungle 156, Heavy Security 130, Savannah 208, Volcanic 156, Wetland 182, Aviary 182, Lagoon 182, Glacial 208 units across. Creature models retain their original sizes. Dimensions are game-world design choices, not scientifically reconstructed territory sizes.
+- Longer deterministic routes with comparable segment travel speed, spaced groves, clear roaming corridors, larger watering holes and a second wetland pool. A taller 40-unit aviary gives fliers room to soar; the lagoon has a deeper basin and scaled gentle western bank supporting the continuous Spinosaurus walk/wade/swim circuit.
+- PBR surface tiling, terrain tessellation, seeded vegetation density, fencing and camera clipping distances adapt to reserve size. Obstruction queries use a spatial grid, and high-quality local shadows follow the tracked subject; wide camera shadows cover the enclosure. No new third-party artwork.
+- **Action director** selects the most active visible-simulation resident in the current paddock and holds its shot for at least 12 simulation seconds between cuts (unless the resident leaves). It prioritizes running, wading, swimming, flying and walking; specimen tracking still stays on the selected individual. The director status explicitly identifies its current subject. Fixed/high overview cameras survey the larger reserve.
+- Existing 68 species, rigs, saves and economy are preserved. These are visual behavior and camera improvements, not physical collision, hunting, combat, social simulation, or habitat-capacity changes.
 
 ## v9.5.3 The Awakening — collection-wide finishing pass
 

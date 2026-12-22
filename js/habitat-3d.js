@@ -1,4 +1,4 @@
-// v9.5 — autonomous movement and selectively articulated specimens in PBR habitats.
+// v9.6 — expanded wild reserves, autonomous articulated specimens and action cameras.
 const Habitat3D = (() => {
     const profiles = [
         {name:'Canopy / Jungle',sky:0x9abdb0,ground:0x526641,detail:0x9b8555,water:0x397a73,green:0x386444,trees:30,pool:[-12,-7,6,4]},
@@ -10,7 +10,7 @@ const Habitat3D = (() => {
         {name:'Deep Water Lagoon',sky:0x2a677a,ground:0x687f74,detail:0xa6b4a0,water:0x508ea4,green:0x477a64,trees:0},
         {name:'Glacial Tundra',sky:0xc6dce7,ground:0xb8cacc,detail:0xeaf1f1,water:0x76a9bf,green:0x426b62,trees:13,pool:[-12,-7,6,4]}
     ];
-    const extent = 26;
+    const reserve=CreatureBehavior.reserve;
     function seedOf(value) {
         let n=2166136261;
         for (const char of String(value)) n=Math.imul(n^char.charCodeAt(0),16777619);
@@ -20,46 +20,36 @@ const Habitat3D = (() => {
         return () => {seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
     }
     function groundHeight(profile,x,z) {
+        const layout=reserve(profile);
         if(profile===6){
-            const floor=-5+.32*Math.sin(x*.23)*Math.cos(z*.18);
-            // Western bank: the existing central/eastern deep-water enclosure
-            // remains intact. A broad curved ramp meets the surface and dry
-            // shelf; every rig, mesh, sight ray and camera uses this heightfield.
-            const coast=-x+.40*Math.sin(z*.17);
-            const t=Math.max(0,Math.min(1,(coast-6.5)/12.0)),ramp=t*t*(3-2*t);
-            const bank=8.48+.16*Math.sin(z*.31)+.12*Math.cos(x*.43+z*.18);
+            const floor=-10+.45*Math.sin(x*.17)*Math.cos(z*.13);
+            const coast=-x/layout.scale+.40*Math.sin(z/layout.scale*.17);
+            const t=Math.max(0,Math.min(1,(coast-6.5)/12)),ramp=t*t*(3-2*t);
+            const bank=8.48+.16*Math.sin(z*.18)+.12*Math.cos(x*.21+z*.11);
             return floor+(bank-floor)*ramp;
         }
-        const p=profiles[profile].pool;
-        let y=.28*Math.sin(x*.26)*Math.cos(z*.22)+.15*Math.sin(z*.6+x*.27);
-        if(p){
+        let y=.28*Math.sin(x*.26)*Math.cos(z*.22)+.15*Math.sin(z*.6+x*.27)+.35*Math.sin(x*.047)*Math.cos(z*.052);
+        for(const p of layout.pools){
             const d=Math.hypot((x-p[0])/p[2],(z-p[1])/p[3]);
-            y-=.85*Math.max(0,1.28-d);
+            y-=1.15*Math.max(0,1.28-d);
         }
         return y;
     }
-    // The same visible play clock drives motion between visits; no save fields are needed.
-    function specimenPose(animal, type, zone, seconds, diet) {
-        if(animal.health!==undefined||(type==='spinosaurus'&&zone===6))return CreatureBehavior.pose(animal,type,zone,seconds,groundHeight,diet);
-        const id=animal.id, phase=(seedOf(id)%360)*Math.PI/180;
-        const airborne=['pterosaur','small_flyer','insect_flyer'].includes(type) && zone===5;
-        const aquatic=['aquatic','sea_arthropod'].includes(type) && zone===6;
-        const speed=.055+(seedOf(id+'speed')%30)/1000;
-        const angle=phase+seconds*speed, radius=4+(seedOf(id+'r')%6);
-        const x=Math.cos(angle)*radius+3, z=Math.sin(angle)*radius*.7+3;
-        const y=airborne?7+Math.sin(angle*2)*1.5:aquatic?.3+Math.sin(angle)*1.6:groundHeight(zone,x,z)+.08;
-        return {x,y,z,airborne,aquatic,heading:-Math.sin(angle),activity:airborne?'GLIDING':aquatic?'SWIMMING':'ROAMING'};
+    // The park clock drives every route; no new save fields are needed.
+    function specimenPose(animal,type,zone,seconds,diet){
+        return CreatureBehavior.pose(animal,type,zone,seconds,groundHeight,diet);
     }
     function createScene(T, index, paddock, qualityName='medium') {
         qualityName=EnvironmentPBR.validQuality(qualityName);
         const q=EnvironmentPBR.presets[qualityName];
-        const p=profiles[index] || profiles[0], underwater=index===6;
+        const p=profiles[index] || profiles[0], underwater=index===6,layout=reserve(index),extent=layout.extent,scale=layout.scale;
         const rnd=random(seedOf(index+'|'+paddock));
         const terrainRnd=random(seedOf(index+'|'+paddock+'|terrain'));
         const scene=new T.Scene();
-        scene.fog=new T.FogExp2(p.sky,underwater?.033:.015);
+        scene.fog=new T.FogExp2(p.sky,underwater?.020:.006);
         const lights=EnvironmentPBR.lighting(T,scene,p,index,q);
-        const plane=new T.PlaneGeometry(116,116,q.groundSegments,q.groundSegments);
+        const planeSize=layout.width+Math.max(52,extent*.8),groundSegments=Math.min(270,Math.round(q.groundSegments*(.70+.50*scale)));
+        const plane=new T.PlaneGeometry(planeSize,planeSize,groundSegments,groundSegments);
         plane.rotateX(-Math.PI/2);
         const xyz=plane.attributes.position, colors=[];
         for(let i=0;i<xyz.count;i++){
@@ -76,7 +66,7 @@ const Habitat3D = (() => {
         plane.setAttribute('color',new T.Float32BufferAttribute(colors,3));plane.computeVertexNormals();
         // Preserve the original v9.1.1 seeded object placement across all presets.
         for(let i=0;i<65*65+128*128;i++)rnd();
-        const terrain=new T.Mesh(plane,EnvironmentPBR.surfaceMaterial(T,index,q,26,{vertexColors:true}));
+        const terrain=new T.Mesh(plane,EnvironmentPBR.surfaceMaterial(T,index,q,26*planeSize/116,{vertexColors:true}));
         terrain.name='PBR terrain';terrain.receiveShadow=Boolean(q.shadow);scene.add(terrain);
 
         // Batch repeated rocks, trees, grass and structural elements into a handful
@@ -131,81 +121,72 @@ const Habitat3D = (() => {
             const h=scale*(kind===2?1.18:1);
             plants.push({kind,x,y:y+h*.42,z,width:scale*(kind===2?1.55:.92),height:h,color,rotation:hash%628/100,cards:q.plantCards});
         }
-        const pool=p.pool;
-        const nearPool=(x,z,margin=1)=>pool&&Math.hypot((x-pool[0])/pool[2],(z-pool[1])/pool[3])<margin;
-        const isPath=(x,z)=>Math.hypot(x-3,z-3)<11;
-        for(let i=0;i<p.trees;i++){
-            const a=(i/p.trees)*Math.PI*2+rnd()*.25, randomRadius=19+rnd()*6;
-            const size=(index===0?5.5:index===7?3.8:3.4)+rnd()*3.2;
-            // Reserve a genuinely open inner clearing, including the reach of
-            // the canopy (not just the trunk). The outer forest is still visible.
-            const r=Math.max(randomRadius,15.7+size*.98),x=3+Math.cos(a)*r,z=3+Math.sin(a)*r;
-            if(nearPool(x,z,1.2))continue;
-            tree(x,z,size);
+        const pools=layout.pools,pool=pools[0];
+        const nearPool=(x,z,margin=1)=>pools.some(p=>Math.hypot((x-p[0])/p[2],(z-p[1])/p[3])<margin);
+        const isPath=(x,z)=>CreatureBehavior.routeClearance(index,x,z)<3;
+        const treeCount=Math.min(172,Math.round(p.trees*scale*scale*.60));
+        const randomPoint=()=>[(rnd()-.5)*(layout.width-8),(rnd()-.5)*(layout.width-8)];
+        for(let i=0,placed=0;i<treeCount*7&&placed<treeCount;i++){
+            const [x,z]=randomPoint(),size=(index===0?5.5:index===7?3.8:3.4)+rnd()*3.2;
+            if(nearPool(x,z,1.25)||CreatureBehavior.routeClearance(index,x,z)<size*1.3+9||Math.hypot(x,z)<10)continue;
+            tree(x,z,size);placed++;
         }
-        for(let i=0;i<(underwater?95:80);i++){
-            const x=(rnd()-.5)*48,z=(rnd()-.5)*48;
-            const size=.35+rnd()*(index===3?3.2:1.55);
-            if(!underwater&&(nearPool(x,z,1.15)||Math.hypot(x-3,z-3)<15.2+size*1.3))continue;
-            if(underwater&&size>.65&&(Math.hypot(x-3,z-3)<14.8+size||(x<-5.5&&Math.abs(z-3)<9)))continue;
+        const rocks=Math.round((underwater?95:80)*scale*scale*.45);
+        for(let i=0;i<rocks;i++){
+            const [x,z]=randomPoint(),size=.35+rnd()*(index===3?3.2:1.55);
+            if(!underwater&&(nearPool(x,z,1.15)||CreatureBehavior.routeClearance(index,x,z)<8+size*1.4||Math.hypot(x,z)<8))continue;
+            if(underwater&&size>.42&&CreatureBehavior.routeClearance(index,x,z)===0)continue;
             rock(x,z,size,index===3?[0x474748,0x69605b,0x8f7767][i%3]:p.detail);
         }
-        for(let i=0;i<(index===0?650:index===2?540:index===4?580:underwater?400:index===7?120:230);i++){
-            const x=(rnd()-.5)*48,z=(rnd()-.5)*48;
+        const plantCount=Math.min(3800,Math.round((index===0?650:index===2?540:index===4?580:underwater?400:index===7?120:230)*scale*scale*.42));
+        for(let i=0;i<plantCount;i++){
+            const [x,z]=randomPoint();
             if(!underwater&&nearPool(x,z,.93))continue;
             if(isPath(x,z)&&rnd()<.78)continue;
             const color=new T.Color(p.green).lerp(new T.Color(p.detail),rnd()*.40);
-            const scale=(underwater?1.15:.25)+rnd()*(underwater?2.6:index===4?1.1:.65);
-            clump(x,z,underwater&&groundHeight(index,x,z)>6.0?scale*.24:scale,color);
+            const size=(underwater?1.15:.25)+rnd()*(underwater?2.6:index===4?1.1:.65);
+            clump(x,z,underwater&&groundHeight(index,x,z)>6.0?size*.24:size,color);
         }
         if(index===3||index===5){
-            for(let i=0;i<18;i++){
-                const x=-24+i*2.8,z=-22+rnd()*2,h=(index===3?2:4)+rnd()*5;
+            for(let i=0;i<Math.round(18*scale);i++){
+                const x=-extent*.88+i*extent*1.76/Math.round(18*scale),z=-extent*.87+rnd()*2,h=(index===3?2:4)+rnd()*5;
                 shape('rock',x,groundHeight(index,x,z)+h*.45,z,3,h,2.5,index===3?0x646060:0x9c957d,0,rnd()*2,0);
             }
         }
         if(index===1){
             // Reinforced concrete apron and shaded service shelter.
-            shape('box',-17,.04,13,11,.35,9,0x8c9290);
-            for(const x of [-21,-13])for(const z of [10,16])shape('box',x,2,z,.36,4,.36,0x57605c);
-            shape('box',-17,4,13,10,.35,8,0x49565b);
+            const x=-extent*.73,z=extent*.66,y=groundHeight(index,x,z);
+            shape('box',x,y+.04,z,11,.35,9,0x8c9290);
+            for(const dx of [-4,4])for(const dz of [-3,3])shape('box',x+dx,y+2,z+dz,.36,4,.36,0x57605c);
+            shape('box',x,y+4,z,10,.35,8,0x49565b);
         }
         if(index===5){
-            for(const [x,z,h] of [[-16,9,6],[16,-9,7],[14,16,4]]) {
+            for(const [x,z,h] of [[-extent*.76,extent*.59,12],[extent*.74,-extent*.65,18],[extent*.72,extent*.73,9]]) {
                 shape('post',x,h*.5,z,.35,h,.35,0x7a7770);
                 shape('box',x,h,z,5,.23,1.2,0x8c8067,0,.4);
             }
         }
         // Physical perimeter visible in every habitat, with taller heavy-security
         // posts and overflight containment in the aviary. Collision is not yet simulated.
-        const fenceH=index===1?5:index===5?11:underwater?6:2.8;
-        if(underwater){
-            for(let i=0;i<=13;i++){
-                const z=-extent+i*(extent*2/13),x=-extent,y=groundHeight(index,x,z);
-                shape('box',x,y+1.7,z,.23,3.4,.23,0x527b84);
-                if(i<13)for(const h of [.75,1.70,2.65])shape('box',x,y+h,z+2,.12,.12,4.15,0x71807a);
+        const fenceH=index===1?5:index===5?layout.roof:underwater?6:2.8;
+        const steel=underwater?0x527b84:0x6c7772,rail=underwater?0x38677a:0x71807a;
+        const n=Math.ceil(layout.width/4),step=layout.width/n;
+        for(const axis of [0,1])for(const sign of [-1,1]){
+            const point=u=>axis===0?[u,sign*extent]:[sign*extent,u];
+            const height=(x,z)=>index===5?0:groundHeight(index,x,z);
+            for(let i=0;i<=n;i++){
+                const u=-extent+i*step,[x,z]=point(u),y=height(x,z);
+                if(axis===0||i>0&&i<n)shape('box',x,y+fenceH/2,z,.23,fenceH,.23,steel);
+                if(i===n)continue;
+                const [nx,nz]=point(u+step),ny=height(nx,nz),tilt=Math.atan2(ny-y,step),len=Math.hypot(step,ny-y);
+                for(let h=.45;h<=fenceH;h+=index===1?.62:index===5?2.6:.85){
+                    shape('box',(x+nx)/2,(y+ny)/2+h,(z+nz)/2,axis===0?len:.064,.065,axis===0?.064:len,rail,axis===1?-tilt:0,0,axis===0?tilt:0);
+                }
             }
         }
-        const deckY=underwater?-5:0,steel=underwater?0x527b84:0x6c7772;
-        const rail=underwater?0x38677a:0x71807a;
-        for(let i=0;i<=13;i++){
-            const u=-extent+i*(extent*2/13);
-            for(const sign of [-1,1]){
-                shape('box',u,deckY+fenceH/2,sign*extent,.23,fenceH,.23,steel);
-                if(i>0&&i<13)shape('box',sign*extent,deckY+fenceH/2,u,.23,fenceH,.23,steel);
-            }
-        }
-        for(let y=.45;y<=fenceH;y+=index===1?.62:index===5?1.15:.85){
-            for(const sign of [-1,1]){
-                shape('box',0,deckY+y,sign*extent,extent*2,.065,.064,rail);
-                shape('box',sign*extent,deckY+y,0,.064,.065,extent*2,rail);
-            }
-        }
-        if(index===5){
-            for(let i=-24;i<=24;i+=4){
-                shape('box',i,fenceH,0,.045,.045,extent*2,rail);
-                shape('box',0,fenceH,i,extent*2,.045,.045,rail);
-            }
+        if(index===5)for(let i=-extent;i<=extent;i+=9){
+            shape('box',i,fenceH,0,.065,.065,layout.width,rail);
+            shape('box',0,fenceH,i,layout.width,.065,.065,rail);
         }
         // Cache conservative world-space bounds for camera line-of-sight tests.
         // Grass/reeds are intentionally omitted (too narrow to hide a specimen).
@@ -267,10 +248,10 @@ const Habitat3D = (() => {
             scene.add(batch);windMaterials.push(mat);
         }
         const ripples=[];let waterMap=null;
-        if(pool||underwater){
-            const water=new T.Mesh(underwater?new T.PlaneGeometry(58,58):new T.CircleGeometry(1,64),
+        for(const pool of underwater?[null]:pools){
+            const water=new T.Mesh(underwater?new T.PlaneGeometry(layout.width+6,layout.width+6):new T.CircleGeometry(1,64),
                 EnvironmentPBR.waterMaterial(T,p,underwater,q));
-            water.name='PBR water';waterMap=water.material.normalMap;
+            water.name='PBR water';waterMap=waterMap||water.material.normalMap;
             water.rotation.x=-Math.PI/2;
             if(underwater)water.position.y=7.5;
             else {
@@ -281,11 +262,15 @@ const Habitat3D = (() => {
                 const ripple=new T.Mesh(new T.RingGeometry(.9,1,44),new T.MeshBasicMaterial({color:underwater?0x8fc8d6:0xa5c0b2,transparent:true,opacity:.17,depthWrite:false,side:T.DoubleSide}));
                 ripple.rotation.x=-Math.PI/2;
                 const angle=rnd()*6.28,r=rnd()*.64,size=.3+rnd()*1.1;
-                ripple.position.set(underwater?(rnd()-.5)*40:pool[0]+Math.cos(angle)*r*pool[2],underwater?7.46:-.24,underwater?(rnd()-.5)*40:pool[1]+Math.sin(angle)*r*pool[3]);
+                ripple.position.set(underwater?(rnd()-.5)*layout.width*.8:pool[0]+Math.cos(angle)*r*pool[2],underwater?7.46:-.24,underwater?(rnd()-.5)*layout.width*.8:pool[1]+Math.sin(angle)*r*pool[3]);
                 ripple.scale.setScalar(size);scene.add(ripple);ripples.push({mesh:ripple,size,phase:rnd()*6.28});
             }
         }
-        return {scene,...lights,ripples,obstacles,windMaterials,waterMap,profile:index,quality:qualityName,
+        const obstacleGrid=new Map(),cell=12;
+        for(const box of obstacles)for(let x=Math.floor(box.min.x/cell);x<=Math.floor(box.max.x/cell);x++)for(let z=Math.floor(box.min.z/cell);z<=Math.floor(box.max.z/cell);z++){
+            const key=x+','+z;if(!obstacleGrid.has(key))obstacleGrid.set(key,[]);obstacleGrid.get(key).push(box);
+        }
+        return {scene,...lights,ripples,obstacles,obstacleGrid,cell,windMaterials,waterMap,profile:index,quality:qualityName,extent,layout,groundSegments,
             ...(underwater?{underwaterBackground:scene.background,surfaceBackground:new T.Color(0xa8c6d3),waterSurface:scene.getObjectByName('PBR water'),coastLighting:null}: {})};
     }
     function disposeScene(scene) {
@@ -330,8 +315,16 @@ const Habitat3D = (() => {
         }
         return high>=0&&low<=1;
     }
+    function nearbyObstacles(world,x0,z0,x1=x0,z1=z0){
+        if(!world.obstacleGrid)return world.obstacles;
+        const c=world.cell,out=new Set();
+        for(let x=Math.floor(Math.min(x0,x1)/c);x<=Math.floor(Math.max(x0,x1)/c);x++)for(let z=Math.floor(Math.min(z0,z1)/c);z<=Math.floor(Math.max(z0,z1)/c);z++)
+            for(const box of world.obstacleGrid.get(x+','+z)||[])out.add(box);
+        return out;
+    }
+    function obstructed(world,p){for(const box of nearbyObstacles(world,p.x,p.z))if(box.containsPoint(p))return true;return false;}
     function rayClear(world,from,to){
-        for(const box of world.obstacles)if(intersectsSegment(box,from,to))return false;
+        for(const box of nearbyObstacles(world,from.x,from.z,to.x,to.z))if(intersectsSegment(box,from,to))return false;
         // Account for terrain between the two points (not the transparent water surface).
         const steps=Math.max(2,Math.ceil(Math.hypot(to.x-from.x,to.z-from.z)/2));
         for(let i=0;i<=steps;i++){
@@ -379,7 +372,7 @@ const Habitat3D = (() => {
         return {left,right:rightEdge,bottom,top};
     }
     function visibility(T,world,focus,position,aim){
-        if(world.obstacles.some(box=>box.containsPoint(position)))return 0;
+        if(obstructed(world,position))return 0;
         return footprint(T,focus,position,aim).reduce((sum,point)=>{
             // The pitched, padded bound on an amphibious animal contains
             // empty corners below the bank. Test the exposed silhouette,
@@ -389,7 +382,7 @@ const Habitat3D = (() => {
         },0);
     }
     function resolveSpecimenCamera(T,world,focus,preferred,zoom,mode,aspect=16/9,lastAngle=null){
-        const aim=cameraAim(T,focus),water=world.profile===6&&!focus.pose.amphibious;
+        const extent=reserve(world.profile).extent,aim=cameraAim(T,focus),water=world.profile===6&&!focus.pose.amphibious;
         const tan=Math.tan(trackingFov*radians/2);
         const wide=mode==='orbit'?1.14:1;
         const span=focus.rigged?Math.max(focus.width,focus.depth??0):focus.width;
@@ -408,9 +401,9 @@ const Habitat3D = (() => {
             const h=distance*Math.cos(pitch),x=aim.x+Math.sin(angle)*h,z=aim.z+Math.cos(angle)*h;
             let y=Math.max(aim.y+distance*Math.sin(pitch),groundHeight(world.profile,x,z)+(focus.closeup?.20:.9));
             if(water)y=Math.min(6.5,y);
-            else if(world.profile===5)y=Math.min(10.25,y);
+            else if(world.profile===5)y=Math.min(reserve(5).roof-.75,y);
             const position=new T.Vector3(x,y,z);
-            if(Math.max(Math.abs(x),Math.abs(z))>extent-.55||world.obstacles.some(box=>box.containsPoint(position)))return null;
+            if(Math.max(Math.abs(x),Math.abs(z))>extent-.55||obstructed(world,position))return null;
             const bounds=screenFrame(T,focus,position,aim,aspect);
             if(bounds.left<-.95||bounds.right>.95||bounds.bottom<-.90||bounds.top>.90)return null;
             const score=visibility(T,world,focus,position,aim);
@@ -433,15 +426,22 @@ const Habitat3D = (() => {
         return {position,aim,angle:preferred,score:0,adjusted:true};
     }
     function wideCamera(T,world,mode,zoom,focus=null){
-        if(focus?.pose.amphibious){
-            return {position:new T.Vector3(4,mode==='overview'?31:18,mode==='overview'?15:24),
-                aim:new T.Vector3(-12,7,3),fov:Math.max(38,Math.min(68,trackingFov/zoom))};
-        }
-        const water=world.profile===6;
-        const position=mode==='overview'?
-            new T.Vector3(12,water?17:41,17):
-            new T.Vector3(water?3:15,water?5.7:23,water?20:23);
-        return {position,aim:new T.Vector3(3,water?-.4:1.2,3),fov:Math.max(29,Math.min(68,trackingFov/zoom))};
+        const e=reserve(world.profile).extent,overview=mode==='overview';
+        return {position:overview?new T.Vector3(0,e*3.25,e*.50):new T.Vector3(e*.45,e*3.20,e*.83),
+            aim:new T.Vector3(0,world.profile===5?8:world.profile===6?4:0,0),fov:Math.max(29,Math.min(68,trackingFov/zoom))};
+    }
+    // Keep high-quality shadow detail near the tracked animal instead of
+    // stretching the existing shadow map over a reserve several times wider.
+    function updateReserveLighting(world,focus,wide){
+        // Large overview distances would otherwise vanish into exponential fog.
+        world.scene.fog.density=wide?.0015:world.profile===6?.020-.014*(world.coastLighting??0):.006;
+        if(!world.sun.castShadow)return;
+        const e=world.extent,x=wide?0:Math.round(focus.pose.x/6)*6,z=wide?0:Math.round(focus.pose.z/6)*6,r=wide?e*1.5:30;
+        const key=[x,z,r].join('|');if(world.shadowFocus===key)return;world.shadowFocus=key;
+        world.sun.position.set(x-26,wide?e*2:Math.max(37,focus.pose.y+30),z+13);
+        world.sun.target.position.set(x,0,z);world.sun.target.updateMatrixWorld();
+        Object.assign(world.sun.shadow.camera,{left:-r,right:r,top:r,bottom:-r,far:wide?e*4:120});
+        world.sun.shadow.camera.updateProjectionMatrix();
     }
     let view=null,unavailable=false, cameraMode='tracking',yaw=.72,zoom=1,night=false,qualityName=EnvironmentPBR.loadQuality();
     function showFallback(message){
@@ -463,7 +463,7 @@ const Habitat3D = (() => {
         const select=document.getElementById('habitatGraphicsQuality');if(select)select.value=qualityName;
         renderer.outputColorSpace=T.SRGBColorSpace;
         renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;
-        view={T,renderer,canvas,camera:new T.PerspectiveCamera(48,1,.1,150),world:null,key:null,creatures:new Map(),artSources:new WeakMap(),width:0,height:0};
+        view={T,renderer,canvas,camera:new T.PerspectiveCamera(48,1,.1,650),world:null,key:null,creatures:new Map(),artSources:new WeakMap(),width:0,height:0};
         canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();unloadHabitat();showFallback('3D context lost · artwork feed active. Reload to retry.');});
         canvas.addEventListener('pointerdown',e=>{
             if(cameraMode!=='orbit')return;
@@ -486,7 +486,7 @@ const Habitat3D = (() => {
         if(Math.abs((world.coastLighting??-1)-t)<.006)return;
         world.coastLighting=t;
         world.scene.fog.color.set(0x2a677a).lerp(new T.Color(0xa8c6d3),t);
-        world.scene.fog.density=.033-.017*t;
+        world.scene.fog.density=.020-.014*t;
         world.hemi.color.set(0x94ccd8).lerp(new T.Color(0xe1edff),t);
         world.sun.color.set(0xb4f4ff).lerp(new T.Color(0xffe2b9),t);
         world.scene.background=t>.48?world.surfaceBackground:world.underwaterBackground;
@@ -554,7 +554,7 @@ const Habitat3D = (() => {
             const residents=animals.filter(a=>a.zone===target.zone&&a.paddock===target.paddock);
             const current=new Set(residents.map(a=>a.id));
             for(const [id,entity] of view.creatures)if(!current.has(id)){removeCreature(entity);view.creatures.delete(id);}
-            let focus=null;
+            let focus=null;const candidates=[];
             for(const a of residents){
                 const s=speciesFor(a.speciesId);if(!s)continue;
                 const e=view.creatures.get(a.id)||addCreature(a,s),pose=specimenPose(a,s.type,index,seconds,s.diet);
@@ -596,16 +596,22 @@ const Habitat3D = (() => {
                 e.shadow.position.set(pose.x,groundHeight(index,pose.x,pose.z)+.045,pose.z);
                 e.shadow.scale.set(frame.width*.33,frame.width*.14,1);
                 updateCoastalWake(e.wake,pose,seconds,frame.width/11);
-                if(a.id===target.id)focus={pose,width:frame.width,height:frame.height,depth:frame.depth,anchor:frame.anchor,flyer:frame.flyer,artLabel,rigged};
+                const subject={id:a.id,name:s.name,pose,width:frame.width,height:frame.height,depth:frame.depth,anchor:frame.anchor,flyer:frame.flyer,artLabel,rigged};
+                candidates.push(subject);if(a.id===target.id)focus=subject;
             }
             focus=focus||{pose:{x:3,y:0,z:3},width:4,height:4,anchor:.015};
-            const {pose}=focus,keyForCamera=key+'|'+target.id+'|'+cameraMode;
+            if(cameraMode==='action'){
+                if(view.actionKey!==key){view.actionKey=key;view.actionId=null;view.actionSince=-Infinity;}
+                const selected=CreatureBehavior.actionTarget(candidates,view.actionId,seconds,view.actionSince);
+                if(selected){if(view.actionId!==selected.id){view.actionId=selected.id;view.actionSince=seconds;}focus=selected;}
+            }
+            const {pose}=focus,keyForCamera=key+'|'+(focus.id??target.id)+'|'+cameraMode,extent=view.world.extent;
             const sameCamera=view.cameraKey===keyForCamera;
             if(!sameCamera){view.lastAngle=null;view.cameraKey=keyForCamera;}
             let cameraResult, cameraInfo='';
-            if(cameraMode==='tracking'||cameraMode==='orbit'){
-                const preferred=focus.rigged&&cameraMode==='tracking'?(focus.flyer?.91:.57)+pose.yaw:yaw;
-                cameraResult=resolveSpecimenCamera(T,view.world,focus,preferred,zoom,cameraMode,camera.aspect,view.lastAngle);
+            if(cameraMode==='tracking'||cameraMode==='orbit'||cameraMode==='action'){
+                const preferred=focus.rigged&&cameraMode!=='orbit'?(focus.flyer?.91:.57)+pose.yaw:yaw;
+                cameraResult=resolveSpecimenCamera(T,view.world,focus,preferred,zoom,cameraMode,camera.aspect,cameraMode==='action'?null:view.lastAngle);
                 view.lastAngle=cameraResult.angle;
                 // Smooth camera motion only if the intermediate pose is also
                 // safe and fully framed. Never interpolate blindly through foliage.
@@ -614,7 +620,7 @@ const Habitat3D = (() => {
                     const bounds=screenFrame(T,focus,eased,cameraResult.aim,camera.aspect);
                     if(bounds.left>=-.95&&bounds.right<=.95&&bounds.bottom>=-.90&&bounds.top<=.90&&
                         Math.max(Math.abs(eased.x),Math.abs(eased.z))<extent-.55&&
-                        (index!==6||pose.amphibious||eased.y<=6.5)&&(index!==5||eased.y<=10.25)&&
+                        (index!==6||pose.amphibious||eased.y<=6.5)&&(index!==5||eased.y<=reserve(5).roof-.75)&&
                         visibility(T,view.world,focus,eased,cameraResult.aim)===5)cameraResult.position=eased;
                 }
                 cameraInfo=cameraResult.score<5?' · LIMITED VIEW':cameraResult.adjusted?' · ADJUSTED ANGLE':' · AUTO-FRAMED';
@@ -624,6 +630,7 @@ const Habitat3D = (() => {
             }
             camera.position.copy(cameraResult.position);
             updateCoastalLighting(T,view.world,camera.position.y);
+            updateReserveLighting(view.world,focus,cameraMode==='overview'||cameraMode==='fixed');
             camera.lookAt(cameraResult.aim);
             const fov=cameraResult.fov??trackingFov;
             if(camera.fov!==fov){camera.fov=fov;camera.updateProjectionMatrix();}
@@ -648,7 +655,7 @@ const Habitat3D = (() => {
             EnvironmentPBR.animate(view.world,seconds,night);
             canvas.classList.toggle('night-optics',night);
             renderer.render(view.world.scene,camera);
-            setStatus('habitatRendererStatus',profiles[index].name+' · '+residents.length+' resident'+(residents.length===1?'':'s')+' · '+(night?'LOW-LIGHT SIM':'3D CAMERA')+' · '+textures.label+' / '+q.label.toUpperCase()+cameraInfo+' · '+(focus.artLabel||'FAMILY ART'));
+            setStatus('habitatRendererStatus',profiles[index].name+' · '+view.world.layout.width+' × '+view.world.layout.width+' units · '+(cameraMode==='action'?'DIRECTOR: '+(focus.name||'Specimen')+' · ':'')+residents.length+' resident'+(residents.length===1?'':'s')+' · '+(night?'LOW-LIGHT SIM':'3D CAMERA')+' · '+textures.label+' / '+q.label.toUpperCase()+cameraInfo+' · '+(focus.artLabel||'FAMILY ART'));
             setStatus('habitatActivity',pose.activity||'OBSERVING');
             return true;
         }catch(error){
@@ -657,7 +664,7 @@ const Habitat3D = (() => {
             return false;
         }
     }
-    function setCamera(mode){if(['tracking','fixed','orbit','overview'].includes(mode)){cameraMode=mode;if(view)view.lastAngle=null;}}
+    function setCamera(mode){if(['tracking','fixed','orbit','overview','action'].includes(mode)){cameraMode=mode;if(view){view.lastAngle=null;view.actionKey=null;}}}
     function rotate(step){yaw+=step;cameraMode='orbit';if(view)view.lastAngle=null;const select=document.getElementById('habitatCameraMode');if(select)select.value='orbit';}
     function setZoom(value){const n=Number(value);if(Number.isFinite(n)){zoom=Math.max(.7,Math.min(1.65,n));if(view)view.lastAngle=null;}}
     function setQuality(name){
@@ -667,5 +674,5 @@ const Habitat3D = (() => {
     }
     function getQuality(){return qualityName;}
     function setNight(enabled){night=Boolean(enabled);}
-    return {profiles,seedOf,groundHeight,specimenPose,specimenFrame,frameForArt,createScene,disposeScene,resolveSpecimenCamera,visibility,rayClear,cameraAim,screenFrame,wideCamera,updateCoastalLighting,createCoastalWake,updateCoastalWake,disposeCoastalWake,draw,unloadHabitat,setCamera,rotate,setZoom,setNight,setQuality,getQuality};
+    return {profiles,seedOf,groundHeight,specimenPose,specimenFrame,frameForArt,createScene,disposeScene,resolveSpecimenCamera,visibility,rayClear,cameraAim,screenFrame,wideCamera,updateReserveLighting,updateCoastalLighting,createCoastalWake,updateCoastalWake,disposeCoastalWake,draw,unloadHabitat,setCamera,rotate,setZoom,setNight,setQuality,getQuality};
 })();

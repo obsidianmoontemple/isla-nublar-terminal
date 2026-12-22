@@ -203,7 +203,7 @@ test('all eight habitats contain finite, bounded, seeded Three.js geometry',()=>
         const instanced=a.scene.children.filter(o=>o.isInstancedMesh);
         assert.ok(instanced.length>=3);
         const count=instanced.reduce((n,o)=>n+o.count,0);
-        assert.ok(count>200&&count<4000);
+        assert.ok(count>200&&count<35000);
         for(const obj of instanced)assert.ok(obj.instanceMatrix.array.every(Number.isFinite));
         assert.equal(signature(a),signature(b));assert.notEqual(signature(a),signature(c));
         const terrain=a.scene.children.find(o=>o.geometry?.type==='PlaneGeometry');
@@ -219,10 +219,10 @@ test('specimen routes are deterministic, respect stages of flight or swimming, a
     assert.notEqual(start.x,H.specimenPose(animal,'longneck',0,20).x);
     for(const t of [0,10,100,1000,10000000]){
         const land=H.specimenPose(animal,'longneck',0,t),water=H.specimenPose(animal,'aquatic',6,t),air=H.specimenPose(animal,'pterosaur',5,t);
-        assert.ok(Math.abs(land.x)<16&&Math.abs(land.z)<16);
+        assert.ok(Math.max(Math.abs(land.x),Math.abs(land.z))<78);
         assert.ok(Math.abs(land.y-H.groundHeight(0,land.x,land.z)-.08)<.0001);
         assert.equal(water.aquatic,true);assert.ok(water.y>-5&&water.y<7.5);
-        assert.equal(air.airborne,true);assert.ok(air.y>4&&air.y<11);
+        assert.equal(air.airborne,true);assert.ok(air.y>18&&air.y<28);
     }
 });
 test('3D camera modes, zoom, paddock transfers, cohabitants and cleanup work with real Three.js scene objects',()=>{
@@ -240,6 +240,11 @@ test('3D camera modes, zoom, paddock transfers, cohabitants and cleanup work wit
     f.run('Habitat3D.setCamera("fixed");Habitat3D.draw(activeAnimal(),10)');
     assert.notDeepEqual(last.position,pos);
     const fixed=last.position;
+    f.run('Habitat3D.setCamera("action");Habitat3D.draw(activeAnimal(),12)');
+    assert.match(f.ids.habitatRendererStatus.textContent,/DIRECTOR:/);
+    assert.notDeepEqual(last.position,fixed);
+    f.run('Habitat3D.setCamera("tracking");Habitat3D.draw(activeAnimal(),13)');
+    assert.doesNotMatch(f.ids.habitatRendererStatus.textContent,/DIRECTOR:/);
     f.run('Habitat3D.rotate(.35);Habitat3D.setZoom(1.5);Habitat3D.draw(activeAnimal(),10)');
     assert.notDeepEqual(last.position,fixed);assert.equal(f.ids.habitatCameraMode.value,'orbit');
     f.run('Habitat3D.setCamera("overview");Habitat3D.setNight(true);Habitat3D.draw(activeAnimal(),10)');
@@ -301,9 +306,9 @@ test('6,144 seeded tracking/orbit combinations keep all five sight rays clear an
                 assert.ok(!world.obstacles.some(box=>box.containsPoint(result.position)),label);
                 const bounds=H.screenFrame(T,focus,result.position,result.aim,16/9);
                 assert.ok(bounds.left>=-.95&&bounds.right<=.95&&bounds.bottom>=-.90&&bounds.top<=.90,label);
-                assert.ok(Math.max(Math.abs(result.position.x),Math.abs(result.position.z))<26,label);
+                assert.ok(Math.max(Math.abs(result.position.x),Math.abs(result.position.z))<world.extent,label);
                 if(zone===6)assert.ok(result.position.y<=6.5,label);
-                if(zone===5)assert.ok(result.position.y<=10.25,label);
+                if(zone===5)assert.ok(result.position.y<=39.25,label);
                 scenarios++;if(result.adjusted)adjusted++;
                 // At the default zoom both wide camera modes fit the specimen.
                 if(mode==='tracking'&&zoom===1){
@@ -329,7 +334,7 @@ test('PBR presets keep all eight habitat layouts and collision proxies invariant
             for(const [i,w] of worlds.entries()){
                 const q=P.presets[w.quality],mesh=terrain(w);
                 assert.deepEqual(signature(w),signature(worlds[0]));
-                assert.equal(mesh.geometry.attributes.position.count,(q.groundSegments+1)**2);
+                assert.equal(mesh.geometry.attributes.position.count,(w.groundSegments+1)**2);
                 assert.ok(mesh.material.isMeshStandardMaterial&&mesh.material.map.isTexture);
                 assert.equal(mesh.material.map.colorSpace,T.SRGBColorSpace);
                 assert.equal(Boolean(mesh.material.normalMap),q.normal);
@@ -605,7 +610,7 @@ test('all 68 species have deterministic bounded autonomous behaviors, without mo
             const p=H.specimenPose(a,s.type,zone,t,s.diet);
             assert.deepEqual(p,H.specimenPose(a,s.type,zone,t,s.diet));
             assert.ok([p.x,p.y,p.z,p.yaw,p.moving,p.stride].every(Number.isFinite));
-            if(p.amphibious)assert.ok(Math.abs(p.x)<22&&Math.abs(p.z-3)<6);else assert.ok(Math.hypot(p.x-3,p.z-3)<9);
+            assert.ok(Math.max(Math.abs(p.x),Math.abs(p.z))<run("CreatureBehavior").reserve(zone).extent);
             assert.ok(p.moving>=0&&p.moving<=1);
             actions.add(p.action);
             if(!p.airborne&&!p.aquatic&&!p.amphibious)assert.ok(Math.abs(p.y-H.groundHeight(zone,p.x,p.z)-.08)<1e-6);
@@ -700,7 +705,7 @@ test('land gait solver plants stance feet, lifts swing feet and preserves bounde
                 }
             }
         }
-        for(let t=0;t<80;t+=2){const q=H.specimenPose({id:s.id,health:100,hunger:45,stress:80},s.type,zone,t,s.diet);if(q.action==='run'){runSeen=true;assert.ok(q.runBlend>.64);}if(q.amphibious)assert.ok(Math.abs(q.x)<22&&Math.abs(q.z-3)<6);else assert.ok(Math.hypot(q.x-3,q.z-3)<9);}
+        for(let t=0;t<80;t+=2){const q=H.specimenPose({id:s.id,health:100,hunger:45,stress:80},s.type,zone,t,s.diet);if(q.action==='run'){runSeen=true;assert.ok(q.runBlend>.64);}assert.ok(Math.max(Math.abs(q.x),Math.abs(q.z))<run("CreatureBehavior").reserve(zone).extent);}
         r.dispose();
     }
     assert.ok(contacts>350&&runSeen);
@@ -774,18 +779,24 @@ test('all 68 specimens have weight-derived head inspection; rex forelimbs and pa
 });
 test('Spinosaurus traverses a continuous dry-bank / shallow / swim loop with skin clearance, planted/water gait, surface wake and clear cameras',()=>{
     const R=run('CreatureRigs'),H=run('Habitat3D'),B=run('CreatureBehavior'),a={id:17,health:100,hunger:70,stress:0},r=R.create(THREE,17),world=H.createScene(THREE,6,'Paddock Beta','medium');
-    const wake=H.createCoastalWake(THREE,world.scene),seen=new Set();let frames=0,water=0,land=0,prev=null;
+    const wake=H.createCoastalWake(THREE,world.scene),seen=new Set();let frames=0,water=0,land=0;
     try{
         const terrain=world.scene.getObjectByName('PBR terrain'),surface=world.scene.getObjectByName('PBR water');
-        assert.equal(surface.position.y,B.waterline);assert.ok(H.groundHeight(6,-20,3)>B.waterline);assert.ok(H.groundHeight(6,3,3)<-4);
+        assert.equal(surface.position.y,B.waterline);assert.ok(H.groundHeight(6,-70,10.5)>B.waterline);assert.ok(H.groundHeight(6,3,3)<-4);
         assert.ok(terrain.geometry.attributes.position.array.every(Number.isFinite));
+        // Measure the physical transition at a fixed, subsecond interval even
+        // though the expanded circuit takes much longer to complete.
+        let prev=null;
+        for(let t=0;t<308;t+=.25){
+            const p=H.specimenPose(a,'spinosaurus',6,t,'Carnivore');
+            if(prev){assert.ok(Math.hypot(p.x-prev.x,p.z-prev.z)<.3);assert.ok(Math.abs(p.y-prev.y)<.4);assert.ok(Math.abs(p.swimBlend-prev.swimBlend)<.18);}
+            prev=p;seen.add(p.action);
+        }
         for(const stage of ['Adult','Juvenile']){
-            prev=null;
-            for(let t=0;t<88;t+=2){
+            for(let t=0;t<308;t+=7){
                 const p=H.specimenPose(a,'spinosaurus',6,t,'Carnivore');
                 assert.equal(p.amphibious,true);assert.ok(p.swimBlend>=0&&p.swimBlend<=1&&p.waterDepth>=0);
-                if(prev){assert.ok(Math.hypot(p.x-prev.x,p.z-prev.z)<2.1);assert.ok(Math.abs(p.y-prev.y)<1.7);assert.ok(Math.abs(p.swimBlend-prev.swimBlend)<.91);}
-                prev=p;seen.add(p.action);
+                seen.add(p.action);
                 r.animate(p,stage,t);r.mesh.skeleton.update();H.updateCoastalWake(wake,p,t,r.group.scale.x);
                 if(p.swimBlend>.99){
                     water++;assert.equal(p.action,'swim');assert.ok(wake.visible);assert.ok(r.contactFeet.every(f=>r.bones[f.bone].getWorldPosition(new THREE.Vector3()).y>H.groundHeight(6,p.x,p.z)-.1));
@@ -854,6 +865,76 @@ test('live skeletal feed, skeleton overlay, artwork toggle, all collection famil
         let count=0;scene.traverse(o=>{if(o.isSkinnedMesh&&o.parent.visible)count++;});assert.ok(count>=1);
     }
     assert.equal(disposed,1);f.run('Habitat3D.unloadHabitat()');
+});
+test('Wild Reserves dimensions, sustained travel, pools and action director are deterministic',()=>{
+    const B=run('CreatureBehavior'),H=run('Habitat3D'),T=THREE;
+    const widths=[156,130,208,156,182,182,182,208];
+    for(let zone=0;zone<8;zone++){
+        const layout=B.reserve(zone),w=H.createScene(T,zone,'Paddock Alpha','low');
+        assert.equal(layout.width,widths[zone]);assert.equal(w.extent,widths[zone]/2);
+        assert.ok(w.scene.getObjectByName('PBR terrain').geometry.parameters.width>layout.width);
+        const water=w.scene.children.filter(o=>o.name==='PBR water');
+        assert.equal(water.length,zone===4?2:1);
+        for(const pool of layout.pools)assert.ok(H.groundHeight(zone,pool[0],pool[1])<-.26);
+        const type=zone===5?'pterosaur':zone===6?'aquatic':'raptor';
+        const samples=Array.from({length:2400},(_,t)=>H.specimenPose({id:19,health:100},type,zone,t));
+        const range=axis=>Math.max(...samples.map(p=>p[axis]))-Math.min(...samples.map(p=>p[axis]));
+        assert.ok(range('x')>layout.extent*.38&&range('z')>layout.extent*.54,'route coverage '+zone);
+        for(let i=1;i<samples.length;i++){
+            const p=samples[i],prev=samples[i-1];
+            assert.ok(Math.hypot(p.x-prev.x,p.z-prev.z)<2.4,'travel speed '+zone);
+            assert.ok(Math.max(Math.abs(p.x),Math.abs(p.z))<layout.extent*.85);
+        }
+        const overview=H.wideCamera(T,w,'overview',1),camera=new T.PerspectiveCamera(overview.fov,16/9,.1,650);
+        camera.position.copy(overview.position);camera.lookAt(overview.aim);camera.updateMatrixWorld();
+        for(const x of [-layout.extent,layout.extent])for(const z of [-layout.extent,layout.extent]){
+            const v=new T.Vector3(x,zone===5?layout.roof:H.groundHeight(zone,x,z),z).project(camera);
+            assert.ok(Math.abs(v.x)<1&&Math.abs(v.y)<1&&Math.abs(v.z)<1,'overview '+zone);
+        }
+        H.disposeScene(w.scene);
+    }
+    const subjects=[{id:1,pose:{action:'rest'}},{id:2,pose:{action:'run',runBlend:1}},{id:3,pose:{action:'swim'}}];
+    assert.equal(B.actionTarget(subjects,null,0,-Infinity).id,2);
+    assert.equal(B.actionTarget(subjects,1,7,0).id,1);
+    assert.equal(B.actionTarget(subjects,1,12,0).id,2);
+    assert.equal(B.actionTarget(subjects.slice(1),1,7,0).id,2);
+    assert.equal(B.actionTarget([],1,7,0),null);
+});
+test('Visible Instincts: grounded rest lowers the torso, folds actual joints, holds feet near terrain and separates threat and feeding poses',()=>{
+    const R=run('CreatureRigs'),H=run('Habitat3D'),T=THREE,all=run('baseSpecies'),zones=run('sectorList');
+    let tested=0;
+    for(const sp of all){
+        const zone=zones.indexOf(sp.zone);if(zone===5||zone===6)continue;
+        const r=R.create(T,sp),world=[4,2,3,1,1001].includes(sp.id)?H.createScene(T,zone,sp.paddock,'low'):null;
+        const ground=()=>0,base={x:0,y:.08,z:0,yaw:0,moving:0,runBlend:0,restBlend:1,stride:0,phase:0,groundHeight:ground,terrainZone:zone};
+        const torso=r.bones.find(b=>b.name==='pelvis'||b.name==='thorax'),head=r.bones.find(b=>b.name==='head'),jaw=r.bones.find(b=>b.name==='jaw'||b.name==='mouth parts');
+        const point=b=>b.getWorldPosition(new T.Vector3());
+        for(const stage of ['Adult','Juvenile']){
+            r.animate({...base,action:'alert'},stage,1);
+            const standY=point(torso).y,standHead=point(head).y,standJoints=r.bones.map(b=>[b.rotation.x,b.rotation.y,b.rotation.z]),size=r.group.scale.x;
+            const rest={...base,action:'rest'};r.animate(rest,stage,1);r.mesh.skeleton.update();
+            assert.ok(point(torso).y<standY-.08*size,sp.name+' torso did not descend');
+            assert.ok(r.bones.some((b,i)=>Math.max(...[b.rotation.x,b.rotation.y,b.rotation.z].map((v,k)=>Math.abs(v-standJoints[i][k])))>.20),sp.name+' no folded joints');
+            if(r.profile.family!=='arthropod')assert.ok(point(head).y<standHead-.12*size,sp.name+' head did not lower');
+            let min=Infinity;
+            for(let i=0;i<r.mesh.geometry.attributes.position.count;i+=7){const p=r.mesh.getVertexPosition(i,new T.Vector3()).applyMatrix4(r.mesh.matrixWorld);min=Math.min(min,p.y);}
+            assert.ok(min>-.16*size,sp.name+' rest skin penetration '+min);
+            if(sp.id===4||sp.id===2||sp.id===3||sp.id===1||sp.id===1001){
+                const focus={pose:rest,...r.frame(stage,rest),rigged:true},c=H.resolveSpecimenCamera(T,world,focus,.72,1,'tracking');
+                assert.equal(c.score,5,sp.name+' rest camera');
+                const camera=new T.PerspectiveCamera(48,16/9,.1,650);camera.position.copy(c.position);camera.lookAt(c.aim);camera.updateMatrixWorld();
+                for(let i=0;i<r.mesh.geometry.attributes.position.count;i+=17){const p=r.mesh.getVertexPosition(i,new T.Vector3()).applyMatrix4(r.mesh.matrixWorld).project(camera);assert.ok(Math.abs(p.x)<1&&Math.abs(p.y)<1,sp.name+' rest clipping');}
+            }
+            r.animate({...base,action:'graze'},stage,1);const grazeY=point(head).y,bite=jaw.rotation.z;
+            r.animate({...base,action:'graze'},stage,1.4);assert.ok(Math.abs(jaw.rotation.z-bite)>.002,sp.name+' no chewing');
+            if(r.profile.family!=='arthropod')assert.ok(grazeY<standHead-.08*size,sp.name+' browsing head position');
+            r.animate({...base,action:'display'},stage,1);assert.ok(jaw.rotation.z<-.12,sp.name+' display jaw not open');
+            r.animate({...base,action:'alert'},stage,1);assert.ok(Math.abs(point(torso).y-standY)<.02*size,sp.name+' failed to stand back up');
+            tested++;
+        }
+        r.dispose();if(world)H.disposeScene(world.scene);
+    }
+    console.log('  '+tested+' adult/juvenile grounded posture checks.');
 });
 console.log(`${checks} regression groups passed.`);
 

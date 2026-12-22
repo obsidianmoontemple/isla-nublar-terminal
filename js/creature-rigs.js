@@ -1038,11 +1038,14 @@ const CreatureRigs=(()=>{
             const desired=swimOffset*size*swimAmount(pose);
             return pose.amphibious?Math.min(desired,Math.max(0,pose.y-pose.bed-.08)):desired;
         }
-        let lastPose=null,coastalLift=0,coastalPitch=0;
+        let lastPose=null,coastalLift=0,coastalPitch=0,postureDrop=0,postureRise=0;
         function frame(stage,pose={}){
             const s=scale(stage),lift=pose===lastPose?coastalLift:0,pitch=pose===lastPose?coastalPitch:0;
             const offset=(immersion(pose,s)-lift)/s,pitchPadding=Math.abs(Math.sin(pitch))*width*.40;
-            const floor=minY-offset-pitchPadding,ceil=maxY-offset+pitchPadding;
+            const settled=pose===lastPose?postureDrop:0,rise=pose===lastPose?postureRise:0;
+            // Feet stay on the ground; the torso and head lower into the
+            // frame. Keep extra room for animated necks, jaws and displays.
+            const floor=minY-offset-pitchPadding,ceil=Math.max(maxY*.52,maxY-offset+pitchPadding-settled*.66+rise);
             return {width:width*s,depth:depth*s,height:(ceil-floor)*s,anchor:-floor/(ceil-floor),flyer:canFly};
         }
         function setTrait(trait){materials[0].emissive.set(trait==='Bioluminescent Chromatophores'?0x126f55:0x000000);materials[0].emissiveIntensity=.45;}
@@ -1051,14 +1054,14 @@ const CreatureRigs=(()=>{
         // actual terrain under each foot; clamp to reachable joint lengths.
         // This is visual IK, not terrain collision or physics.
         const wrapAngle=a=>Math.atan2(Math.sin(a),Math.cos(a));
-        function plantLeg(l,pose,size,wave,move,run,bob){
+        function plantLeg(l,pose,size,wave,move,run,bob,fold=0){
             const a=wave+l.phase,A=bind[l.a],K=bind[l.k],B=bind[l.ank],F=bind[l.foot];
             const U=K.clone().sub(A),L=B.clone().sub(K),u=U.length(),v=L.length();
             const long=Math.hypot(F.x-A.x,F.y-A.y);
             const swing=Math.max(0,Math.sin(a)),stride=move*long*(l.biped?.23:.17)*(1+.41*run);
             // cos(a) travels forward->back during swing; reverse phase so
             // stance travels backward as the animal advances along its route.
-            const offset=-Math.cos(a)*stride;
+            const offset=-Math.cos(a)*stride+(l.biped?long*.34:(A.x-F.x)*.42)*fold;
             const lift=swing*move*long*(l.biped?.12:.09)*(1+.42*run);
             const localX=F.x+offset,localZ=F.z,yaw=pose.yaw||0;
             const wx=pose.x+size*(Math.cos(yaw)*localX+Math.sin(yaw)*localZ);
@@ -1080,7 +1083,17 @@ const CreatureRigs=(()=>{
             const swim=swimAmount(pose)*(isMarine||swimOffset>0?1:0),swimming=swim>.005,run=pose.runBlend??(pose.action==='run'?.8:0);
             const articulatedWalk=grounded&&swim<.999&&!crawler&&limbs.length>0;
             const bob=articulatedWalk?Math.sin(wave*2)*move*(.035+.04*run)*(1-swim):0;
-            lastPose=pose;coastalLift=0;coastalPitch=0;
+            lastPose=pose;coastalLift=0;coastalPitch=0;postureDrop=0;postureRise=0;
+            const settled=grounded&&!pose.airborne&&swim<.05&&pose.action==='rest'?clamp(rest):0;
+            const eating=grounded&&!pose.airborne&&swim<.05&&['graze','feed','drink'].includes(pose.action)?clamp(rest):0;
+            const stalk=grounded&&!pose.airborne&&swim<.05&&pose.action==='stalk'?clamp(pose.postureBlend??1):0;
+            const display=grounded&&!pose.airborne&&swim<.05&&pose.action==='display'?clamp(rest):0;
+            const hip=limbs.length?Math.min(...limbs.map(l=>bind[l.a].y)):0;
+            const biped=c.family==='biped';
+            // Fold leg joints against terrain as the pelvis moves down, not
+            // a standing idle or a globally scaled-down animal.
+            let drop=hip*(settled*(crawler?.24:biped?.65:.48)+eating*(pose.action==='drink'?.26:pose.action==='feed'?.20:.07)+stalk*.20);
+            postureDrop=drop;postureRise=display*maxY*.12;
             if(pose.amphibious&&swimOffset>0&&typeof pose.groundHeight==='function'){
                 const r=2.2*size,cos=Math.cos(pose.yaw),sin=Math.sin(pose.yaw);
                 const f=pose.groundHeight(6,pose.x+r*cos,pose.z-r*sin),b=pose.groundHeight(6,pose.x-r*cos,pose.z+r*sin);
@@ -1089,21 +1102,32 @@ const CreatureRigs=(()=>{
                 const blend=clamp(1-Math.max(0,pose.waterDepth-2.2)/4.0);
                 coastalPitch=clamp(Math.atan2(f-b,2*r)*blend,-.55,.55);
             }
-            root.position.set(pose.x,pose.y-immersion(pose,size)+bob*size,pose.z);root.rotation.set(0,pose.yaw||0,coastalPitch);root.scale.setScalar(size);
+            root.position.set(pose.x,pose.y-immersion(pose,size)+(bob-drop)*size,pose.z);root.rotation.set(0,pose.yaw||0,coastalPitch);root.scale.setScalar(size);
             for(const b of bones)b.rotation.set(0,0,0);
+            const longneck=c.family==='sauropod',drink=pose.action==='drink',feed=pose.action==='feed';
+            // Family-specific performance: relaxed head, deliberate bites,
+            // lowered muzzle, focused stalk and a raised threat display.
+            const dip=eating*(longneck?(drink?.94:.48):biped?(drink?.66:feed?.52:.50):drink?.42:.32);
+            const chew=eating*(.5+.5*Math.sin(phase*(drink?3.2:5.1)));
+            const roar=display*(.30+.70*Math.pow(Math.max(0,Math.sin(phase*1.4)),2));
             if(neck>=0&&neck!==head){
-                bones[neck].rotation.z=Math.sin(phase*1.2)*.027;
-                if(pose.action==='graze')bones[neck].rotation.z-=rest*(c.family==='sauropod'?.49:c.family==='mammal'?.24:.29);
-                if(pose.action==='rest')bones[neck].rotation.z-=rest*.09;
-                if(neck2>=0&&neck2!==head)bones[neck2].rotation.y=Math.sin(phase*.72)*.067;
+                bones[neck].rotation.z=Math.sin(phase*1.2)*.027*(1-settled)-dip-settled*(longneck?.40:c.family==='armored'?.08:.24)-stalk*.22+display*(longneck?.10:.20);
+                if(neck2>=0&&neck2!==head){
+                    bones[neck2].rotation.y=Math.sin(phase*.72)*.067*(1-settled);
+                    bones[neck2].rotation.z=-dip*(longneck?.82:.46)-settled*(c.family==='armored'?.025:.12)-stalk*.08+display*.14;
+                }
             }
-            bones[head].rotation.y=Math.sin(phase*.79)*(.06+(pose.action==='alert'?.15*rest:0));
-            bones[head].rotation.z=pose.action==='graze'?-rest*.10:pose.action==='alert'?rest*.10:Math.sin(phase*.83)*.018;
-            bones[jaw].rotation.z=pose.action==='graze'?-rest*(.045+.055*Math.sin(phase*4)):pose.action==='alert'?-rest*((features.skull&&!features.skull.beak?.14:.04)+.07*Math.max(0,Math.sin(phase*1.5))):-.018*(1+Math.sin(phase*1.4));
+            bones[head].rotation.y=Math.sin(phase*.79)*(.06+(pose.action==='alert'?.25*rest:0))*(1-settled);
+            bones[head].rotation.z=-dip*.27-settled*(c.family==='armored'?.06:.15)-stalk*.10+display*.21+(pose.action==='alert'?rest*.15:Math.sin(phase*.83)*.018)*(1-settled);
+            bones[jaw].rotation.z=settled>0?-.007*(1-settled):eating>0?-eating*(drink?.025+.045*chew:feed?.09+.25*chew:.035+.095*chew):display>0?-roar*(features.skull&&!features.skull.beak?.76:.27):pose.action==='alert'?-rest*.06:-.018*(1+Math.sin(phase*1.4));
             for(let i=0;i<tails.length;i++){
                 const b=bones[tails[i]],a=swimming?phase*2.5:wave;
                 if(crawler){b.rotation.y=Math.sin((swimming?phase*2.4:wave)-i*.65)*(c.variant==='scorpion'?.026:.035)*(swimming?1:.35+.65*move);if(c.variant==='scorpion'&&i>=6)b.rotation.z=Math.sin(phase*1.1-i*.5)*.032;}
-                else b.rotation.y=(.095+Math.min(i,3)*.039)*lerp(Math.sin(wave-i*.74)*(.25+.75*move),Math.sin(phase*2.5-i*.74)*1.65,swim);
+                else {
+                    b.rotation.y=(.095+Math.min(i,3)*.039)*lerp(Math.sin(wave-i*.74)*(.25+.75*move)*(1-settled),Math.sin(phase*2.5-i*.74)*1.65,swim);
+                    if(settled){b.rotation.y+=settled*(i===0?.20:.12);b.rotation.z-=settled*(i===0?.13:.035);}
+                    if(display)b.rotation.y+=display*Math.sin(phase*1.9-i*.7)*.10;
+                }
             }
             if(swimming)bones[spine].rotation.y=Math.sin(phase*2.4)*.053*swim;
             // Small breathing pulse at the torso; avoid scaling bones, which
@@ -1111,9 +1135,9 @@ const CreatureRigs=(()=>{
             if(!articulatedWalk&&!swimming&&!wings.length)bones[spine].rotation.z=Math.sin(phase*.85)*.009;
             for(const l of limbs){
                 const a=(swimming?phase*2.5:wave)+l.phase,m=swimming?.87:move;
-                if(l.arthro){bones[l.a].rotation.y=Math.sin(a)*m*.27;bones[l.k].rotation.x=l.side*Math.max(0,Math.cos(a))*m*.34;bones[l.ank].rotation.y=-Math.sin(a)*m*.18;}
+                if(l.arthro){bones[l.a].rotation.y=Math.sin(a)*m*.27;bones[l.k].rotation.x=l.side*(Math.max(0,Math.cos(a))*m*.34+settled*.29);bones[l.ank].rotation.y=-Math.sin(a)*m*.18;bones[l.ank].rotation.x=-l.side*settled*.18;}
                 else if(articulatedWalk){
-                    plantLeg(l,pose,size,wave,move*(1-swim),run,bob);
+                    plantLeg(l,pose,size,wave,move*(1-swim),run,bob-drop,settled);
                     if(swimOffset>0&&swim>0){
                         // The feet fold back and sweep gently as buoyancy takes
                         // over; they do not continue a land walking cycle.
@@ -1139,7 +1163,9 @@ const CreatureRigs=(()=>{
             }
             for(const l of arms){
                 bones[l.a].rotation.z=lerp(Math.sin(wave+l.phase)*move*.15+rest*.055*Math.sin(phase),swimOffset>0?-.27+Math.sin(phase*1.65+l.phase)*.12:Math.sin(phase*2.1+l.phase)*move*.15,swim);
-                bones[l.elbow].rotation.z=Math.sin(phase*1.13+l.phase)*.085; bones[l.wrist].rotation.y=Math.sin(phase*1.4+l.phase)*.075;
+                bones[l.a].rotation.z+=settled*.24+display*.16-stalk*.12;
+                bones[l.elbow].rotation.z=Math.sin(phase*1.13+l.phase)*.085*(1-settled)+settled*.24;
+                bones[l.wrist].rotation.y=Math.sin(phase*1.4+l.phase)*.075*(1-settled);
             }
             for(const l of paddles){
                 bones[l.a].rotation.x=l.side*Math.sin(phase*1.9+l.phase)*.38;
@@ -1162,10 +1188,10 @@ const CreatureRigs=(()=>{
             // weighted to the head and close over the iris rather than
             // swapping a sprite or blinking the entire mesh.
             const blinkCycle=4.8+(c.id%9)*.31,blinkPhase=((phase+c.id*.079)%blinkCycle+blinkCycle)%blinkCycle;
-            const blink=blinkPhase<.24?Math.sin(Math.PI*blinkPhase/.24)**2:0;
+            const blink=Math.max(settled*.94,blinkPhase<.24?Math.sin(Math.PI*blinkPhase/.24)**2:0);
             for(const l of lids){const b=bones[l.b];b.position.copy(l.base);b.position.y-=l.r*.47*blink;b.scale.set(1,1+2.0*blink,1+.16*blink);}
             for(const x of extras){
-                if(x.type==='trunk'){bones[x.b].rotation.y=Math.sin(phase*.91+x.side)*.12;bones[x.b].rotation.z=(pose.action==='graze'?rest*.12:0)+Math.sin(phase*.63+x.side)*.075;}
+                if(x.type==='trunk'){bones[x.b].rotation.y=Math.sin(phase*.91+x.side)*.12;bones[x.b].rotation.z=(eating*(drink?.23:.12))+Math.sin(phase*.63+x.side)*.075*(1-settled);}
                 else bones[x.b].rotation.y=x.side*Math.sin(phase*1.6)*.045;
             }
             root.updateMatrixWorld(true);
@@ -1181,9 +1207,32 @@ const CreatureRigs=(()=>{
                 coastalLift=Math.max(0,.025-clearance);
                 if(coastalLift){root.position.y+=coastalLift;root.updateMatrixWorld(true);}
             }
+            if((settled||eating||stalk||display)&&grounded&&!pose.amphibious){
+                const pt=v(0,0,0);
+                const ground=typeof pose.groundHeight==='function'&&Number.isInteger(pose.terrainZone)?(x,z)=>pose.groundHeight(pose.terrainZone,x,z):()=>pose.y-.08;
+                function clearance(){
+                    mesh.skeleton.update();let min=Infinity;
+                    // Resting knee folds are small, so sample the skin more
+                    // densely than broad-body camera bounds.
+                    const step=settled?7:13;
+                    for(let i=0;i<geo.attributes.position.count;i+=step){mesh.getVertexPosition(i,pt).applyMatrix4(mesh.matrixWorld);min=Math.min(min,pt.y-ground(pt.x,pt.z));}
+                    return min;
+                }
+                let lift=Math.max(0,.005*size-clearance());
+                // Re-solve planted joints if a deep crouch would bury a knee;
+                // don't merely lift the whole animal, which floats its feet.
+                if(settled&&articulatedWalk&&lift>0){
+                    for(let i=0;i<2&&lift>.025*size;i++){
+                        const reduction=Math.min(drop,lift/size*1.2);drop-=reduction;root.position.y+=reduction*size;postureDrop=drop;
+                        for(const l of limbs)plantLeg(l,pose,size,wave,0,0,bob-drop,settled);
+                        root.updateMatrixWorld(true);lift=Math.max(0,.005*size-clearance());
+                    }
+                }
+                if(lift){root.position.y+=lift;postureDrop=Math.max(0,drop-lift/size);root.updateMatrixWorld(true);}
+            }
             // Mild stance compensation: keep the lowest foot at its bind height.
             // Full per-foot IK/terrain collision remains future work.
-            if(grounded&&!swimming&&!articulatedWalk&&limbs.length){
+            if(grounded&&!swimming&&!articulatedWalk&&limbs.length&&!settled){
                 let lowest=Infinity;for(const l of limbs)lowest=Math.min(lowest,bones[l.foot].getWorldPosition(v(0,0,0)).y);
                 const footY=crawler?.055:.14;
                 root.position.y-=clamp(lowest-(pose.y+footY*size),-.32*size,.44*size);root.updateMatrixWorld(true);
@@ -1205,7 +1254,7 @@ const CreatureRigs=(()=>{
             const si=rig.mesh.geometry.attributes.skinIndex,sw=rig.mesh.geometry.attributes.skinWeight;
             rig.features={headVertices:[]};
             for(let i=0;i<si.count;i++)if((sw.getX(i)>.55&&headSet.has(si.getX(i)))||(sw.getY(i)>.55&&headSet.has(si.getY(i))))rig.features.headVertices.push(i);
-            rig.frame=stage=>({width:11.4*maturity(stage),height:7.7*maturity(stage),depth:4.1*maturity(stage),anchor:.035,flyer:false});
+            rig.frame=(stage,pose)=>({width:11.4*maturity(stage),height:Math.max(5.6,7.7-(rig.postureDrop?.()??0)*.66)*maturity(stage),depth:4.1*maturity(stage),anchor:.035,flyer:false});
             rig.setTrait=trait=>{rig.mesh.material.emissive.set(trait==='Bioluminescent Chromatophores'?0x126f55:0x000000);rig.mesh.material.emissiveIntensity=.45;};
             const release=addArtworkDetail(c,rig.mesh.material),dispose=rig.dispose;
             rig.dispose=()=>{release();dispose();};

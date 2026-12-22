@@ -42,7 +42,7 @@ function fixture(storage = new Map(), extras = {}) {
     const context=vm.createContext({console,document,localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)},performance:{now:()=>0},setTimeout:noop,
         setInterval:()=>{intervals.add(++timer);return timer;},clearInterval:id=>intervals.delete(id),requestAnimationFrame:()=>{frames.add(++timer);return timer;},cancelAnimationFrame:id=>frames.delete(id),confirm:()=>true,...extras});
     context.window=context;
-    for (const p of ['js/park-state.js','js/biosphere.js','js/specimen-art.js','js/pbr-environment.js','js/behavior.js','js/rig-catalog.js','js/refined-brachiosaurus.js','js/creature-rigs.js','js/habitat-3d.js','js/core.js']) vm.runInContext(read(p),context,{filename:p});
+    for (const p of ['js/park-state.js','js/biosphere.js','js/specimen-art.js','js/pbr-environment.js','js/behavior.js','js/containment.js','js/rig-catalog.js','js/refined-brachiosaurus.js','js/creature-rigs.js','js/habitat-3d.js','js/core.js']) vm.runInContext(read(p),context,{filename:p});
     const run=code=>vm.runInContext(code,context);
     ids.opticRenderMode.value='artwork';ids.habitatCreatureMode.value='artwork';
     run('initApp()');
@@ -54,14 +54,14 @@ test('release assets share the HTML version and resolve to local files',()=>{
     const version=html.match(/<title>[^<]*? v([0-9.]+) - /)?.[1];
     assert.ok(version);
     const refs=[...html.matchAll(/(?:<script src|<link rel="stylesheet" href)="([^"]+)"/g)].map(m=>new URL(m[1],'https://local.test/'));
-    assert.equal(refs.length,13);
+    assert.equal(refs.length,14);
     for(const ref of refs){
         assert.equal(ref.origin,'https://local.test');
         assert.equal(ref.searchParams.get('v'),version);
         assert.ok(fs.existsSync(path.join(root,ref.pathname.slice(1))));
     }
     assert.deepEqual(refs.filter(r=>r.pathname.endsWith('.js')).map(r=>r.pathname),[
-        '/js/park-state.js','/js/biosphere.js','/vendor/three.min.js','/js/specimen-art.js','/js/pbr-environment.js','/js/behavior.js','/js/rig-catalog.js','/js/refined-brachiosaurus.js','/js/creature-rigs.js','/js/habitat-3d.js','/js/core.js'
+        '/js/park-state.js','/js/biosphere.js','/vendor/three.min.js','/js/specimen-art.js','/js/pbr-environment.js','/js/behavior.js','/js/containment.js','/js/rig-catalog.js','/js/refined-brachiosaurus.js','/js/creature-rigs.js','/js/habitat-3d.js','/js/core.js'
     ]);
 });
 test('initial balances and full 68-specimen catalog',()=>{
@@ -85,6 +85,37 @@ test('ecology options and state persist; legacy saves default safely and invalid
     assert.equal(restored.run("(()=>{const s=snapshotGame();delete s.ecology;return validateGame(s).options.pursuit})()"),true);
     restored.run("setEcologyOption('pursuit',true)");
     assert.equal(restored.ids.ecologyPreset.value,'custom');
+});
+test('containment desk starts a genuine drill, preserves actual location and recovers after reload',()=>{
+    const f=fixture();f.run("applyEcologyPreset('sanctuary');startContainmentDrill()");
+    assert.match(f.ids.securityIncident.textContent,/DRILL/);assert.equal(f.run("containmentState.incident.home"),f.run("animals[0].paddock"));
+    assert.equal(f.run("moveAnimal(animals[0],animals[0].zone,animals[0].paddock)"),false);
+    f.run("for(let i=0;i<220&&containmentState.incident.phase!=='loose';i++)tickBiosphere();saveGame()");
+    assert.equal(f.run("containmentState.incident.phase"),'loose');assert.notEqual(f.run("actualPaddock(animals[0])"),f.run("animals[0].paddock"));assert.match(f.ids.securityLocation.textContent,/Actual:/);
+    const g=fixture(f.storage);assert.equal(g.run('containmentState.incident.phase'),'loose');assert.equal(g.ids.securityDispatch.disabled,false);
+    g.run("dispatchContainment();for(let i=0;i<500&&containmentState.incident;i++)tickBiosphere();saveGame()");
+    assert.equal(g.run('containmentState.recovered'),1);assert.equal(g.run('containmentState.incident'),null);
+    assert.equal(g.run("actualPaddock(animals[0])"),g.run("animals[0].paddock"));
+    const h=fixture(g.storage);assert.equal(h.run('containmentState.recovered'),1);assert.equal(h.run('containmentState.options.mortality'),false);
+    assert.throws(()=>h.run("validateGame({...snapshotGame(),containment:{...snapshotGame().containment,options:{frequency:'extreme',mortality:true}}})"),/Invalid containment settings/);
+});
+test('an empty saved park is not reseeded after an optional encounter loss',()=>{
+    const f=fixture();f.run("Containment.recordDeath(containmentState,ecologyRecord(animals[0]),parkSeconds,'contact');animals=[];ecologySync();saveGame()");
+    const g=fixture(f.storage);assert.equal(g.run('animals.length'),0);assert.equal(g.run('containmentState.losses'),1);
+});
+test('real predator encounter damage is nonfatal unless mortality is explicitly enabled',()=>{
+    for(const lethal of [false,true]){
+        const f=fixture();
+        f.run(`const wet=sectorList[4];const pred=makeAnimal(speciesFor(4),wet,'Paddock Alpha',12),prey=makeAnimal(speciesFor(3),wet,'Paddock Beta',12);pred.hunger=90;prey.health=18;animals.push(pred,prey);ecologySync();
+        Containment.start(containmentState,ecologyRecord(pred),securityPads()[4],parkSeconds,false);
+        containmentState.incident.phase='loose';containmentState.incident.pad='Paddock Beta';ecologySync();
+        Object.assign(ecologyEngine.items.get(pred.id),{x:-9.5,z:0,px:-9.5,pz:0,thirst:10,energy:95,mode:'roam',cooldown:0});
+        Object.assign(ecologyEngine.items.get(prey.id),{x:1,z:0,px:1,pz:0,thirst:10,energy:95,mode:'roam',cooldown:0});
+        setEcologyOption('injuries',true);setContainmentMortality(${lethal});for(let i=0;i<25;i++)tickBiosphere();`);
+        assert.equal(f.run('animals.some(a=>a.id===prey.id)'),!lethal);
+        assert.equal(f.run('containmentState.losses'),lethal?1:0);
+        if(!lethal)assert.equal(f.run('prey.health'),5);
+    }
 });
 test('land assignments separate predator and prey and collision remains active with needs disabled',()=>{
     const f=fixture();

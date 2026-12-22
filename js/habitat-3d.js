@@ -39,7 +39,7 @@ const Habitat3D = (() => {
     function specimenPose(animal,type,zone,seconds,diet){
         return CreatureBehavior.pose(animal,type,zone,seconds,groundHeight,diet);
     }
-    function createScene(T, index, paddock, qualityName='medium') {
+    function createScene(T, index, paddock, qualityName='medium',gates={east:false,west:false}) {
         qualityName=EnvironmentPBR.validQuality(qualityName);
         const q=EnvironmentPBR.presets[qualityName];
         const p=profiles[index] || profiles[0], underwater=index===6,layout=reserve(index),extent=layout.extent,scale=layout.scale;
@@ -123,18 +123,19 @@ const Habitat3D = (() => {
         }
         const pools=layout.pools,pool=pools[0];
         const nearPool=(x,z,margin=1)=>pools.some(p=>Math.hypot((x-p[0])/p[2],(z-p[1])/p[3])<margin);
+        const gateLane=(x,z,margin=0)=>(x>=0?gates.east:gates.west)&&Containment.corridorClearance(index,x,z)<Containment.gateHalf+margin;
         const isPath=(x,z)=>CreatureBehavior.routeClearance(index,x,z)<3;
         const treeCount=Math.min(172,Math.round(p.trees*scale*scale*.60));
         const randomPoint=()=>[(rnd()-.5)*(layout.width-8),(rnd()-.5)*(layout.width-8)];
         for(let i=0,placed=0;i<treeCount*7&&placed<treeCount;i++){
             const [x,z]=randomPoint(),size=(index===0?5.5:index===7?3.8:3.4)+rnd()*3.2;
-            if(nearPool(x,z,1.25)||Math.min(CreatureBehavior.routeClearance(index,x,z),Ecology.clearance(index,x,z))<size*1.3+9||Math.hypot(x,z)<10)continue;
+            if(gateLane(x,z,size*1.5+5)||nearPool(x,z,1.25)||Math.min(CreatureBehavior.routeClearance(index,x,z),Ecology.clearance(index,x,z))<size*1.3+9||Math.hypot(x,z)<10)continue;
             tree(x,z,size);placed++;
         }
         const rocks=Math.round((underwater?95:80)*scale*scale*.45);
         for(let i=0;i<rocks;i++){
             const [x,z]=randomPoint(),size=.35+rnd()*(index===3?3.2:1.55);
-            if(!underwater&&(nearPool(x,z,1.15)||Math.min(CreatureBehavior.routeClearance(index,x,z),Ecology.clearance(index,x,z))<8+size*1.4||Math.hypot(x,z)<8))continue;
+            if(!underwater&&(gateLane(x,z,size+4)||nearPool(x,z,1.15)||Math.min(CreatureBehavior.routeClearance(index,x,z),Ecology.clearance(index,x,z))<8+size*1.4||Math.hypot(x,z)<8))continue;
             if(underwater&&size>.42&&CreatureBehavior.routeClearance(index,x,z)===0)continue;
             rock(x,z,size,index===3?[0x474748,0x69605b,0x8f7767][i%3]:p.detail);
         }
@@ -173,21 +174,28 @@ const Habitat3D = (() => {
             }
         }
         // Physical perimeter visible in every habitat, with taller heavy-security
-        // posts and overflight containment in the aviary. Collision is not yet simulated.
+        // posts and overflight containment in the aviary. Open crisis gates match the simulation corridor.
         const fenceH=index===1?5:index===5?layout.roof:underwater?6:2.8;
         const steel=underwater?0x527b84:0x6c7772,rail=underwater?0x38677a:0x71807a;
         const n=Math.ceil(layout.width/4),step=layout.width/n;
         for(const axis of [0,1])for(const sign of [-1,1]){
+            const open=axis===1&&(sign===1?gates.east:gates.west);
+            const gateHalf=open?Containment.gateHalf:0;
             const point=u=>axis===0?[u,sign*extent]:[sign*extent,u];
             const height=(x,z)=>index===5?0:groundHeight(index,x,z);
             for(let i=0;i<=n;i++){
                 const u=-extent+i*step,[x,z]=point(u),y=height(x,z);
-                if(axis===0||i>0&&i<n)shape('box',x,y+fenceH/2,z,.23,fenceH,.23,steel);
-                if(i===n)continue;
+                if((axis===0||i>0&&i<n)&&(!open||Math.abs(u)>=gateHalf))shape('box',x,y+fenceH/2,z,.23,fenceH,.23,steel);
+                if(i===n||open&&u<gateHalf&&u+step>-gateHalf)continue;
                 const [nx,nz]=point(u+step),ny=height(nx,nz),tilt=Math.atan2(ny-y,step),len=Math.hypot(step,ny-y);
                 for(let h=.45;h<=fenceH;h+=index===1?.62:index===5?2.6:.85){
                     shape('box',(x+nx)/2,(y+ny)/2+h,(z+nz)/2,axis===0?len:.064,.065,axis===0?.064:len,rail,axis===1?-tilt:0,0,axis===0?tilt:0);
                 }
+            }
+            if(open)for(const z of [-gateHalf,gateHalf]){
+                const x=sign*extent,y=groundHeight(index,x,z);
+                shape('box',x,y+fenceH*.55,z,.8,fenceH*1.1,.8,0x384442);
+                shape('box',x-sign*3,y+fenceH*.65,z,6,.20,.26,0x9b8042);
             }
         }
         if(index===5)for(let i=-extent;i<=extent;i+=9){
@@ -630,6 +638,22 @@ const Habitat3D = (() => {
         entity.shadow.geometry.dispose();entity.shadow.material.dispose();
     }
     function setStatus(id,value){const node=document.getElementById(id);if(node&&node.textContent!==value)node.textContent=value;}
+    function updateResponseVehicle(T,world,pose){
+        if(!pose){if(world.responseVehicle)world.responseVehicle.visible=false;return;}
+        let rover=world.responseVehicle;
+        if(!rover){
+            rover=new T.Group();rover.name='Containment response rover';
+            const box=(w,h,d,color,x,y,z)=>{const mesh=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshStandardMaterial({color,roughness:.7,metalness:.25}));mesh.position.set(x,y,z);mesh.castShadow=true;rover.add(mesh);};
+            box(1.48,.28,.82,0x222b29,0,.39,0);box(.92,.50,.80,0x40594c,.15,.70,0);
+            box(.46,.34,.77,0x203944,.32,1.04,0);box(.34,.15,.40,0xf7ab35,.10,1.31,0);
+            for(const x of [-.53,.53])for(const z of [-.42,.42]){
+                const tire=new T.Mesh(new T.CylinderGeometry(.24,.24,.17,12),new T.MeshStandardMaterial({color:0x181a1a,roughness:.95}));
+                tire.rotation.x=Math.PI/2;tire.position.set(x,.24,z);rover.add(tire);
+            }
+            world.responseVehicle=rover;world.scene.add(rover);
+        }
+        rover.visible=true;rover.position.set(pose.x,pose.y,pose.z);rover.rotation.y=pose.yaw;
+    }
     function draw(target,seconds){
         if(unavailable||document.getElementById('opticRenderMode')?.value==='artwork')return false;
         try{
@@ -637,17 +661,18 @@ const Habitat3D = (() => {
             const {T,canvas,renderer,camera}=view,index=sectorList.indexOf(target.zone);
             if(index<0)return false;
             const q=EnvironmentPBR.presets[qualityName],textures=EnvironmentPBR.state();
-            const key=index+'|'+target.paddock+'|'+qualityName+'|'+textures.key;
+            const pad=actualPaddock(target),gates=Containment.gates(containmentState,index,pad);
+            const key=index+'|'+pad+'|'+qualityName+'|'+textures.key+'|'+Number(gates.east)+Number(gates.west);
             if(view.key!==key){
                 unloadHabitat();
                 renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,q.dpr));
                 if(renderer.shadowMap){renderer.shadowMap.enabled=Boolean(q.shadow);renderer.shadowMap.type=T.PCFSoftShadowMap;}
-                view.world=createScene(T,index,target.paddock,qualityName);view.key=key;view.width=0;
+                view.world=createScene(T,index,pad,qualityName,gates);view.key=key;view.width=0;
             }
             const old=document.getElementById('uniqueOpticCanvas');canvas.hidden=false;old.hidden=true;
             const width=Math.max(1,Math.min(q.width,Math.round(canvas.clientWidth||600))),height=Math.max(1,Math.round(width*9/16));
             if(width!==view.width||height!==view.height){renderer.setSize(width,height,false);camera.aspect=width/height;camera.updateProjectionMatrix();view.width=width;view.height=height;}
-            const residents=animals.filter(a=>a.zone===target.zone&&a.paddock===target.paddock);
+            const residents=animals.filter(a=>a.zone===target.zone&&actualPaddock(a)===pad);
             if(index!==5&&index!==6&&residents.some(a=>!ecologyEngine?.items.has(a.id)))ecologySync();
             const current=new Set(residents.map(a=>a.id));
             for(const [id,entity] of view.creatures)if(!current.has(id)){removeCreature(entity);view.creatures.delete(id);}
@@ -698,6 +723,9 @@ const Habitat3D = (() => {
                 const subject={id:a.id,name:s.name,pose,width:frame.width,height:frame.height,depth:frame.depth,anchor:frame.anchor,flyer:frame.flyer,artLabel,rigged};
                 candidates.push(subject);if(a.id===target.id)focus=subject;
             }
+            const team=Containment.teamPose(containmentState,index,pad,seconds,parkSeconds,groundHeight);
+            updateResponseVehicle(T,view.world,team);
+            const teamFocus=team?{pose:team,width:1.75,height:1.5,depth:1.12,anchor:0,rigged:true}:null;
             focus=focus||{pose:{x:3,y:0,z:3},width:4,height:4,anchor:.015};
             if(cameraMode==='action'){
                 if(view.actionKey!==key){view.actionKey=key;view.actionId=null;view.actionSince=-Infinity;}
@@ -711,7 +739,8 @@ const Habitat3D = (() => {
             let cameraResult, cameraInfo='';
             if(cameraMode==='tracking'||cameraMode==='orbit'||cameraMode==='action'){
                 const preferred=focus.rigged&&cameraMode!=='orbit'?(focus.flyer?.91:.57)+pose.yaw:yaw;
-                const partner=cameraMode==='action'&&['pursuit','stalk','flee','display'].includes(pose.interaction)?candidates.find(c=>c.id===pose.relatedId):null;
+                let partner=cameraMode==='action'&&['pursuit','stalk','flee','display'].includes(pose.interaction)?candidates.find(c=>c.id===pose.relatedId):null;
+                if(!partner&&teamFocus&&focus.id===containmentState?.incident?.animalId&&cameraMode!=='orbit')partner=teamFocus;
                 cameraResult=encounterCamera(T,view.world,focus,partner,zoom,camera.aspect)||resolveSpecimenCamera(T,view.world,focus,preferred,zoom,cameraMode,camera.aspect,cameraMode==='action'?null:view.lastAngle);
                 view.lastAngle=cameraResult.angle;
                 // Smooth camera motion only if the intermediate pose is also
@@ -756,7 +785,7 @@ const Habitat3D = (() => {
             EnvironmentPBR.animate(view.world,seconds,night);
             canvas.classList.toggle('night-optics',night);
             renderer.render(view.world.scene,camera);
-            setStatus('habitatRendererStatus',profiles[index].name+' · '+view.world.layout.width+' × '+view.world.layout.width+' units · '+(cameraMode==='action'?'DIRECTOR: '+(focus.name||'Specimen')+' · ':'')+residents.length+' resident'+(residents.length===1?'':'s')+' · '+(night?'LOW-LIGHT SIM':'3D CAMERA')+' · '+textures.label+' / '+q.label.toUpperCase()+cameraInfo+' · '+(focus.artLabel||'FAMILY ART'));
+            setStatus('habitatRendererStatus',profiles[index].name+' · '+view.world.layout.width+' × '+view.world.layout.width+' units · '+(cameraMode==='action'?'DIRECTOR: '+(focus.name||'Specimen')+' · ':'')+residents.length+' resident'+(residents.length===1?'':'s')+' · '+(night?'LOW-LIGHT SIM':'3D CAMERA')+' · '+textures.label+' / '+q.label.toUpperCase()+cameraInfo+' · '+(focus.artLabel||'FAMILY ART')+(isEscaped(target)?' · CONTAINMENT INCIDENT':''));
             setStatus('habitatActivity',pose.activity||'OBSERVING');
             return true;
         }catch(error){
@@ -775,5 +804,5 @@ const Habitat3D = (() => {
     }
     function getQuality(){return qualityName;}
     function setNight(enabled){night=Boolean(enabled);}
-    return {currentSubject:()=>view?.subjectId,updateCollisionRing,removeCollisionRing,encounterCamera,updateCareProp,removeCareProp,profiles,seedOf,groundHeight,specimenPose,specimenFrame,frameForArt,createScene,disposeScene,resolveSpecimenCamera,visibility,rayClear,cameraAim,screenFrame,wideCamera,updateReserveLighting,updateCoastalLighting,createCoastalWake,updateCoastalWake,disposeCoastalWake,draw,unloadHabitat,setCamera,rotate,setZoom,setNight,setQuality,getQuality};
+    return {currentSubject:()=>view?.subjectId,updateResponseVehicle,updateCollisionRing,removeCollisionRing,encounterCamera,updateCareProp,removeCareProp,profiles,seedOf,groundHeight,specimenPose,specimenFrame,frameForArt,createScene,disposeScene,resolveSpecimenCamera,visibility,rayClear,cameraAim,screenFrame,wideCamera,updateReserveLighting,updateCoastalLighting,createCoastalWake,updateCoastalWake,disposeCoastalWake,draw,unloadHabitat,setCamera,rotate,setZoom,setNight,setQuality,getQuality};
 })();

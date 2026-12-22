@@ -1,6 +1,15 @@
-# Isla Nublar Terminal — v9.7.1 Solid Reserves
+# Isla Nublar Terminal — v9.8.0 Containment & Crisis
 
 Static browser park-management simulation. Open `index.html` through a static HTTP server or GitHub Pages; no build step or backend is required.
+
+## v9.8.0 Containment & Crisis
+
+- Operations > Containment Command separates an animal's assigned home from its actual paddock. Land specimens walk/run along a cleared, opened gate corridor; the camera changes local scenes only when the animal crosses the perimeter. The incident keeps both gates open until the mission concludes.
+- A safe drill provides a user-triggered, nonviolent way to rehearse recovery. Dispatching stages a small original 3D rover in the destination; it navigates with swept obstacles and animal separation. Three consecutive close, unobstructed simulation ticks are required to secure the animal, followed by a short recovery hold and guided movement back through the gates. Recovery is not a fixed-duration timer. The rover is visible in the destination reserve, not animated continuously between scenes during the return transfer.
+- Automatic land incidents are off by default; low, normal and high settings alter perimeter wear and risk based on animal needs and simulated power. A damaged inactive perimeter can be repaired for 5 Amber. Real breach encounters can inflict greater injury; defending large herd animals can counter. Optional mortality requires encounter injuries, is off by default, and removes a lost animal from the registry. Ordinary need damage stays nonfatal. Sanctuary turns off automatic crises and mortality; an already active incident still needs recovery.
+- Save/import persists and validates incident location, phase, team position, options, condition, recovery history and recorded losses. Existing archives safely default to no incidents. Original rigs, genomes, progression, artwork and the physics-inspired conservative land collision model remain intact.
+- This is one active land incident at a time. No fully simulated staff network, manual team waypoints, chase/attack contact animations beyond existing threat/retreat poses, transport animation, carcasses, quarantine, guest/business liabilities, aquatic/aerial escapes, or payments yet. The park clock only runs while the document is visible.
+- Verify with `node tests/containment.cjs`, `node tests/collision.cjs`, `node tests/ecology.cjs`, and `node tests/regression.cjs`. Real GPU visual review is still required. This is stacked on v9.7.1; no live deployment or payment activation.
 
 ## v9.7.1 Solid Reserves
 

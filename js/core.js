@@ -162,7 +162,7 @@ function logMessage(text) {
 
 function initApp() {
     const restored = loadGame();
-    seedAnimals();
+    if(!restored)seedAnimals();
     const sectorBtnContainer = document.getElementById('sectorFilterButtons');
     sectorBtnContainer.innerHTML = '';
     sectorList.forEach(sec => {
@@ -176,7 +176,7 @@ function initApp() {
     initMiningCanvas();
     refreshGameUI();
     switchTab('sectors');
-    logMessage(restored ? 'Saved park restored. Terminal v9.7.1 online.' : 'Terminal v9.7.1 online.');
+    logMessage(restored ? 'Saved park restored. Terminal v9.8.0 online.' : 'Terminal v9.8.0 online.');
     startBiosphereClock();
     document.addEventListener('visibilitychange', () => {
         if (document.hidden) stopMiningSession('Mining session ended while terminal was hidden.');
@@ -435,9 +435,9 @@ function renderSectorCensus(sectorName) {
     const container=byId('paddocksContainer'); container.innerHTML='';
     const warnings=[];
     for(const pad of paddocksBySector[sectorName]){
-        const occupants=residents.filter(a=>a.paddock===pad), used=occupancy(sectorName,pad),cap=profile.capacity;
+        const occupants=residents.filter(a=>actualPaddock(a)===pad), used=occupancy(sectorName,pad),cap=profile.capacity;
         const reservations=eggs.filter(e=>e.zone===sectorName&&e.paddock===pad).length;
-        const names=occupants.map(individualLabel).join(', ')||'Empty';
+        const names=occupants.map(a=>individualLabel(a)+(isEscaped(a)?' (escaped from '+a.paddock+')':'')).join(', ')||'Empty';
         const card=document.createElement('div');card.className='paddock-card';
         card.innerHTML=`<strong>${pad}</strong> · ${used}/${cap} spaces (${reservations} reserved)<progress value="${Math.min(used,cap)}" max="${cap}"></progress><p>${names}</p>`;
         container.appendChild(card);
@@ -529,7 +529,7 @@ function loadOpticFeed(index) {
         }
         ctx.fillStyle='rgba(3,10,12,.66)';ctx.fillRect(0,0,w,58);ctx.fillRect(0,h-36,w,36);
         ctx.fillStyle='#d6f7e7';ctx.font='13px monospace';ctx.fillText(individualLabel(a),13,22);
-        ctx.fillStyle='#6df0bb';ctx.font='11px monospace';ctx.fillText(`CAM ${String(zone+1).padStart(2,'0')} · ${stage(a).toUpperCase()} · ${a.paddock} · ${SpecimenArt.label(s,art)}`,13,40);
+        ctx.fillStyle='#6df0bb';ctx.font='11px monospace';ctx.fillText(`CAM ${String(zone+1).padStart(2,'0')} · ${stage(a).toUpperCase()} · ${actualPaddock(a)} · ${SpecimenArt.label(s,art)}`,13,40);
         ctx.fillText(pose.activity,13,54);
         ctx.fillStyle='#f4e5b7';ctx.fillText(`HEALTH ${a.health}% | HUNGER ${a.hunger}% | STRESS ${a.stress}%`,13,h-14);
         animationFrameId=requestAnimationFrame(frame);

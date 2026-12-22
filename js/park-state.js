@@ -53,7 +53,7 @@ function updatePowerUI() {
     text('gridLoad', `${Math.round(total / base * 160)} MW (simulated)`);
 }
 function refreshGameUI() {
-    ecologySync();refreshEcologyControls();
+    ecologySync();refreshEcologyControls();refreshContainment();
     updateResourceUI(); updateMiningUI(); updatePowerUI(); updateLabUI();
     renderGenomeVault(); renderBiosphereRegistry(); renderSectorCensus(activeSectorFilter);
     if(!activeAnimal())activeFeedIndex=0;
@@ -62,8 +62,8 @@ function refreshGameUI() {
 }
 function updateTelemetry(a) {
     const s=speciesFor(a.speciesId),risk=cohabitRisk(a);
-    text('activeFeedTitle', `Isla Nublar Live Optics // ${a.zone} [${a.paddock}]`);
-    text('telemetryName',individualLabel(a)); text('telemetrySector',a.zone);text('telemetryPaddock',a.paddock);
+    text('activeFeedTitle', `Isla Nublar Live Optics // ${a.zone} [${actualPaddock(a)}]`);
+    text('telemetryName',individualLabel(a)); text('telemetrySector',a.zone);text('telemetryPaddock',actualPaddock(a)+(isEscaped(a)?' · Home: '+a.paddock:''));
     text('telemetryDiet',s.diet);text('telemetryStatusTag',animalMood(a));text('telemetryType',s.type.toUpperCase()+' PHYSIOLOGY');
     text('telemetryThreat',s.threat);text('telemetryTrait',a.trait);
     text('telemetryAge',`${stage(a)} · ${a.ageDays} days`); text('telemetryTemperament',a.temperament);
@@ -72,6 +72,7 @@ function updateTelemetry(a) {
     text('telemetryHabitat',!suitable(s,a.zone)?'Mismatched biome':risk.mixed?'Mixed predators/prey':risk.territorial?'Territorial conflict':risk.alone?'Herd companion recommended':'Compatible habitat');
     setOptions('telemetrySectorSelect',sectorList.filter(z=>suitable(s,z)||z===a.zone),a.zone);
     setOptions('telemetryPaddockSelect',paddocksBySector[a.zone].filter(p=>p===a.paddock||occupancy(a.zone,p,a.id)<capacity(a.zone)&&safeAssignment(s,a.zone,p,a.id)),a.paddock);
+    for(const id of ['telemetrySectorSelect','telemetryPaddockSelect','telemetryFeedButton','telemetryTreatButton','telemetryAgitateButton'])if(byId(id))byId(id).disabled=isEscaped(a);
 }
 function setOptions(id, values, chosen) {
     const select = byId(id);
@@ -148,7 +149,7 @@ function balanceGrid() {
 }
 function scanPerimeters() {
     const boosted = zoneVoltages.filter((v, i) => v > baseVoltages[i]).length;
-    logMessage(`Perimeter review: 8 simulated zones; ${boosted} boosted. No breach model implemented yet.`);
+    logMessage(`Perimeter review: 8 zones; ${boosted} boosted. ${containmentState.incident?Containment.labels[containmentState.incident.phase]:'No active incident'}. ${Object.values(containmentState.condition).filter(v=>v<60).length} paddock(s) below 60% integrity.`);
 }
 
 // Only validated, versioned game data enters the engine; imports never inject HTML.
@@ -158,7 +159,7 @@ function snapshotGame() {
         ...(d.hybrid ? {baseId: d.baseId, donor1: d.donor1, donor2: d.donor2} : {})}));
     return {version: 3, amber, dna, labLevel, drillLevel, splicedTotal, zoneVoltages: [...zoneVoltages],
         paddockCounts: sectorList.map(zone => paddocksBySector[zone].length),
-        shards: baseSpecies.map(d => genomeVault[d.name].count), specimens, animals: animals.map(a=>({...a})), eggs: eggs.map(e=>({...e})), nextAnimalId,nextEggId,parkSeconds,ecology:{settings:ecologySettings||Ecology.settings(null),state:Ecology.exportState(ecologyEngine)}};
+        shards: baseSpecies.map(d => genomeVault[d.name].count), specimens, animals: animals.map(a=>({...a})), eggs: eggs.map(e=>({...e})), nextAnimalId,nextEggId,parkSeconds,ecology:{settings:ecologySettings||Ecology.settings(null),state:Ecology.exportState(ecologyEngine)},containment:Containment.exportState(containmentState)};
 }
 function validInt(value, min, max) { return Number.isSafeInteger(value) && value >= min && value <= max; }
 function validateCatalog(data) {
@@ -239,10 +240,13 @@ function validateGame(data) {
         if(reserved+present>capacity(e.zone))throw Error('Incubator destination over capacity.');
     }
     if(data.ecology!=null&&(typeof data.ecology!=='object'||Array.isArray(data.ecology)||!data.ecology.settings))throw Error('Invalid ecology archive.');
-    const options=Ecology.settings(data.ecology?.settings),engine=Ecology.restore(data.ecology?.state,ecologyRecords(individuals,id=>restored.find(s=>s.id===id)),data.parkSeconds);
-    return {...result,options,engine,individuals,pending,nextIndividualId:data.nextAnimalId,nextIncubatorId:data.nextEggId,parkTime:data.parkSeconds,migrated:data.version<3};
+    const lookup=id=>restored.find(s=>s.id===id);
+    const security=Containment.restore(data.containment,baseEcologyRecords(individuals,lookup),securityPads(pads),data.parkSeconds,id=>Boolean(lookup(id)),data.nextAnimalId);
+    const options=Ecology.settings(data.ecology?.settings),engine=Ecology.restore(data.ecology?.state,ecologyRecords(individuals,lookup,security),data.parkSeconds);
+    return {...result,options,engine,security,individuals,pending,nextIndividualId:data.nextAnimalId,nextIncubatorId:data.nextEggId,parkTime:data.parkSeconds,migrated:data.version<3};
 }
-function applyValidatedGame({data,pads,restored,individuals,pending,nextIndividualId,nextIncubatorId,parkTime,options,engine}) {
+function applyValidatedGame({data,pads,restored,individuals,pending,nextIndividualId,nextIncubatorId,parkTime,options,engine,security}) {
+    containmentState=security||Containment.create();
     ecologySettings=options||Ecology.settings(null);ecologyEngine=engine||Ecology.create(parkTime);
     animals=individuals;eggs=pending;nextAnimalId=nextIndividualId;nextEggId=nextIncubatorId;parkSeconds=parkTime;
     amber = data.amber; dna = data.dna; labLevel = data.labLevel; drillLevel = data.drillLevel; splicedTotal = data.splicedTotal;
@@ -280,7 +284,7 @@ function loadGame() {
 function exportGame() {
     const blob = new Blob([JSON.stringify(snapshotGame(), null, 2)], {type:'application/json'});
     const url = URL.createObjectURL(blob);
-    const a = document.createElement('a'); a.href = url; a.download = 'isla-terminal-v9.4-save.json';
+    const a = document.createElement('a'); a.href = url; a.download = 'isla-terminal-v9.8-save.json';
     a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
     logMessage('Save backup exported.');
 }

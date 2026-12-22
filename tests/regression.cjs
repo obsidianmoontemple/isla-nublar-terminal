@@ -706,6 +706,39 @@ test('land gait solver plants stance feet, lifts swing feet and preserves bounde
     assert.ok(contacts>350&&runSeen);
     console.log('  '+contacts+' sampled stance contacts; max world-height error '+maxError.toFixed(3)+' units.');
 });
+test('anatomical redesign: individual biped profiles, localized feathers, sculpted faces and back-only Spinosaurus sail',()=>{
+    const R=run('CreatureRigs'),species=run('baseSpecies'),skulls=new Set(),bodies=new Set();let revised=0,bipeds=0;
+    for(const s of species){
+        const p=R.catalog[s.id],r=R.create(THREE,s);
+        if(r.features?.skull){
+            const skull=r.features.skull;
+            assert.ok(skull.to>skull.from&&r.features.headEnd>=skull.to,s.name);
+            assert.ok(skull.rings.length>=5,s.name);revised++;
+        }
+        if(p.family==='biped'){
+            bipeds++;skulls.add(JSON.stringify(p.cranial));bodies.add(JSON.stringify(p.bodyDesign));
+            assert.ok(r.features.skull,s.name);
+            const coat=p.bodyDesign.at(-1);
+            if(coat==='bare')assert.equal(r.features.feathers.length,0,s.name);
+            else assert.ok(r.features.feathers.length>0,s.name);
+            assert.ok(r.features.feathers.every(f=>['forelimb','tail'].includes(f.region)),s.name);
+        }
+        if([10,31].includes(s.id)){assert.equal(p.surface,'scale');assert.equal(r.features.feathers.length,0);}
+        if(s.id===17){
+            assert.equal(r.features.sail.length,1);
+            const sail=r.features.sail[0];assert.equal(sail.kind,'spinosaur');assert.equal(sail.closed,true);
+            const tail=r.bones.find(b=>b.name==='tail 1');assert.ok(tail);
+            r.group.updateMatrixWorld(true);
+            const tailX=tail.getWorldPosition(new THREE.Vector3()).x;
+            assert.ok(sail.x0>tailX,'sail must stop before the free tail');
+            const a=r.mesh.geometry.attributes.position;
+            for(let i=sail.from;i<sail.to;i++)assert.ok(a.getX(i)>sail.x0-.4,'a sail vertex crossed the rear boundary');
+        }
+        r.dispose();
+    }
+    assert.equal(bipeds,25);assert.equal(skulls.size,25);assert.equal(bodies.size,25);
+    assert.equal(revised,45);
+});
 test('all 68 articulated species: actual skinned geometry camera checks across stages, activities, and orbit',()=>{
     const R=run('CreatureRigs'),H=run('Habitat3D'),species=run('baseSpecies'),zones=run('sectorList');let checks=0,limited=0;
     const worlds=zones.map((z,i)=>H.createScene(THREE,i,'Paddock Alpha','low'));
@@ -716,7 +749,7 @@ test('all 68 articulated species: actual skinned geometry camera checks across s
             for(const stage of ['Adult','Juvenile'])for(const t of [0,23,47,91])for(const mode of ['tracking','orbit']){
                 const pose=H.specimenPose({id:s.id,health:100,hunger:80,stress:10},s.type,zone,t,s.diet);
                 r.animate(pose,stage,t);r.mesh.skeleton.update();
-                const focus={pose,...r.frame(stage,pose),rigged:true},preferred=mode==='tracking'?pose.yaw+(focus.flyer?.91:-.45):.72+s.id*.17;
+                const focus={pose,...r.frame(stage,pose),rigged:true},preferred=mode==='tracking'?pose.yaw+(focus.flyer?.91:.57):.72+s.id*.17;
                 const result=H.resolveSpecimenCamera(THREE,w,focus,preferred,1,mode);
                 if(result.score<5){limited++;limitedNames.push(s.name+'/'+stage+'/'+t+'/'+mode);}
                 const camera=new THREE.PerspectiveCamera(48,16/9,.1,150);camera.position.copy(result.position);camera.lookAt(result.aim);camera.updateMatrixWorld();

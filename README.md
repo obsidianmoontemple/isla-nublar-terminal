@@ -1,6 +1,13 @@
-# Isla Nublar Terminal — v9.5.1 The Awakening
+# Isla Nublar Terminal — v9.5.2 The Awakening
 
 Static browser park-management simulation. Open `index.html` through a static HTTP server or GitHub Pages; no build step or backend is required.
+
+## v9.5.2 The Awakening — anatomical differentiation
+
+- 45 terrestrial dinosaur models receive individualized body silhouettes and sculpted, independently articulated skull and mandible surfaces, eye sockets, local pigmentation, beaks or teeth, and variant-specific horns, crests, frills and armor. The 25 biped variants have independent cranial cross-sections and chest, hip, limb and neck profiles. Brachiosaurus retains its reviewed model; marine, flying, glacial and invertebrate models retain their v9.5.1 rigs.
+- Explicit coat regions control feather geometry per species. Compsognathus and Proceratosaurus use scaly skins; raptors carry localized forelimb and tail plumes. Spinosaurus has a thick, smoothly contoured, closed dorsal sail with radial rib shading and a normal tapered tail with no added sail.
+- Tracking-camera perspective brings the specimens closer and favors the front quarter while preserving the obstruction-aware fallback. Existing habitats, PBR surfaces, vegetation, progression and saves are unchanged.
+- These are deliberately original procedural anatomy prototypes, not final photorealistic reconstructions or assets from a licensed game or film. Colors, integument and some anatomy are artistic interpretations.
 
 ## v9.5.1 The Awakening — creature refinement
 

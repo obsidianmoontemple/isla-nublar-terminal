@@ -158,15 +158,15 @@ const CreatureRigs=(()=>{
         // Body rings are the canonical attachment surface. Features sample
         // the same bind-space positions AND blended weights as the skin.
         let bodyRings=null;
-        const attachments=[];
+        const attachments=[],features={feathers:[],sail:[],skull:null};
         function bone(name,parent,x,y,z=0){
             const b=new T.Bone(),p=v(x,y,z),i=bones.length;b.name=name;b.position.copy(p);
             if(parent!=null){b.position.sub(bind[parent]);bones[parent].add(b);}
             bones.push(b);bind.push(p);return i;
         }
-        function rigBody(y,shoulderY,tailPoints){
-            pelvis=bone('pelvis',null,-.58,y);
-            spine=bone('spine',pelvis,.56,shoulderY);
+        function rigBody(y,shoulderY,tailPoints,hipX=-.58,shoulderX=.56){
+            pelvis=bone('pelvis',null,hipX,y);
+            spine=bone('spine',pelvis,shoulderX,shoulderY);
             let parent=pelvis;
             for(let i=0;i<tailPoints.length;i++){const p=tailPoints[i];parent=bone('tail '+(i+1),parent,...p);tails.push(parent);}
         }
@@ -328,13 +328,142 @@ const CreatureRigs=(()=>{
                 oval(x+.009,y+.004,z*side+side*r*.19,r*.68,r*.35,r*.16,b,0x40302a,1,0,0,-.18,12);
             }
         }
+        // Individually authored upper and lower cranial skins. The mouth seam
+        // is a contour, not an oval stuck beneath a generic cylindrical head.
+        // Teeth and gums follow the lip profile and deform with the jaw bone.
+        function sculptFace({hx,hh,depth,length,rows,eye=.18,eyeX=.025,beak=false,iris=0xc49a58,slit=false,noseX=.78,jawWidth=.91}){
+            const from=pos.length/3,segments=32,steps=9,count=(rows.length-1)*steps;
+            const signed=(k,t,j)=>{
+                const a=rows[k][j],b=rows[k+1][j],d=b-a,slope=(x,y)=>x*y>0?2*x*y/(x+y):0;
+                const m0=k?slope(a-rows[k-1][j],d):d,m1=k+2<rows.length?slope(d,rows[k+2][j]-b):d;
+                return (2*t*t*t-3*t*t+1)*a+(t*t*t-2*t*t+t)*m0+(-2*t*t*t+3*t*t)*b+(t*t*t-t*t)*m1;
+            };
+            const sample=f=>{
+                f=clamp(f,rows[0][0],rows.at(-1)[0]);let k=0;
+                while(k<rows.length-2&&f>rows[k+1][0])k++;
+                const t=(f-rows[k][0])/(rows[k+1][0]-rows[k][0]);
+                return {x:hx+f*length,top:hh+signed(k,t,1)*depth,lip:hh+signed(k,t,2)*depth,w:Math.max(.01,signed(k,t,3)*depth),mand:Math.max(.013,signed(k,t,4)*depth)};
+            };
+            const first=rows[0][0],last=rows.at(-1)[0],gum=new T.Color(0x623833),oral=new T.Color(0x382522),hornColor=new T.Color(0x776044);
+            for(const lower of [false,true]){
+                const start=pos.length/3,boneId=lower?jaw:head;
+                for(let j=0;j<=count;j++){
+                    const f=lerp(first,last,j/count),p=sample(f);
+                    for(let k=0;k<=segments;k++){
+                        const theta=k/segments*Math.PI*2,co=Math.cos(theta),sn=Math.sin(theta);
+                        const q=co>=0?Math.pow(co,.68):-Math.pow(-co,.75);
+                        const width=lower?p.w*jawWidth:p.w;
+                        const z=Math.sign(sn)*Math.pow(Math.abs(sn),.86)*width;
+                        const y=lower?p.lip-depth*.07+(q>0?q*depth*.055:q*p.mand):p.lip+(q>0?q*(p.top-p.lip):q*depth*.065);
+                        const point=v(p.x,y,z);
+                        let pigment=shade(point,lower?-.65+.30*q:.35+.65*q);
+                        if(!lower){
+                            // Localized orbital and snout markings; they do
+                            // not inherit the torso's exact pigment pattern.
+                            const orbit=Math.exp(-(((f-eyeX)/.23)**2)-((q-.48)/.43)**2);
+                            pigment.lerp(accent,.27*orbit);
+                            if(beak&&f>.56)pigment.lerp(hornColor,ease(clamp((f-.56)/.28))*.87);
+                            if(q<-.18)pigment.lerp(oral,ease(clamp((-q-.18)/.6))*.92);
+                        }else{
+                            if(beak&&f>.58)pigment.lerp(hornColor,ease(clamp((f-.58)/.27))*.83);
+                            if(q>.19)pigment.lerp(gum,ease(clamp((q-.19)/.58))*.86);
+                        }
+                        vertex(point,boneId,boneId,0,pigment,(f-first)*1.15,k/segments);
+                        if(j&&k){const a=start+(j-1)*(segments+1)+k-1,b=a+segments+1;faces[0].push(a,a+1,b,b,a+1,b+1);}
+                    }
+                    seams.push([start+j*(segments+1),start+j*(segments+1)+segments]);
+                }
+                for(const end of [0,count]){
+                    const p=sample(end===0?first:last),point=v(p.x,lower?p.lip-p.mand*.46:(p.top+p.lip)*.50,0),center=vertex(point,boneId,boneId,0,shade(point,lower?-.6:.35),0.5,0.5),ring=start+end*(segments+1);
+                    for(let k=0;k<segments;k++)if(end===0)faces[0].push(center,ring+k+1,ring+k);else faces[0].push(center,ring+k,ring+k+1);
+                }
+            }
+            const socket=sample(eyeX),eyeY=socket.lip+(socket.top-socket.lip)*.57,eyeZ=socket.w*.94,r=depth*eye;
+            for(const side of [-1,1]){
+                const z=side*eyeZ;
+                // Shallow socket, iris and individually sculpted lids.
+                oval(socket.x,eyeY,z,r*1.18,r*1.02,r*.25,head,0x30261f,1,0,0,-.10,18);
+                oval(socket.x+.008,eyeY,z+side*r*.14,r*.79,r*.74,r*.29,head,iris,2,0,0,0,20);
+                oval(socket.x+.020,eyeY,z+side*r*.33,r*(slit?.25:.43),r*.59,r*.16,head,0x151410,2,0,0,0,18);
+                oval(socket.x-.009,eyeY+r*.65,z+side*r*.07,r*1.25,r*.30,r*.27,head,null,0,0,0,-.09,16);
+                oval(socket.x+.014,eyeY-r*.68,z+side*r*.04,r*1.02,r*.21,r*.21,head,null,0,0,0,.08,14);
+            }
+            const nostril=sample(noseX),nr=depth*.11;
+            nostrils(nostril.x,nostril.lip+(nostril.top-nostril.lip)*.54,nostril.w*.94,nr,head);
+            if(!beak){
+                const teethCount=Math.max(5,Math.min(18,Math.round(length*11)));
+                for(let j=0;j<teethCount;j++){
+                    const f=lerp(.12,.94,(j+.35)/teethCount),p=sample(f),r=depth*(.12+.07*Math.sin(Math.PI*j/teethCount));
+                    for(const side of [-1,1]){
+                        const z=p.w*.75*side;
+                        spike([p.x,p.lip-depth*.03,z],[p.x+.017,p.lip-r*1.13,z*.98],r*.25,head,0xd2c5a5,.008);
+                        if(j%2===0)spike([p.x+length*.02,p.lip-depth*.095,z*.88],[p.x+length*.035,p.lip+depth*.027,z*.87],r*.19,jaw,0xc3b697,.004);
+                    }
+                }
+            }
+            features.skull={rings:rows,from,to:pos.length/3,eyeX,eyeDepth:eye,beak};
+            return {sample,socket};
+        }
+        // Pennaceous feather blades are tapered, cambered and weighted to an
+        // explicit limb or tail region. They do not cross over into unfeathered
+        // species or form a generic dorsal ridge.
+        function featherBlade(a,b,width,normal,boneId,region,band=0,weight=null){
+            const along=b.clone().sub(a),side=normal.clone().cross(along).normalize();
+            if(side.lengthSq()<.001)return;
+            const from=pos.length/3,w=weight||{a:boneId,b:boneId,t:0},rows=7;
+            for(let j=0;j<=rows;j++){
+                const f=j/rows,p=a.clone().lerp(b,f).addScaledVector(normal,Math.sin(f*Math.PI)*width*.27),ww=width*Math.pow(Math.sin(Math.PI*f),.72)*(.95-.25*f);
+                const tone=band?ease(clamp((Math.sin(f*12+band)+.65)/1.8)):f*.28;
+                for(let k=-1;k<=1;k++){
+                    const point=p.clone().addScaledVector(side,k*ww).addScaledVector(normal,k===0?width*.12:0),pig=shade(point,.18).lerp(accent,tone*.64);
+                    if(k===0)pig.multiplyScalar(1.09);
+                    vertex(point,w.a,w.b,w.t,pig,f,(k+1)/2);
+                    if(j&&k>-1){const x=from+(j-1)*3+k,y=x+3;faces[3].push(x,x+1,y,y,x+1,y+1);}
+                }
+            }
+            features.feathers.push({region,from,to:pos.length/3});
+        }
+        // A sculpted, closed cross-section dorsal sail: broad fleshy base,
+        // thin rounded crown, asymmetrical profile and radial pigmentation.
+        // Spinosaurus has ONLY this back sail; its tail is a regular skin loft.
+        function sculptSail(x0,x1,peak,color,kind){
+            const rings=bodyRings.filter(r=>r.center.x>=x0&&r.center.x<=x1).sort((a,b)=>a.center.x-b.center.x);
+            if(rings.length<3)return;
+            const from=pos.length/3,n=rings.length-1,seg=24;
+            const heights=kind==='spinosaur'?[0,.27,.61,.87,1,.96,.77,.40,.13,0]:[0,.45,.85,1,.70,.22,0];
+            for(let j=0;j<=n;j++){
+                const f=j/n,g=f*(heights.length-1),k=Math.min(heights.length-2,Math.floor(g)),t=g-k,h=lerp(heights[k],heights[k+1],ease(t));
+                const d=surfaceRing(rings[j],0,.18),height=.035+peak*h,baseWidth=(kind==='spinosaur'?.17:.24)*(.30+.70*h);
+                for(let i=0;i<=seg;i++){
+                    const theta=i/seg*Math.PI*2,co=Math.cos(theta),sin=Math.sin(theta),q=(co+1)*.5;
+                    const scallop=kind==='spinosaur'?Math.sin(f*Math.PI*16)*.035*h*q*q:0;
+                    const radialRib=kind==='spinosaur'?1+.12*Math.cos(f*40-q*1.35)*Math.sin(Math.PI*q):1;
+                    const point=d.point.clone().add(v(-.11*Math.sin(f*Math.PI)*q,height*q+scallop,Math.sign(sin)*Math.pow(Math.abs(sin),.82)*baseWidth*(1-.64*q)*radialRib));
+                    const rib=.5+.5*Math.cos(f*40-q*1.35),shadeColor=new T.Color(color).lerp(primary,(1-ease(clamp(q/.40)))*.75).lerp(accent,.27*rib*q+.25*q);
+                    shadeColor.multiplyScalar(.89+.18*rib+.085*noise(point.x*4,point.y*5,c.id));
+                    if(kind==='spinosaur')shadeColor.lerp(new T.Color(0xb78c52),Math.pow(q,2)*.23);
+                    vertex(point,d.w.a,d.w.b,d.w.t,shadeColor,f*1.6,i/seg);
+                    if(j&&i){const a=from+(j-1)*(seg+1)+i-1,b=a+seg+1;faces[0].push(a,a+1,b,b,a+1,b+1);}
+                }
+                seams.push([from+j*(seg+1),from+j*(seg+1)+seg]);
+                attachments.push({kind:'sail',vertices:[from+j*(seg+1)+seg/2],surface:[d.vertex]});
+            }
+            for(const j of [0,n]){
+                const ring=from+j*(seg+1),d=surfaceRing(rings[j],0,.18),center=v(0,0,0);
+                for(let i=0;i<seg;i++)center.add(v(pos[(ring+i)*3],pos[(ring+i)*3+1],pos[(ring+i)*3+2]));
+                center.multiplyScalar(1/seg);
+                const ci=vertex(center,d.w.a,d.w.b,d.w.t,new T.Color(color).lerp(primary,.65),j/n,.5);
+                for(let i=0;i<seg;i++)if(j===0)faces[0].push(ci,ring+i+1,ring+i);else faces[0].push(ci,ring+i,ring+i+1);
+            }
+            features.sail.push({kind,from,to:pos.length/3,x0,x1,closed:true});
+        }
         function teeth(x0,x1,y,z,count,jawBone=head,large=.075){
             for(const side of [-1,1])for(let i=0;i<count;i++){
                 const x=lerp(x0,x1,(i+.3)/count),r=large*(1-.40*i/count);
                 spike([x,y,z*side],[x+.012,y-r*1.55,z*side],r*.34,jawBone,0xc8bba0);
             }
         }
-        function leg(label,x,y,z,footX,r,{parent=x<0?pelvis:spine,biped=false,claws=false,hoof=false,phase=(x<0?Math.PI:0)+(z<0?Math.PI:0)}={}){
+        function leg(label,x,y,z,footX,r,{parent=x<0?pelvis:spine,biped=false,claws=false,hoof=false,phase=(x<0?Math.PI:0)+(z<0?Math.PI:0),sickle=false,toeScale=1}={}){
             const a=bone(label+' upper',parent,x,y,z);
             const kneeX=x+(biped?.37:x<0?-.27:.21),kneeY=y*.52,k=bone(label+' knee',a,kneeX,kneeY,z);
             const ankleX=footX-(biped?.18:0),ankleY=biped?y*.19:.24,ank=bone(label+' ankle',k,ankleX,ankleY,z);
@@ -344,9 +473,11 @@ const CreatureRigs=(()=>{
             for(let i=0;i<digits;i++){
                 const zz=z+(i-(digits-1)/2)*r*.48;
                 if(claws){
-                    const reach=(i===1?.34:.27)+r*.32;
+                    const reach=((i===1?.34:.27)+r*.32)*toeScale;
                     oval(footX+.11+reach*.36,.115,zz,reach*.55,.078,r*.22,foot,null,0,0,0,-.10,12);
-                    spike([footX+.11+reach*.70,.126,zz],[footX+.11+reach,.062,zz+(i-1)*r*.12],r*.17,foot,0x594b3a,.027);
+                    if(sickle&&i===(z>0?0:2)){
+                        tube([P(footX+.11+reach*.63,.14,zz,r*.25,r*.22,foot),P(footX+.30+reach*.62,.31,zz,r*.18,r*.13,foot),P(footX+.39+reach*.62,.27,zz,.009,.008,foot)],{mat:1,color:0x4f4034,segments:10,steps:5});
+                    }else spike([footX+.11+reach*.70,.126,zz],[footX+.11+reach,.062,zz+(i-1)*r*.12],r*.17,foot,0x594b3a,.027);
                 }
                 else oval(footX+.12+r*.46,.09,zz,r*.21,.074,r*.18,foot,hoof?0x504437:0x8c7b61,1,0,0,0,10);
             }
@@ -359,7 +490,14 @@ const CreatureRigs=(()=>{
                 const zz=z*side*1.32+side*i*.055,claw=longClaw?.64:tiny?.09:.17;
                 spike([x+length*.37,y-length*.70,zz],[x+length*.43+claw*.65,y-length*.8-claw*.7,zz],thick*.20,wrist,0x57493a,.04);
             }
-            if(feathers)for(let i=0;i<6;i++)oval(x-.13-i*.045,y-length*.42-i*.04,z*side*1.25,.18,.06,.035,elbow,c.accent,3,0,side*.4,-.45,10);
+            if(feathers){
+                const count=feathers==='shortwing'?7:feathers==='ostrich'?9:13,span=feathers==='shaggy'?.77:feathers==='cryo'?.56:feathers==='shortwing'?.36:feathers==='ostrich'?.34:.53;
+                for(let i=0;i<count;i++){
+                    const f=i/(count-1),b=f<.46?elbow:wrist,p=bind[b],start=v(p.x+.03+f*.12,p.y-.03,p.z+side*thick*.60);
+                    const end=start.clone().add(v(-span*(.62+.38*Math.sin(f*Math.PI)), -span*(.27+.3*f),side*span*.31));
+                    featherBlade(start,end,.058+span*.04,v(0,.42,side*.9).normalize(),b,'forelimb',i%3*1.4);
+                }
+            }
             arms.push({a,elbow,wrist,phase:side*Math.PI*.5});
         }
         function paddle(side,x,y,z,span,width,parent=x<0?pelvis:spine){
@@ -404,129 +542,217 @@ const CreatureRigs=(()=>{
             wings.push({a,e,w,tip,side,insect,offset});
         }
         function biped(){
-            // [hip height, shoulder height, body bulk, skull bulk, snout length,
-            //  neck rise, tail length, arm length, brow/crest feature]
+            // Distinct proportions and head dimensions matched to the original
+            // illustrations. Hip, chest and neck are independent rather than
+            // translating the same model in three axes.
             const forms={
-                velociraptor:[1.72,1.75,.52,.31,.56,.67,3.20,.72,'raptor'],
-                atroci:[1.66,1.70,.57,.37,.47,.59,2.95,.69,'raptor'],
-                utahraptor:[1.83,1.83,.68,.42,.69,.66,3.32,.85,'raptor'],
-                cryoraptor:[1.82,1.86,.65,.39,.59,.69,3.09,.72,'raptor'],
-                troodon:[1.70,1.69,.44,.26,.38,.74,2.85,.69,'raptor'],
-                tyrannosaur:[2.26,2.27,.86,.59,.92,.49,3.55,.38,'heavy'],
-                albertosaur:[2.37,2.24,.73,.48,.83,.54,3.51,.40,'heavy'],
-                giganotosaur:[2.36,2.30,.80,.53,1.02,.55,3.77,.64,'brow'],
-                tyrannotitan:[2.43,2.29,.85,.55,.96,.57,3.62,.62,'brow'],
-                allosaur:[2.28,2.13,.73,.45,.86,.50,3.45,.84,'brow'],
-                metriacanthosaur:[2.20,2.05,.70,.45,.75,.50,3.38,.77,'ridge'],
-                carnotaur:[2.29,2.08,.72,.53,.59,.45,3.50,.29,'horns'],
-                ceratosaur:[2.21,2.08,.71,.49,.74,.49,3.43,.61,'nosehorn'],
-                concavenator:[2.17,2.01,.67,.43,.76,.49,3.45,.64,'hump'],
-                baryonyx:[2.00,1.97,.73,.41,1.13,.51,3.40,.97,'croc'],
-                suchomimus:[2.16,2.03,.70,.40,1.21,.49,3.49,.93,'lowSail'],
-                spinosaur:[1.88,1.84,.75,.43,1.29,.50,3.79,.95,'sail'],
-                dilophosaur:[2.13,2.06,.53,.34,.82,.65,3.24,.87,'doublecrest'],
-                proceratosaur:[1.88,1.77,.48,.34,.60,.58,3.13,.71,'nosecrest'],
-                gallimimus:[2.35,2.01,.51,.24,.38,1.02,3.23,.95,'beak'],
-                archaeornithomimus:[2.24,1.91,.49,.22,.35,.93,3.08,.91,'beak'],
-                dryosaur:[1.89,1.58,.52,.26,.33,.51,3.22,.61,'beak'],
-                pachycephalosaur:[1.94,1.73,.60,.33,.35,.55,3.08,.55,'dome'],
-                compsognathus:[1.56,1.51,.40,.24,.47,.56,3.21,.51,'slender'],
-                therizinosaur:[2.47,2.72,.97,.33,.39,1.13,2.41,1.34,'scythe']
+                velociraptor:[1.65,1.61,.45,.29,.65,.61,3.45,.83,'raptor'],
+                atrociraptor:[1.56,1.60,.51,.36,.51,.54,3.07,.70,'raptor'],
+                utahraptor:[1.94,1.97,.70,.48,.82,.63,3.57,1.04,'raptor'],
+                cryoraptor:[1.81,1.87,.64,.39,.68,.78,3.33,.85,'raptor'],
+                troodon:[1.62,1.52,.37,.30,.43,.90,2.98,.77,'raptor'],
+                tyrannosaur:[2.46,2.30,.94,.77,1.16,.48,3.92,.33,'heavy'],
+                albertosaur:[2.49,2.14,.70,.55,.99,.53,3.75,.35,'heavy'],
+                giganotosaur:[2.48,2.22,.89,.69,1.30,.44,4.21,.68,'brow'],
+                tyrannotitan:[2.48,2.25,.95,.70,1.17,.46,3.99,.65,'brow'],
+                allosaur:[2.33,1.99,.65,.54,1.02,.51,3.75,.92,'brow'],
+                metriacanthosaur:[2.16,1.91,.69,.50,.94,.49,3.48,.82,'ridge'],
+                carnotaur:[2.43,2.01,.64,.64,.68,.38,3.75,.24,'horns'],
+                ceratosaur:[2.30,1.96,.69,.60,.96,.49,3.63,.65,'nosehorn'],
+                concavenator:[2.12,1.89,.62,.49,.86,.52,3.59,.70,'hump'],
+                baryonyx:[2.08,1.93,.67,.40,1.49,.53,3.70,1.14,'croc'],
+                suchomimus:[2.19,1.98,.68,.41,1.58,.58,3.83,1.08,'lowSail'],
+                spinosaur:[1.39,1.56,.70,.45,1.68,.62,4.28,1.07,'sail'],
+                dilophosaur:[2.17,1.99,.48,.38,.93,.78,3.45,.99,'doublecrest'],
+                proceratosaur:[1.84,1.65,.41,.34,.71,.71,3.15,.77,'nosecrest'],
+                gallimimus:[2.53,1.75,.40,.25,.47,1.39,3.28,1.09,'beak'],
+                archaeornithomimus:[2.36,1.70,.38,.24,.41,1.24,3.10,.99,'beak'],
+                dryosaur:[1.83,1.46,.43,.27,.43,.65,3.40,.65,'beak'],
+                pachycephalosaur:[1.92,1.65,.59,.41,.41,.61,3.22,.57,'dome'],
+                compsognathus:[1.38,1.13,.28,.20,.43,.65,3.32,.52,'slender'],
+                therizinosaur:[2.37,2.57,.91,.32,.44,1.26,2.27,1.57,'scythe']
             };
-            const f=forms[c.variant==='atrociraptor'?'atroci':c.variant];if(!f)throw Error('Missing biped morphology '+c.variant);
-            const [hy,sy,bulk,skull,snout,rise,tailLen,armLen,feature]=f,feather=c.surface==='feather';
-            const nx=.94,ny=sy+.31,hx=1.53,hh=sy+rise,tip=hx+snout;
-            rigBody(hy,sy,[[-1.63,hy-.10],[-tailLen*.72,hy-.20],[-tailLen+.22,hy-.36]]);
-            neckHead([nx,ny],[1.31,hh-.16],[hx,hh],[hx+.10,hh-skull*.52]);
-            tube([P(-tailLen,hy-.40,0,.012,.012,tails[2]),P(-tailLen*.79,hy-.21,0,.15*bulk,.19*bulk,tails[1]),P(-1.64,hy-.04,0,bulk*.48,bulk*.50,tails[0]),P(-.58,hy+.09,0,bulk,bulk*.86,pelvis),P(.56,sy+.08,0,bulk*.86,bulk*.73,spine),P(nx,ny,0,bulk*.52,bulk*.45,neck),P(1.31,hh-.14,0,skull*.82,skull*.72,neck2),P(hx,hh,0,skull,skull*.78,head),P(hx+snout*.56,hh-.04,0,skull*.66,skull*.66,head),P(tip,hh-skull*.19,0,.05+skull*.14,.09+skull*.20,head),P(tip+.07,hh-skull*.23,0,.015,.025,head)],{segments:24,steps:7});
-            const beak=['beak','dome','scythe'].includes(feature);
-            oval(hx+snout*.57,hh-skull*.60,0,snout*.53,skull*.27,skull*.62,jaw,beak?0x6c5941:c.accent,beak?1:0,0,0,-.05,18);
-            eyePair(hx+.07,hh+skull*.27,skull*.67,skull*.16,head,0xd4a662,feature==='raptor'||feature==='croc');
-            nostrils(hx+snout*.81,hh+skull*.055,skull*.47,skull*.13);
-            if(!beak)oval(hx+snout*.56,hh-skull*.41,0,snout*.49,skull*.071,skull*.55,jaw,0x41302b,1,0,0,-.06,16);
-            if(!beak)teeth(hx+snout*.25,tip-.03,hh-skull*.39,skull*.48,Math.max(5,Math.round(snout*12)),head,skull*.20);
-            else oval(tip-.08,hh-skull*.22,0,.16,skull*.22,skull*.40,jaw,0x67543c,1);
-            // Sculpted brow ridges, horns, crests and distinct vertebral structures.
-            if(feature==='horns')for(const z of [-skull*.49,skull*.49])spike([hx-.04,hh+skull*.55,z],[hx+.02,hh+skull*1.29,z*1.33],.16,head,0xa58464);
-            if(['brow','heavy','raptor','horns'].includes(feature))for(const z of [-skull*.65,skull*.65])oval(hx+.08,hh+skull*.49,z,skull*.48,skull*.17,skull*.23,head,c.accent,0,0,0,.15,14);
-            if(feature==='nosehorn'||feature==='nosecrest')spike([hx+snout*.58,hh+skull*.39,0],[hx+snout*.7,hh+skull*1.19,0],skull*.25,head,c.accent,.05);
-            if(feature==='doublecrest')for(const side of [-1,1])plate([[hx-.12,hh+skull*.32,side*.18],[hx+.07,hh+skull*.98,side*.23],[hx+snout*.44,hh+skull*.71,side*.23],[hx+snout*.63,hh+skull*.26,side*.16]],head,0x986447,.075,0);
-            if(feature==='dome')oval(hx+.03,hh+skull*.42,0,.39,.32,.30,head,0x97806a,1,0,0,0,20);
-            if(['sail','lowSail','hump','ridge'].includes(feature)){
-                const sail=feature==='sail'?1.54:feature==='hump'?.68:feature==='ridge'?.39:.32;
-                const a=feature==='hump'?-1.62:-1.98,b=feature==='hump'?-.48:1.0;
-                dorsalSail(a,b,sail,feature==='sail'?0x90614b:c.accent);
-                if(feature==='sail')dorsalSail(-tailLen*.91,-1.62,.66,c.accent);
+            const f=forms[c.variant];if(!f||!c.cranial||!c.bodyDesign)throw Error('Missing biped morphology '+c.variant);
+            const [hy,sy,bulk,skull,snout,rise,tailLen,armLen,feature]=f;
+            const [hipFactor,shoulderFactor,chest,hipWidth,neckWidth,legWidth,toeScale,eye,coat]=c.bodyDesign,beak=['beak','dome','scythe'].includes(feature);
+            const px=-.58*hipFactor,sx=.56*shoulderFactor,tx=-1.53*hipFactor,nx=sx+.44*shoulderFactor,ny=sy+.35*neckWidth,hx=nx+.57*shoulderFactor,hh=sy+rise,neckMid=lerp(nx,hx,.56);
+            const tailRise=feature==='beak'?.14:feature==='sail'?.08:feature==='raptor'?.02:-.09;
+            rigBody(hy,sy,[[tx,hy-.08],[-tailLen*.72,hy-.17+tailRise],[-tailLen+.18,hy-.30+tailRise]],px,sx);
+            neckHead([nx,ny],[neckMid,hh-.24],[hx,hh],[hx-snout*.21,hh-skull*.30]);
+            tube([
+                P(-tailLen,hy-.36+tailRise,0,.012,.012,tails[2]),
+                P(-tailLen*.83,hy-.20+tailRise,0,bulk*.13,bulk*.16,tails[1]),
+                P(tx,hy-.04,0,bulk*.49,bulk*.48,tails[0]),
+                P(px,hy+.06,0,bulk*.95,bulk*.86*hipWidth,pelvis),
+                P(lerp(px,sx,.55),lerp(hy,sy,.55)+.05,0,bulk*(.85+.09*chest),bulk*.77*(hipWidth+chest)/2,spine),
+                P(sx,sy+.08,0,bulk*.82*chest,bulk*.70*chest,spine),
+                P(nx,ny,0,bulk*.45*neckWidth,bulk*.42*neckWidth,neck),
+                P(neckMid,hh-.24,0,skull*.68,skull*.62,neck2),
+                P(hx-snout*.12,hh-.10*skull,0,skull*.58,skull*.58,head),
+                P(hx+snout*.06,hh-.11*skull,0,.025,.025,head)
+            ],{segments:30,steps:8});
+            const face=sculptFace({hx,hh,depth:skull,length:snout,rows:c.cranial,eye,eyeX:feature==='croc'||feature==='sail'?-.10:.025,beak,slit:feature==='croc'||feature==='sail',noseX:feature==='sail'?.85:.82,iris:feature==='raptor'?0xd6ae64:feature==='heavy'?0xae813d:0xc79d57});
+            // Shape-specific cranial growth, not inherited generic ridge.
+            if(feature==='horns')for(const side of [-1,1]){
+                const p=face.sample(-.10),z=side*p.w*.67;
+                spike([p.x-.03,p.top-skull*.22,z],[p.x-.21,p.top+skull*.61,z*1.37],skull*.25,head,0x957355,.05);
             }
+            if(['brow','heavy'].includes(feature))for(const side of [-1,1]){
+                const p=face.sample(.09),z=side*p.w*.71;
+                oval(p.x,p.top-skull*.15,z,skull*(feature==='heavy'?.54:.38),skull*.16,skull*.23,head,null,0,0,0,-.11,16);
+            }
+            if(feature==='nosehorn'||feature==='nosecrest'){
+                const p=face.sample(feature==='nosehorn'?.63:.35);
+                spike([p.x,p.top-skull*.14,0],[p.x+(feature==='nosehorn'?.06:-.11),p.top+skull*(feature==='nosehorn'?.69:.51),0],skull*.23,head,feature==='nosehorn'?0x997852:0x9a563c,.04);
+            }
+            if(feature==='doublecrest')for(const side of [-1,1]){
+                const a=face.sample(-.18),b=face.sample(.49),z=side*skull*.42;
+                plate([[a.x,a.top-skull*.15,z],[a.x+.13,a.top+skull*.68,z],[lerp(a.x,b.x,.66),b.top+skull*.83,z],[b.x,b.top-skull*.09,z]],head,0xaa6746,.075,0);
+            }
+            if(feature==='dome'){
+                const p=face.sample(-.12);
+                oval(p.x+.07,p.top-skull*.23,0,skull*.95,skull*.53,skull*.77,head,0xaa9275,1,0,0,0,24);
+                for(const side of [-1,1])for(let j=0;j<4;j++)oval(p.x-.24+j*.10,p.top-skull*.50,side*skull*.68,.055,.05,.055,head,c.accent,1,0,0,0,10);
+            }
+            features.headEnd=pos.length/3;
+            if(feature==='sail')sculptSail(tx+.19,sx+.14,1.76,0xa4643c,'spinosaur');
+            else if(feature==='hump')sculptSail(tx+.18,px+.29,.65,c.accent,'hump');
+            else if(feature==='lowSail')sculptSail(tx+.18,sx+.07,.21,c.color,'lowridge');
+            else if(feature==='ridge')sculptSail(tx+.24,sx-.14,.25,c.color,'lowridge');
             for(const side of [-1,1]){
-                const z=side*bulk*.58;
-                leg('hind '+side,-.59,hy,z,-.38,bulk*.47,{biped:true,claws:true});
-                forearm(side,.53,sy,bulk*.51,armLen,Math.max(.10,bulk*.22),{longClaw:feature==='scythe',feathers:feather,tiny:armLen<.45});
+                const z=side*bulk*.55*hipWidth;
+                leg('hind '+side,px,hy,z,px+.21,bulk*.46*legWidth,{biped:true,claws:!beak||feature==='scythe',sickle:['raptor','shortwing','cryo','owl'].includes(coat),toeScale});
+                forearm(side,sx,sy,bulk*.48*chest,armLen,Math.max(.072,bulk*.19*legWidth),{longClaw:feature==='scythe',feathers:coat==='bare'?false:coat,tiny:armLen<.45});
             }
-            if(feather){
-                // Flattened overlapping pennaceous shapes follow different body
-                // sections; not texture-only "feathers" on an unchanging mesh.
-                for(let i=0;i<21;i++)for(let j=-2;j<=2;j++){
-                    const x=lerp(-1.52,.88,i/20)+.045*(j%2),theta=j*.49+(hash(i,j,c.id)-.5)*.20;
-                    const len=.19+.09*hash(i,j,c.id+1);
-                    coatTuft(x,theta,len,.036+.018*hash(i,j,c.id+2),.027+(j===0?.012:0),null);
+            if(coat!=='bare'){
+                // Raptor and ostrich-type integument: no row of feathers
+                // sticking up along the spine. Long feathers occur on actual
+                // tail and forelimb regions; shaggy/cryo receive short coats.
+                const plume=coat==='shaggy'?.32:coat==='cryo'?.58:coat==='ostrich'?.35:coat==='shortwing'?.39:.59;
+                for(const side of [-1,1])for(let j=0;j<9;j++){
+                    const x=-tailLen*.70-j*tailLen*.022,d=dorsal(x,side*.060,.035),start=d.point.clone();
+                    const end=start.clone().add(v(-plume*(.78+.22*j/9),.01,side*plume*(.18+.15*j/9)));
+                    featherBlade(start,end,.065+plume*.036,v(0,1,side*.20).normalize(),d.w.a,'tail',j%3*.8,d.w);
                 }
-                for(let i=0;i<10;i++){
-                    const d=dorsal(-tailLen*.72-i*.075,0,.05),p=d.point;
-                    tube([P(p.x,p.y,p.z,.045,.10,d.w.a),P(p.x-.21,p.y+.04,p.z,.029,.10,d.w.a),P(p.x-.38,p.y+.017,p.z,.004,.012,d.w.a)],{color:i%2?c.color:c.accent,mat:3,segments:8,steps:3,attachment:d.w});
+                if(['shaggy','cryo','ostrich','owl'].includes(coat))for(let j=0;j<18;j++)for(let k=-3;k<=3;k++){
+                    const x=lerp(tx+.13,nx,j/17),theta=k*.60;
+                    coatTuft(x,theta,.12+.07*hash(j,k,c.id),.031,.018,null);
                 }
             }
-            if(feature==='sail'){swimOffset=hy;}// Spinosaurus can paddle in its lagoon.
+            if(feature==='sail')swimOffset=hy;
         }
         function ceratops(){
-            const f={triceratops:[1.0,1.0,3],pentaceratops:[1.16,1.32,5],sinoceratops:[.92,.93,1],torosaur:[1.12,1.52,3],chasmosaur:[1.01,1.40,3],zuniceratops:[.86,.77,2],microceratus:[.76,.57,0]}[c.variant];
-            const [bulk,frill,horns]=f,hy=1.52*bulk,sy=1.72*bulk,hx=2.05;
-            rigBody(hy,sy,[[-1.55,hy],[-2.32,hy-.26],[-3.1,hy-.65]]);
-            neckHead([1.12,sy],[1.56,sy+.06],[hx,sy-.02],[2.33,sy-.29]);
-            tube([P(-3.24,hy-.70,0,.012,.012,tails[2]),P(-2.3,hy-.38,0,.23,.25,tails[1]),P(-1.56,hy,0,.52*bulk,.54*bulk,tails[0]),P(-.58,hy+.12,0,.83*bulk,.83*bulk,pelvis),P(.56,sy+.04,0,.93*bulk,.83*bulk,spine),P(1.15,sy,0,.61*bulk,.63*bulk,neck),P(1.78,sy+.02,0,.57*bulk,.54*bulk,neck2),P(hx,sy-.07,0,.53*bulk,.46*bulk,head),P(2.65,sy-.15,0,.31,.30,head),P(3.1,sy-.37,0,.06,.12,head)],{segments:24,steps:7});
-            const fy=sy+.48,fs=frill*.97;
-            oval(1.46,fy,0,.22,fs,fs*1.02,head,c.accent,0,0,0,-.23,24);
-            oval(1.55,fy+.02,0,.16,fs*.87,fs*.88,head,c.color,0,0,0,-.23,22);
-            for(let i=0;i<12;i++){
-                const a=Math.PI*i/11,yy=fy+Math.sin(a)*fs*.91,z=Math.cos(a)*fs*.94;
-                if(c.variant==='pentaceratops'||c.variant==='chasmosaur'||c.variant==='sinoceratops')spike([1.49,yy,z],[1.47,yy+.15*Math.sin(a),z+.15*Math.cos(a)],.07,head,0x9e8869);
-                else oval(1.5,yy,z,.085,.09,.09,head,c.accent,1,0,0,0,10);
+            // [hip, shoulder, body bulk, length, frill height, frill width,
+            //  horn length, nose horn, facial depth, muzzle length, rim shape].
+            const d={
+                triceratops:[1.63,1.83,1.03,1.12,1.16,1.24,1.17,.48,.56,.86,'round'],
+                pentaceratops:[1.61,1.85,.91,1.08,1.79,1.20,1.29,.41,.54,.97,'tall'],
+                sinoceratops:[1.43,1.59,.94,1.00,1.09,1.19,0,.82,.51,.76,'crown'],
+                torosaur:[1.69,1.87,.99,1.16,1.67,1.55,1.37,.42,.56,1.01,'wide'],
+                chasmosaur:[1.51,1.65,.88,1.03,1.65,1.07,.62,.45,.49,.92,'square'],
+                zuniceratops:[1.26,1.43,.76,.84,.81,.88,.83,0,.44,.74,'round'],
+                microceratus:[1.02,1.11,.50,.71,.53,.58,0,0,.29,.53,'small']
+            }[c.variant];
+            const [hy,sy,bulk,len,fh,fw,horns,noseHorn,depth,faceLen,rim]=d,hx=1.83*len+.18,hh=sy-.08;
+            const px=-.62*len,sx=.60*len,tailLen=3.1*len,neckX=1.13*len;
+            rigBody(hy,sy,[[-1.57*len,hy-.10],[-tailLen*.73,hy-.32],[-tailLen*.94,hy-.68]],px,sx);
+            neckHead([neckX,sy],[hx-.35,hh+.05],[hx,hh],[hx-faceLen*.21,hh-depth*.31]);
+            tube([P(-tailLen-.12,hy-.74,0,.012,.014,tails[2]),P(-tailLen*.75,hy-.40,0,.19*bulk,.24*bulk,tails[1]),P(-1.55*len,hy-.04,0,.51*bulk,.52*bulk,tails[0]),P(px,hy+.10,0,.83*bulk,.92*bulk,pelvis),P(sx,sy+.07,0,.89*bulk,.89*bulk,spine),P(neckX,sy,0,.57*bulk,.61*bulk,neck),P(hx-.35,hh+.04,0,.62*depth,.76*depth,neck2),P(hx+faceLen*.04,hh-.04,0,.045,.045,head)],{segments:28,steps:8});
+            const shape=[
+                [-.48,.54,-.26,.74,.30],[-.19,.93,-.29,.96,.37],[.12,.77,-.32,.90,.36],[.45,.48,-.36,.72,.32],[.73,.25,-.43,.57,.28],[.94,.12,-.48,.44,.26],[1.07,-.12,-.46,.16,.12]
+            ].map((q,j)=>[q[0],q[1]*(rim==='small'?.80:rim==='crown'?1.05:1),q[2]-(rim==='tall'||rim==='square'?j*.012:0),q[3]*(rim==='wide'?1.12:rim==='small'?.84:1),q[4]]);
+            const face=sculptFace({hx,hh,depth,length:faceLen,rows:shape,eye:.18,eyeX:.035,beak:true,iris:0xc2a06a,noseX:.79});
+            // Rounded fleshy shield with individually profiled top, lateral
+            // lobes and rim. The cap follows skull weights, not a flat disk.
+            const cx=hx-.29,cy=hh+.26,n=52,m=11,start=pos.length/3,rimPoints=[];
+            function profile(theta){
+                const co=Math.cos(theta),sn=Math.sin(theta);
+                const top=co>0?Math.pow(co,rim==='square'?.45:rim==='tall'?.7:.82):co*.26;
+                const side=Math.sign(sn)*Math.pow(Math.abs(sn),rim==='square'?.64:rim==='tall'?.88:.90);
+                const scallop=1+(rim==='crown'?.09:rim==='tall'?.055:rim==='square'?.065:.025)*Math.cos(theta*(rim==='crown'?10:rim==='square'?8:6));
+                return [top*fh*scallop,side*fw*scallop];
             }
-            if(horns>=2)for(const side of [-1,1])spike([2.05,sy+.34,side*.36],[2.96+(c.variant==='torosaur'?.20:0),sy+.96,side*.48],.16,head,0xc8b497,.10);
-            if(horns===1||horns>=3)spike([2.72,sy+.12,0],[3.10,sy+.59,0],.13,head,0xc3b190);
-            if(horns===5)for(const side of [-1,1])spike([2.02,sy+.03,side*.52],[2.30,sy+.16,side*.86],.10,head,0xb4a082);
-            oval(2.94,sy-.36,0,.33,.17,.24,jaw,0x554638,1,0,0,-.09);
-            eyePair(2.16,sy+.19,.42*bulk,.102,head,0xb99a5f);
-            for(const side of [-1,1]){leg('front '+side,.89,sy,side*.60*bulk,.98,.36*bulk);leg('rear '+side,-.83,hy,side*.60*bulk,-.91,.45*bulk);}
+            const colourA=new T.Color(c.accent),colourB=new T.Color(rim==='crown'?0xc3784d:rim==='tall'?0xa87959:rim==='square'?0xb68a5e:0x9b845c);
+            for(const back of [false,true]){
+                const off=pos.length/3;
+                for(let j=0;j<=m;j++)for(let k=0;k<=n;k++){
+                    const t=j/m,theta=k/n*Math.PI*2,[y,z]=profile(theta),sweep=(rim==='tall'?.48:rim==='wide'?.40:.32)*t*t;
+                    const p=v(cx-sweep-(back?.085:-.035)+.13*Math.sin(t*Math.PI),cy+y*t,z*t);
+                    let pigment=shade(p,.20).lerp(colourB,(.34+.39*Math.sin(t*Math.PI))*t);
+                    const eyeSpot=Math.exp(-((t-.69)*(t-.69)/.027)-Math.pow((Math.abs(Math.sin(theta))-.57)/.24,2));
+                    if(rim!=='small')pigment.lerp(colourA,eyeSpot*(rim==='crown'?.8:.5));
+                    pigment.lerp(colourA,ease(clamp((t-.86)/.14))*.60);
+                    vertex(p,head,head,0,pigment,t,k/n);
+                    if(j&&k){const a=off+(j-1)*(n+1)+k-1,b=a+n+1;faces[0].push(...(back?[a,b,a+1,b,b+1,a+1]:[a,a+1,b,b,a+1,b+1]));}
+                    if(!back&&j===m&&k<n)rimPoints.push(p);
+                }
+                for(let j=0;j<=m;j++)seams.push([off+j*(n+1),off+j*(n+1)+n]);
+            }
+            const off=(m+1)*(n+1);
+            for(let k=0;k<n;k++){const a=start+m*(n+1)+k,b=a+off;faces[0].push(a,a+1,b,b,a+1,b+1);}
+            if(rim!=='small'){
+                const count=rim==='crown'?14:rim==='tall'?12:rim==='square'?10:9;
+                for(let j=0;j<count;j++){
+                    const theta=lerp(-1.46,1.46,j/(count-1)),k=(Math.round((theta<0?theta+Math.PI*2:theta)/(Math.PI*2)*n)%n+n)%n,p=rimPoints[k];
+                    const h=rim==='crown'?.25:rim==='tall'?.20:rim==='square'?.18:.07;
+                    if(rim==='crown'||rim==='tall'||rim==='square')spike([p.x,p.y-.055*Math.cos(theta),p.z-.055*Math.sin(theta)],[p.x-.08,p.y+Math.cos(theta)*h,p.z+Math.sin(theta)*h],.073,head,0xc0a681,.035);
+                    else oval(p.x,p.y,p.z,.065,.073,.069,head,c.accent,1,0,0,0,12);
+                }
+            }
+            if(horns>0)for(const side of [-1,1]){
+                const q=face.sample(-.03),z=side*q.w*.63,forward=horns*(rim==='square'?.59:rim==='tall'?.72:.83);
+                tube([P(q.x,q.top-depth*.26,z,.165,.14,head),P(q.x+forward*.45,q.top+horns*.24,z+side*.10,.105,.09,head),P(q.x+forward,q.top+horns*.55,z+side*.23,.009,.009,head)],{color:0xc8b69a,mat:1,segments:16,steps:7});
+            }
+            if(noseHorn>0){const q=face.sample(.67);spike([q.x,q.top-.08,0],[q.x+noseHorn*.48,q.top+noseHorn*.85,0],depth*.26,head,0xc6b294,.045);}
+            if(rim==='tall')for(const side of [-1,1]){const q=face.sample(-.02);spike([q.x,q.lip+.05,side*q.w*.72],[q.x-.10,q.lip+.16,side*(q.w+.42)],.13,head,0xb79e80,.03);}
+            features.headEnd=pos.length/3;
+            for(const side of [-1,1]){leg('front '+side,.87*len,sy,side*.57*bulk,.96*len,.32*bulk);leg('rear '+side,-.85*len,hy,side*.66*bulk,-.91*len,.41*bulk);}
         }
         function hadrosaur(){
-            const parasaur=c.variant==='parasaur',cory=c.variant==='corythosaur',hy=1.83,sy=1.42,hx=1.83,hh=2.32;
-            rigBody(hy,sy,[[-1.65,hy-.02],[-2.50,hy-.19],[-3.38,hy-.35]]);
-            neckHead([.96,1.78],[1.43,2.17],[hx,hh],[2.01,hh-.23]);
-            tube([P(-3.78,hy-.41,0,.018,.018,tails[2]),P(-2.48,hy-.15,0,.24,.29,tails[1]),P(-1.65,hy+.01,0,.52,.58,tails[0]),P(-.58,hy+.11,0,.88,.74,pelvis),P(.56,sy+.22,0,.73,.64,spine),P(.96,1.79,0,.46,.41,neck),P(1.45,2.17,0,.27,.29,neck2),P(hx,hh,0,.34,.32,head),P(2.45,hh-.20,0,.17,.32,head),P(2.72,hh-.24,0,.06,.22,head)],{segments:24,steps:7});
-            oval(2.42,hh-.32,0,.35,.105,.27,jaw,0x8a745e,1);
-            eyePair(1.92,hh+.06,.277,.088);
-            if(parasaur)tube([P(1.90,hh+.24,0,.23,.22,head),P(1.54,hh+.77,0,.16,.16,head),P(.80,hh+.90,0,.12,.10,head),P(.32,hh+.72,0,.02,.03,head)],{color:c.accent,segments:16});
-            if(cory){oval(1.73,hh+.48,0,.43,.55,.16,head,c.accent,0,0,0,.22,20);oval(1.88,hh+.42,0,.25,.37,.17,head,c.color,0,0,0,.2,16);}
-            for(const side of [-1,1]){leg('hind '+side,-.72,hy,side*.49,-.45,.39,{biped:true,claws:false});leg('fore '+side,.68,sy,side*.42,.94,.23);}
+            const parasaur=c.variant==='parasaur',cory=c.variant==='corythosaur';
+            const hy=parasaur?2.07:cory?1.92:1.74,sy=parasaur?1.46:cory?1.55:1.64,bulk=parasaur?.82:cory?.78:.99,len=parasaur?1.07:cory?.99:1.18;
+            const hx=parasaur?1.98:cory?1.78:2.22,hh=parasaur?2.69:cory?2.60:2.29,depth=parasaur?.35:cory?.39:.45,faceLen=parasaur?.87:cory?.70:1.0,tl=3.76*len;
+            rigBody(hy,sy,[[-1.70*len,hy-.04],[-tl*.67,hy-.22],[-tl*.89,hy-.38]],-.58*len,.58*len);
+            neckHead([1.02*len,sy+.35],[hx-.45,hh-.28],[hx,hh],[hx-faceLen*.25,hh-depth*.33]);
+            tube([P(-tl,hy-.44,0,.015,.018,tails[2]),P(-tl*.65,hy-.19,0,.25,.30,tails[1]),P(-1.69*len,hy,0,.48*bulk,.61*bulk,tails[0]),P(-.58*len,hy+.11,0,bulk,.82*bulk,pelvis),P(.58*len,sy+.18,0,.80*bulk,.83*bulk,spine),P(1.02*len,sy+.35,0,.49,.43,neck),P(hx-.45,hh-.27,0,.32,.30,neck2),P(hx+faceLen*.04,hh-.04,0,.04,.04,head)],{segments:26,steps:8});
+            const rows=[
+                [-.41,.52,-.25,.60,.31],[-.15,.89,-.27,.87,.35],[.12,.74,-.30,.83,.31],[.44,.38,-.34,.72,.26],[.74,.18,-.40,.86,.25],[.94,.08,-.38,.80,.22],[1.03,-.12,-.31,.38,.13]
+            ].map((q,i)=>[q[0],q[1]*(cory?1.12:parasaur?.91:.86),q[2],q[3]*(parasaur?.87:cory?.93:1.13),q[4]]);
+            const face=sculptFace({hx,hh,depth,length:faceLen,rows,eye:.19,eyeX:.015,beak:true,iris:0xbca06a});
+            const crown=face.sample(-.07);
+            if(parasaur)tube([P(crown.x+.08,crown.top-.08,0,.23,.19,head),P(crown.x-.20,crown.top+.43,0,.21,.18,head),P(crown.x-.77,crown.top+.69,0,.16,.14,head),P(crown.x-1.30,crown.top+.53,0,.10,.095,head),P(crown.x-1.63,crown.top+.20,0,.018,.027,head)],{color:0xa97855,segments:20,steps:8});
+            if(cory){
+                const p=face.sample(-.12);
+                oval(p.x-.04,p.top+.17,0,.43,.60,.18,head,0xa66b45,0,0,0,.22,26);
+                oval(p.x+.05,p.top+.03,0,.30,.36,.16,head,c.color,0,0,0,.25,20);
+            }
+            features.headEnd=pos.length/3;
+            for(const side of [-1,1]){leg('hind '+side,-.76*len,hy,side*.55*bulk,-.48*len,.40*bulk,{biped:true});leg('fore '+side,.73*len,sy,side*.53*bulk,1.00*len,.29*bulk);}
         }
         function armored(){
             const stego=['stegosaur','kentrosaur','tuojiangosaur','wuerhosaur'].includes(c.variant);
-            const tall=c.variant==='stegosaur'?1.02:c.variant==='kentrosaur'?.70:c.variant==='tuojiangosaur'?.86:.56;
-            const hy=stego?1.82:1.16,sy=stego?1.22:1.10,bulk=stego?.83:.91;
-            rigBody(hy,sy,[[-1.55,hy-.14],[-2.50,1.11],[-3.25,.76]]);
-            neckHead([1.03,sy+.02],[1.47,sy-.05],[1.92,sy-.10],[2.10,sy-.27]);
-            tube([P(-3.58,.64,0,.025,.02,tails[2]),P(-2.50,1.0,0,.20,.24,tails[1]),P(-1.55,hy-.1,0,.44,.49,tails[0]),P(-.58,hy+.07,0,.83,bulk,pelvis),P(.56,sy+.23,0,.81,bulk,spine),P(1.11,sy+.02,0,.53,.55,neck),P(1.48,sy-.03,0,.30,.34,neck2),P(1.92,sy-.10,0,.28,.30,head),P(2.50,sy-.22,0,.06,.17,head)],{segments:24,steps:7});
-            oval(2.31,sy-.31,0,.24,.10,.19,jaw,0x675540,1);eyePair(1.96,sy+.02,.259,.081);
-            for(const side of [-1,1]){leg('rear '+side,-.83,hy,side*.59,-.83,stego?.43:.34);leg('front '+side,.81,sy,side*.59,1.0,stego?.29:.33);}
+            const designs={stegosaur:[1.99,1.24,.87,1.13,1.03,.26,.64],kentrosaur:[1.67,1.12,.69,.88,.64,.23,.55],tuojiangosaur:[1.76,1.22,.78,1.0,.91,.24,.59],wuerhosaur:[1.58,1.19,.94,1.03,.50,.25,.64],ankylosaur:[1.12,1.05,1.07,1.13,0,.37,.83],euoplocephalus:[1.26,1.12,.97,1.04,0,.36,.70],sauropelta:[1.20,1.07,.90,1.08,0,.30,.78]};
+            const [hy,sy,bulk,len,tall,depth,faceLen]=designs[c.variant],hx=1.83*len,hh=sy-.14,tailLen=3.55*len;
+            rigBody(hy,sy,[[-1.55*len,hy-.15],[-2.50*len,1.03],[-3.22*len,.74]],-.58*len,.56*len);
+            neckHead([1.02*len,sy],[1.43*len,hh+.03],[hx,hh],[hx-faceLen*.22,hh-depth*.35]);
+            tube([P(-tailLen,.62,0,.025,.02,tails[2]),P(-2.50*len,1.0,0,.20,.24,tails[1]),P(-1.55*len,hy-.10,0,.44,.49,tails[0]),P(-.58*len,hy+.07,0,stego?.88:.74,bulk,pelvis),P(.56*len,sy+.22,0,stego?.80:.72,bulk*(stego?.96:1.14),spine),P(1.09*len,sy,.0,.49,.54,neck),P(1.47*len,hh+.02,0,.60*depth,.84*depth,neck2),P(hx+faceLen*.03,hh-.07,0,.03,.03,head)],{segments:26,steps:8});
+            const rows=(stego?[
+                [-.40,.42,-.24,.53,.26],[-.17,.77,-.28,.68,.29],[.12,.63,-.30,.60,.24],[.44,.38,-.32,.47,.20],[.74,.20,-.33,.40,.17],[.94,.06,-.30,.31,.14],[1.03,-.09,-.24,.10,.06]
+            ]:[
+                [-.42,.43,-.29,.74,.35],[-.15,.74,-.33,1.02,.39],[.12,.63,-.36,1.04,.35],[.45,.40,-.36,.83,.29],[.74,.31,-.40,.73,.27],[.94,.14,-.38,.54,.22],[1.03,-.10,-.28,.21,.11]
+            ]).map(q=>[q[0],q[1],q[2],q[3]*(c.variant==='ankylosaur'?1.14:c.variant==='sauropelta'?.85:1),q[4]]);
+            const face=sculptFace({hx,hh,depth,length:faceLen,rows,eye:stego?.19:.16,beak:true,iris:0xb49755});
+            if(!stego)for(const side of [-1,1]){const q=face.sample(-.08);spike([q.x-.04,q.lip+.04,side*q.w*.72],[q.x-.16,q.lip+.10,side*(q.w+.27)],.09,head,c.accent,.02);}
+            features.headEnd=pos.length/3;
+            for(const side of [-1,1]){leg('rear '+side,-.82*len,hy,side*.62*bulk,-.85*len,stego?.40:.34*bulk);leg('front '+side,.81*len,sy,side*.62*bulk,1.0*len,stego?.29:.33*bulk);}
             if(stego){
                 const n=c.variant==='kentrosaur'?9:11;
                 for(let i=0;i<n;i++){
-                    const x=lerp(-2.13,.95,i/(n-1)),ht=(.37+.68*Math.sin((i+.6)/(n+1)*Math.PI))*tall,z=(i%2===0?-.20:.20);
-                    if(c.variant==='kentrosaur'&&i<4)attachSpike(x,z,-.24,ht+.33,z*.8,.14,c.accent);
-                    else attachPlate(x,z,.43,ht,c.variant==='stegosaur'?0x9c6747:c.accent);
+                    const x=lerp(-2.12*len,.92*len,i/(n-1)),ht=(.37+.68*Math.sin((i+.6)/(n+1)*Math.PI))*tall,z=(i%2===0?-.20:.20)*bulk;
+                    if(c.variant==='kentrosaur'&&i<6)attachSpike(x,z,-.28,ht+.47,z*.9,.13,c.accent);
+                    else attachPlate(x,z,c.variant==='wuerhosaur'?.59:c.variant==='stegosaur'?.49:.36,ht,c.variant==='stegosaur'?0x9c6747:c.variant==='wuerhosaur'?0x94704f:c.accent);
                 }
-                for(const side of [-1,1])for(let i=0;i<2;i++)spike([-3.02-i*.22,.86-i*.13,side*.14],[-3.48-i*.27,1.19-i*.07,side*.70],.11,tails[2],0x9c8869);
+                for(const side of [-1,1])for(let i=0;i<2;i++)spike([(-3.02-i*.22)*len,.86-i*.13,side*.14],[(-3.48-i*.27)*len,1.19-i*.07,side*.70],.11,tails[2],0x9c8869);
                 if(c.variant==='kentrosaur')for(const side of [-1,1])spike([.45,sy+.45,side*.68],[.15,sy+.76,side*1.42],.18,spine,0xad9372);
             }else{
                 for(let r=0;r<5;r++)for(let j=0;j<6;j++){
@@ -537,7 +763,7 @@ const CreatureRigs=(()=>{
                     const x=-1.25+i*.51,y=lerp(hy,sy,clamp((x+.6)/1.3))+.28;
                     spike([x,y,side*.78],[x-.15,y+.16,side*(c.variant==='sauropelta'&&i>=3?1.43:1.08)],.16,x<-.45?pelvis:spine,c.accent);
                 }
-                if(c.variant!=='sauropelta'){oval(-3.48,.73,0,.49,.27,.43,tails[2],c.accent,1,0,0,.10,20);oval(-3.72,.73,0,.25,.23,.32,tails[2],c.color,1);}
+                if(c.variant!=='sauropelta'){oval(-3.45*len,.71,0,c.variant==='ankylosaur'?.65:.45,.27,c.variant==='ankylosaur'?.56:.38,tails[2],c.accent,1,0,0,.09,24);oval(-3.70*len,.71,0,.25,.23,.32,tails[2],c.color,1);}
             }
         }
         function sauropod(){
@@ -546,8 +772,11 @@ const CreatureRigs=(()=>{
             rigBody(hy,sy,[[-1.65,hy],[-len*.60,hy-.36],[-len*.84,hy-.66]]);
             neckHead([1.12,sy+.42],[1.76,sy+(neckH-sy)*.57],[hx,neckH],[hx+.10,neckH-.16]);
             // Broad body with smoothly narrowing neck and tail, independently weighted.
-            tube([P(-len,hy-.88,0,.012,.014,tails[2]),P(-len*.81,hy-.55,0,.12,.12,tails[2]),P(-len*.60,hy-.30,0,.24,.27,tails[1]),P(-1.65,hy+.06,0,.56,.64,tails[0]),P(-.58,hy+.18,0,.99,.85,pelvis),P(.56,sy+.03,0,.91,.90,spine),P(1.12,sy+.45,0,.64,.53,neck),P(1.76,sy+(neckH-sy)*.56,0,.36,.34,neck2),P(hx-.35,neckH-.46,0,.27,.27,neck2),P(hx,neckH,0,.32,.29,head),P(hx+.52,neckH-.09,0,.14,.19,head),P(hx+.64,neckH-.12,0,.018,.04,head)],{segments:26,steps:8});
-            oval(hx+.37,neckH-.18,0,.35,.09,.21,jaw,c.color,0);eyePair(hx+.05,neckH+.10,.258,.086);
+            tube([P(-len,hy-.88,0,.012,.014,tails[2]),P(-len*.81,hy-.55,0,.12,.12,tails[2]),P(-len*.60,hy-.30,0,.24,.27,tails[1]),P(-1.65,hy+.06,0,.56,.64,tails[0]),P(-.58,hy+.18,0,.99,.85,pelvis),P(.56,sy+.03,0,.91,.90,spine),P(1.12,sy+.45,0,.64,.53,neck),P(1.76,sy+(neckH-sy)*.56,0,.36,.34,neck2),P(hx-.35,neckH-.46,0,.27,.27,neck2),P(hx-.08,neckH-.03,0,.27,.26,head),P(hx+.04,neckH-.06,0,.035,.035,head)],{segments:26,steps:8});
+            const faceLen=dipl?.77:mamen?.58:.52,depth=dipl?.26:mamen?.28:.34;
+            const rows=[[-.41,.42,-.20,.53,.20],[-.15,.83,-.25,.72,.25],[.12,.64,-.28,.67,.23],[.44,.35,-.30,.54,.22],[.74,.22,-.32,.52,.17],[.94,.11,-.29,.42,.13],[1.03,-.05,-.22,.15,.08]].map(q=>[q[0],q[1]*(amarga?1.13:1),q[2],q[3]*(dipl?.82:1),q[4]]);
+            sculptFace({hx,hh:neckH,depth,length:faceLen,rows,eye:.19,beak:true,iris:0x9a7f4f});
+            features.headEnd=pos.length/3;
             for(const side of [-1,1]){leg('fore '+side,.85,sy,side*.62,.96,.43);leg('rear '+side,-.97,hy,side*.63,-1.02,.47);}
             if(amarga)for(let i=0;i<8;i++){
                 const f=i/8,x=lerp(.95,hx-.27,f),y=lerp(sy+.65,neckH-.42,f);
@@ -788,7 +1017,7 @@ const CreatureRigs=(()=>{
             }
             bones[head].rotation.y=Math.sin(phase*.79)*(.06+(pose.action==='alert'?.15*rest:0));
             bones[head].rotation.z=pose.action==='graze'?-rest*.10:pose.action==='alert'?rest*.10:Math.sin(phase*.83)*.018;
-            bones[jaw].rotation.z=pose.action==='graze'?-rest*(.04+.04*Math.sin(phase*4)):pose.action==='alert'?-rest*(.035+.04*Math.max(0,Math.sin(phase*1.5))):-.012*(1+Math.sin(phase*1.4));
+            bones[jaw].rotation.z=pose.action==='graze'?-rest*(.045+.055*Math.sin(phase*4)):pose.action==='alert'?-rest*((features.skull&&!features.skull.beak?.14:.04)+.07*Math.max(0,Math.sin(phase*1.5))):-.018*(1+Math.sin(phase*1.4));
             for(let i=0;i<tails.length;i++){
                 const b=bones[tails[i]],a=swimming?phase*2.5:wave;
                 if(crawler){b.rotation.y=Math.sin((swimming?phase*2.4:wave)-i*.65)*(c.variant==='scorpion'?.026:.035)*(swimming?1:.35+.65*move);if(c.variant==='scorpion'&&i>=6)b.rotation.z=Math.sin(phase*1.1-i*.5)*.032;}
@@ -844,7 +1073,7 @@ const CreatureRigs=(()=>{
             }
         }
         function dispose(){releaseArt();mesh.skeleton.dispose();geo.dispose();for(const mat of materials)mat.dispose();for(const tex of Object.values(skinMaps))tex.dispose();}
-        return {group:root,mesh,bones,frame,setTrait,animate,dispose,profile:c,attachments,contactFeet:grounded&&!crawler?limbs.map(l=>({bone:l.foot,phase:l.phase})):[]};
+        return {group:root,mesh,bones,frame,setTrait,animate,dispose,profile:c,attachments,features,contactFeet:grounded&&!crawler?limbs.map(l=>({bone:l.foot,phase:l.phase})):[]};
     }
     function supports(species){return Boolean(RigCatalog.resolve(species));}
     function create(T,species){

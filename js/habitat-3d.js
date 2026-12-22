@@ -366,9 +366,9 @@ const Habitat3D = (() => {
         const tan=Math.tan(trackingFov*radians/2);
         const wide=mode==='orbit'?1.14:1;
         const span=focus.rigged?Math.max(focus.width,focus.depth??0):focus.width;
-        const fit=Math.max(2.2,focus.height/(2*tan*.82),span/(2*tan*aspect*.88));
-        const desired=Math.max(fit,wide*Math.max(3.2,focus.height/(2*tan*.61),span/(2*tan*aspect*.68))/zoom);
-        const distances=[...new Set(focus.rigged?[desired+span*.30,desired+span*.5,desired+span*.68,desired,fit+span*.45,fit+span*.67]:[desired,Math.max(fit,desired*.82),fit])];
+        const fit=Math.max(focus.closeup?.5:2.2,focus.height/(2*tan*.82),span/(2*tan*aspect*.88));
+        const desired=Math.max(fit,wide*Math.max(focus.closeup?.72:3.2,focus.height/(2*tan*(focus.rigged?.74:.61)),span/(2*tan*aspect*(focus.rigged?.80:.68)))/zoom);
+        const distances=[...new Set(focus.rigged?[desired+span*.09,desired+span*.20,desired+span*.34,desired+span*.5,desired+span*.68,desired,fit+span*.45,fit+span*.67]:[desired,Math.max(fit,desired*.82),fit])];
         const angles=[];
         if(Number.isFinite(lastAngle))angles.push(lastAngle);
         for(const offset of [0,.35,-.35,.70,-.70,1.05,-1.05,1.57,-1.57,2.09,-2.09,2.62,-2.62,Math.PI]){
@@ -379,7 +379,7 @@ const Habitat3D = (() => {
         let best=null;
         function candidate(angle,distance,pitch){
             const h=distance*Math.cos(pitch),x=aim.x+Math.sin(angle)*h,z=aim.z+Math.cos(angle)*h;
-            let y=Math.max(aim.y+distance*Math.sin(pitch),groundHeight(world.profile,x,z)+.9);
+            let y=Math.max(aim.y+distance*Math.sin(pitch),groundHeight(world.profile,x,z)+(focus.closeup?.20:.9));
             if(water)y=Math.min(6.5,y);
             else if(world.profile===5)y=Math.min(10.25,y);
             const position=new T.Vector3(x,y,z);
@@ -536,7 +536,7 @@ const Habitat3D = (() => {
             if(!sameCamera){view.lastAngle=null;view.cameraKey=keyForCamera;}
             let cameraResult, cameraInfo='';
             if(cameraMode==='tracking'||cameraMode==='orbit'){
-                const preferred=focus.rigged&&cameraMode==='tracking'?(focus.flyer?.91:-.45)+pose.yaw:yaw;
+                const preferred=focus.rigged&&cameraMode==='tracking'?(focus.flyer?.91:.57)+pose.yaw:yaw;
                 cameraResult=resolveSpecimenCamera(T,view.world,focus,preferred,zoom,cameraMode,camera.aspect,view.lastAngle);
                 view.lastAngle=cameraResult.angle;
                 // Smooth camera motion only if the intermediate pose is also

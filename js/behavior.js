@@ -7,7 +7,7 @@ const CreatureBehavior=(()=>{
     function pose(a,type,zone,seconds,ground,diet){
         const seed=hash(a.id),phase=(seed%360)*tau/360;
         const air=['pterosaur','small_flyer','insect_flyer'].includes(type)&&zone===5;
-        const water=['aquatic','sea_arthropod'].includes(type)&&zone===6;
+        const water=['aquatic','sea_arthropod','spinosaurus'].includes(type)&&zone===6;
         const crawl=['arthropod','sea_arthropod'].includes(type);
         const hungry=(a.hunger??20)>=65,stressed=(a.stress??0)>=65,weak=(a.health??100)<45;
         const t=Math.max(0,Number.isFinite(seconds)?seconds:0);
@@ -37,7 +37,8 @@ const CreatureBehavior=(()=>{
         const y=air?7+Math.sin(angle*2)*1.35:water?(crawl?-3.3:.15+Math.sin(angle)*1.35):ground(zone,x,z)+.08;
         // Stride phase is tied to distance along the route, not wall-time:
         // limb animation naturally stops when the animal stops.
-        const stride=(cycle+progress)*tau*(type==='raptor'?6:5);
+        const strides=['tiny_ceratopsian','swarm','arthropod','small_flyer','insect_flyer'].includes(type)?15:['raptor','frilled_raptor','tundra','flocky','ice_predator'].includes(type)?9:type==='longneck'||type==='mammoth'?4:6;
+        const stride=(cycle+progress)*tau*strides;
         return {x,y,z,airborne:air,aquatic:water,heading:dx,yaw:Math.atan2(-dz,dx),moving,restBlend,stride,activity,action,phase};
     }
     return {pose};

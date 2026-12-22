@@ -365,10 +365,11 @@
                     <label>Render mode<select class="sector-select" id="opticRenderMode" onchange="syncHabitatControls()"><option value="3d">3D habitat</option><option value="artwork">Illustrated feed</option></select></label>
                     <fieldset id="habitatCameraControls" class="habitat-controls">
                         <label>Graphics<select class="sector-select" id="habitatGraphicsQuality" onchange="Habitat3D.setQuality(this.value)"><option value="low">Low</option><option value="medium" selected>Medium</option><option value="high">High</option><option value="ultra">Ultra</option></select></label>
-                        <label>Specimens<select class="sector-select" id="habitatCreatureMode"><option value="rigged">Articulated when available</option><option value="artwork">Species artwork</option></select></label>
+                        <label>Specimens<select class="sector-select" id="habitatCreatureMode"><option value="rigged">Articulated 3D</option><option value="artwork">Species artwork</option></select></label>
                         <label>Camera<select class="sector-select" id="habitatCameraMode" onchange="Habitat3D.setCamera(this.value)"><option value="tracking">Specimen tracking</option><option value="fixed">Fixed security</option><option value="orbit">Free orbit</option><option value="overview">High overview</option></select></label>
                         <div class="habitat-orbit"><button class="sector-btn" onclick="Habitat3D.rotate(-0.35)" aria-label="Rotate camera left">↶</button><button class="sector-btn" onclick="Habitat3D.rotate(0.35)" aria-label="Rotate camera right">↷</button></div>
                         <label>Zoom<input id="habitatZoom" type="range" min=".7" max="1.65" value="1" step=".05" oninput="Habitat3D.setZoom(this.value)"></label>
+                        <label class="habitat-night"><input id="habitatShowSkeleton" type="checkbox"> Show skeleton</label>
                         <label class="habitat-night"><input id="habitatNight" type="checkbox" onchange="Habitat3D.setNight(this.checked)"> Night optics</label>
                     </fieldset>
                 </div>
@@ -418,7 +419,7 @@
                     <button class="sector-btn" onclick="triggerDinoMood('agitate')" style="border-color: var(--neon-alert); color: var(--neon-alert);">⚡ Agitate</button>
                 </div>
                 <div style="margin-top: auto; background: #0a100a; border: 1px solid var(--panel-border); padding: 10px; font-size: 0.75rem; font-family: monospace;">
-                    <span style="color: var(--neon-amber);">[OPTIC SYNC]:</span> 3D habitats · autonomous creature behavior · first four articulated species · species artwork fallback · obstruction-aware camera.
+                    <span style="color: var(--neon-amber);">[OPTIC SYNC]:</span> 3D habitats · autonomous creature behavior · 68 articulated base species · species artwork fallback · obstruction-aware camera.
                 </div>
             </div>
         </div>
@@ -497,6 +498,8 @@
     <script src="js/specimen-art.js?v=9.5"></script>
     <script src="js/pbr-environment.js?v=9.5"></script>
     <script src="js/behavior.js?v=9.5"></script>
+    <script src="js/rig-catalog.js?v=9.5"></script>
+    <script src="js/refined-brachiosaurus.js?v=9.5"></script>
     <script src="js/creature-rigs.js?v=9.5"></script>
     <script src="js/habitat-3d.js?v=9.5"></script>
     <script src="js/core.js?v=9.5"></script>

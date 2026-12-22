@@ -144,7 +144,7 @@ function refreshEcologyControls(){
 function applyEcologyPreset(name){
     if(!Object.hasOwn(Ecology.presets,name))return;
     ecologySettings=Ecology.settings(Ecology.presets[name]);
-    if(name==='sanctuary'){containmentState.options.frequency='off';containmentState.options.mortality=false;}
+    if(name==='sanctuary'){containmentState.options.frequency='off';containmentState.options.mortality=false;containmentState.options.humanInjuries=false;containmentState.options.humanMortality=false;}
     refreshEcologyControls();refreshContainment();saveGame();
     logMessage('Wildlife settings: '+name.toUpperCase()+'.');
 }
@@ -171,7 +171,7 @@ function tickEcology(){
     if(dead.size){const selected=activeAnimal()?.id;animals=animals.filter(a=>!dead.has(a.id));activeFeedIndex=Math.max(0,animals.findIndex(a=>a.id===selected));ecologySync();
         if(!animals.length&&byId('parkView').classList.contains('active')){Habitat3D.unloadHabitat();switchTab('biosphere');}
     }
-    const securityLabels={alert:'PERIMETER FAILURE',gate:'Home gate reached',crossed:'Asset crossed perimeter',loose:'Asset at large', 'team-arrived':'Response rover deployed',secured:'Asset secured by response team',returning:'Guided return commenced','return-gate':'Return gate reached','home-gate':'Asset entered home reserve',recovered:'RECOVERY COMPLETE'};
+    const securityLabels={alert:'PERIMETER FAILURE',gate:'Home gate reached',crossed:'Asset crossed perimeter',loose:'Asset at large', 'team-arrived':'Response rover deployed',secured:'Asset secured by response team',returning:'Guided return commenced','return-gate':'Return gate reached','home-gate':'Asset entered home reserve',recovered:'RECOVERY COMPLETE',trace:'Coarse trace detected','no-trace':'No trace in scan range',searched:'Sector searched',sighting:'Visual contact confirmed','lost-contact':'Visual contact lost','recovery-interrupted':'Recovery link interrupted','ranger-injury':'RANGER INJURED','ranger-loss':'RANGER CASUALTY','medical-withdrawal':'Medical withdrawal'};
     for(const e of securityEvents){const a=byAnimal.get(e.id);if(a)logMessage('CONTAINMENT · '+securityLabels[e.kind]+' · '+individualLabel(a));}
     if(ecologySettings.enabled&&ecologySettings.hydration&&ecologySettings.waterStress&&parkSeconds%DAY_SECONDS===0){
         for(const a of animals){const s=ecologyEngine.items.get(a.id);if(s?.thirst>=80){a.stress=clamp(a.stress+3);a.health=clamp(a.health-2,5,100);changed=true;}}
@@ -277,17 +277,41 @@ function refreshContainment(){
     const a=securitySelection(),asset=i&&animals.find(a=>a.id===i.animalId),z=a?sectorList.indexOf(a.zone):-1,condition=a?Containment.integrity(c,z,a.paddock):100;
     text('securityIncident',i?(i.drill?'DRILL · ':'BREACH · ')+Containment.labels[i.phase]:'All assigned paddocks secure');
     text('securityLocation',asset?individualLabel(asset)+' · '+asset.zone+' · Home: '+i.home+' · Actual: '+i.pad:'No active incident');
-    text('securityTeam',!i?'Standby':!i.team?'Awaiting dispatch':i.team.staged?'Dispatched · staging at destination':i.phase==='loose'?'Searching · capture contact '+i.team.progress+'/3':i.phase==='secured'?'On site · recovery hold':'Escort / home transfer');
+    text('securityTeam',!i?'Standby':!i.team?'Awaiting dispatch':i.team.staged?'Dispatched · staging at destination':i.phase==='loose'?(i.search?.mode==='manual'?'Player-led ranger':'Autonomous rover')+' · '+(i.search?.visible?'Visual contact':'Searching'):i.phase==='secured'?'On site · recovery hold':'Escort / home transfer');
     text('securityCondition',a?a.paddock+' integrity: '+condition+'%':'Select a land specimen');
-    text('securityStats','Recovered: '+c.recovered+' · Animal losses: '+c.losses);
+    text('securityStats','Recovered: '+c.recovered+' · Animal losses: '+c.losses+' · Injured responders: '+c.humanInjuries+' · Responder fatalities: '+c.humanLosses);
     text('securityHistory',c.history.slice(0,5).map(x=>'#'+x.id+' · '+(speciesFor(x.speciesId)?.name||'Specimen')+' · '+x.outcome.toUpperCase()+(x.drill?' (drill)':'')).join(' | ')||'No completed incidents');
-    byId('securityFrequency').value=c.options.frequency;byId('securityMortality').checked=c.options.mortality;
-    byId('securityDrill').disabled=!!i||!a;byId('securityDispatch').disabled=!i||!!i.team;byId('securityLocate').disabled=!asset;
+    byId('securityFrequency').value=c.options.frequency;byId('securityMortality').checked=c.options.mortality;byId('securityHumanInjuries').checked=c.options.humanInjuries;byId('securityHumanMortality').checked=c.options.humanMortality;
+    byId('securityDrill').disabled=!!i||!a;byId('securityDispatch').disabled=!i||!!i.team;byId('securityManual').disabled=!i||!!i.team;byId('securityLocate').disabled=!asset;
+    refreshFieldControls();
     byId('securityRepair').disabled=!a||condition===100||amber<5||!!(i&&i.zone===z&&[i.home,i.dest].includes(a.paddock));
 }
 function setContainmentFrequency(value){if(!['off','low','normal','high'].includes(value))return;containmentState.options.frequency=value;refreshContainment();saveGame();}
 function setContainmentMortality(value){containmentState.options.mortality=value===true;refreshContainment();saveGame();}
 function startContainmentDrill(){const a=securitySelection();if(!a)return;const r=ecologyRecord(a);if(Containment.start(containmentState,r,securityPads()[r.zone],parkSeconds,true)){logMessage('SAFE RECOVERY DRILL · '+individualLabel(a));refreshGameUI();saveGame();}}
-function dispatchContainment(){if(Containment.dispatch(containmentState)){logMessage('Response team ordered to intercept escaped specimen.');refreshContainment();saveGame();}}
-function locateContainment(){const i=containmentState.incident;if(i){const index=animals.findIndex(a=>a.id===i.animalId);if(index>=0)jumpToFeed(index);}}
+function dispatchContainment(mode='auto'){if(Containment.dispatch(containmentState,mode)){logMessage(mode==='manual'?'Player-led ranger dispatched. Choose a search sector.':'AI rover dispatched to survey terrain.');refreshContainment();saveGame();}}
+function locateContainment(){const i=containmentState.incident;if(i){const index=animals.findIndex(a=>a.id===i.animalId);if(index>=0){Habitat3D.setCamera('field');byId('habitatCameraMode').value='field';jumpToFeed(index);}}}
 function repairContainment(){const a=securitySelection();if(!a||amber<5)return;const z=sectorList.indexOf(a.zone);if(Containment.integrity(containmentState,z,a.paddock)<100&&Containment.repair(containmentState,z,a.paddock)){amber-=5;updateResourceUI();logMessage('Perimeter repaired: '+a.paddock+' (5 Amber).');refreshContainment();saveGame();}}
+
+function setRangerSafety(k,value){if(!['humanInjuries','humanMortality'].includes(k))return;containmentState.options[k]=value===true;refreshContainment();saveGame();}
+function refreshFieldControls(){
+    const i=containmentState?.incident,f=Containment.fieldReport(containmentState,parkSeconds),manual=!!(i?.phase==='loose'&&i.team&&!i.team.staged&&f?.mode==='manual');
+    for(const prefix of ['securityField','opticField']){
+        if(!byId(prefix+'Panel'))continue;
+        if(prefix==='opticField')byId(prefix+'Panel').hidden=!i;
+        text(prefix+'Report',!f?'Dispatch a recovery team to begin searching.':i.team?.staged?'Team en route to search area':!i.team?'Awaiting dispatch':(f.mode==='manual'?'PLAYER-LED RANGER':'AI ROVER')+' · '+(f.visible?'VISUAL CONTACT':'SEARCHING')+' · Order: '+f.command.toUpperCase()+' · responder health '+f.health+'%');
+        text(prefix+'Trace',f&&f.clue>=0?'Last trace: '+Containment.sectorNames[f.clue]+' · '+f.age+' ticks old'+(f.visible?' · current sighting':' · unconfirmed'):'No confirmed trace. Exact location unknown.');
+        text(prefix+'Progress',f?'Surveyed sectors: '+f.visits+' · '+(f.visible?'Specimen: '+f.exertion:'No visual')+' · Recovery link '+f.progress+'/'+f.required+(f.ready?' · Ready to authorize':''):'Capture link inactive');
+        for(let n=0;n<9;n++){const button=byId(prefix+'Cell'+n);if(!button)continue;button.disabled=!manual;button.classList.toggle('field-team',f?.teamSector===n);button.classList.toggle('field-clue',f?.clue===n);button.classList.toggle('field-order',f?.waypoint===n);button.title=Containment.sectorNames[n];text(prefix+'Cell'+n,Containment.sectorNames[n].split(' · ')[0]+(f?.teamSector===n?' · TEAM':'')+(f?.clue===n?' · TRACE':''));}
+        for(const d of ['N','W','E','S'])byId(prefix+'Steer'+d).disabled=!manual;
+        for(const [key,enable] of [['Scan',f?.scanReady],['Follow',f?.visible&&f.command!=='follow'&&!f.authorized],['Hold',true],['Secure',f?.ready&&!f?.authorized]])byId(prefix+key).disabled=!manual||!enable;
+    }
+}
+function fieldOrder(ok,label){if(ok){logMessage('FIELD OPS · '+label);refreshContainment();saveGame();}}
+function securityWaypoint(n){fieldOrder(Containment.waypoint(containmentState,n),'Search '+Containment.sectorNames[n]);}
+function securityScan(){fieldOrder(Containment.scan(containmentState,parkSeconds),'Trace scan requested');}
+function securityFollow(){fieldOrder(Containment.follow(containmentState),'Follow confirmed visual');}
+function securityHold(){fieldOrder(Containment.hold(containmentState),'Hold position');}
+function securityAuthorize(){fieldOrder(Containment.authorize(containmentState),'Recovery authorized');}
+
+function securitySteer(dx,dz){fieldOrder(Containment.steer(containmentState,dx,dz),'Ranger movement ordered');}

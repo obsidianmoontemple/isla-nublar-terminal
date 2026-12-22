@@ -11,9 +11,13 @@ The player runs a wildlife enterprise from the control room, managing the busine
 - Real logical and rendered meadow obstacles, safe spawn/reassignment, separate routine predator/prey paddocks.
 - Optional camera envelope inspection. Marine/aerial and coastal navigation still require specialized work.
 
-## v9.8 — Containment & Crisis (current proposed update)
+## v9.8 — Containment & Crisis
 - Implemented: actual land location separate from assigned paddock, open gate corridors, one active incident, manual safe drills, optional automatic wear/risk, physical response rover interception and guided return. Local save history and independent injury/mortality controls.
 - Further work: specialist staff, multi-incident dispatch, quarantine, species-specific combat and recovery animations, marine/aerial containment, construction and power failures, guest and financial consequences. No player park can suffer irreversible harm from another player without explicit consent.
+
+## v9.8.1 — Field Operations (current proposed update)
+- Player-led on-foot ranger or autonomous rover. Coarse clues, terrain search sectors, direct short movement orders, visual contact/loss, animal evasion/exertion, explicit manual authorization and interruptible recovery link.
+- Independent optional responder injury/fatality counters, medical withdrawal, safe drills, and persistence. Guest casualties, individual employees, liability costs, continuous between-reserve escort animation and multi-incident dispatch require later systems.
 
 ## v9.9 and beyond — Economy and executive operations
 Three currencies:

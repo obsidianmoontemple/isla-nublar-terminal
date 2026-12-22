@@ -639,7 +639,26 @@ const Habitat3D = (() => {
     }
     function setStatus(id,value){const node=document.getElementById(id);if(node&&node.textContent!==value)node.textContent=value;}
     function updateResponseVehicle(T,world,pose){
+        if(world.responseRanger)world.responseRanger.visible=false;
         if(!pose){if(world.responseVehicle)world.responseVehicle.visible=false;return;}
+        // One fictional park ranger on foot, representing the player-led team.
+        if(pose.mode==='manual'){
+            if(world.responseVehicle)world.responseVehicle.visible=false;
+            let ranger=world.responseRanger;
+            if(!ranger){ranger=new T.Group();ranger.name='Field recovery ranger';
+                const box=(w,h,d,color,x,y,z,parent=ranger)=>{const m=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshStandardMaterial({color,roughness:.88}));m.position.set(x,y,z);m.castShadow=true;parent.add(m);return m;};
+                box(.34,.62,.50,0x485c4d,0,1.18,0);box(.22,.42,.34,0x263d3b,-.22,1.2,0);
+                const head=new T.Mesh(new T.SphereGeometry(.18,12,8),new T.MeshStandardMaterial({color:0xb99476,roughness:.9}));head.position.set(0,1.65,0);ranger.add(head);box(.40,.12,.42,0xbea46b,.04,1.80,0);
+                const limbs=[];for(const sign of [-1,1]){
+                    const leg=new T.Group();leg.position.set(0,.83,sign*.13);ranger.add(leg);box(.20,.67,.18,0x393c34,0,-.33,0,leg);box(.26,.15,.20,0x1e2723,.07,-.70,0,leg);limbs.push(leg);
+                    const arm=new T.Group();arm.position.set(0,1.42,sign*.31);ranger.add(arm);box(.16,.49,.16,0x526755,0,-.20,0,arm);limbs.push(arm);
+                }
+                ranger.userData.limbs=limbs;world.responseRanger=ranger;world.scene.add(ranger);
+            }
+            ranger.visible=true;ranger.position.set(pose.x,pose.y,pose.z);ranger.rotation.y=pose.yaw;
+            for(const [j,l] of ranger.userData.limbs.entries())l.rotation.z=pose.moving?Math.sin(pose.phase+(j<2?0:Math.PI)+(j%2?Math.PI:0))*.55:0;
+            return;
+        }
         let rover=world.responseVehicle;
         if(!rover){
             rover=new T.Group();rover.name='Containment response rover';
@@ -725,9 +744,11 @@ const Habitat3D = (() => {
             }
             const team=Containment.teamPose(containmentState,index,pad,seconds,parkSeconds,groundHeight);
             updateResponseVehicle(T,view.world,team);
-            const teamFocus=team?{pose:team,width:1.75,height:1.5,depth:1.12,anchor:0,rigged:true}:null;
+            const teamFocus=team?{id:-1,name:team.mode==='manual'?'Field ranger':'Response rover',pose:team,width:1.75,height:team.mode==='manual'?1.95:1.5,depth:1.12,anchor:0,rigged:true}:null;
             focus=focus||{pose:{x:3,y:0,z:3},width:4,height:4,anchor:.015};
-            if(cameraMode==='action'){
+            if(cameraMode==='field'&&containmentState?.incident){
+                const i=containmentState.incident;focus=teamFocus||{id:-1,name:'Gate surveillance',pose:{x:0,y:groundHeight(index,0,0),z:0,yaw:0},width:5,height:3,anchor:0,rigged:true};
+            }else if(cameraMode==='action'){
                 if(view.actionKey!==key){view.actionKey=key;view.actionId=null;view.actionSince=-Infinity;}
                 const selected=CreatureBehavior.actionTarget(candidates,view.actionId,seconds,view.actionSince);
                 if(selected){if(view.actionId!==selected.id){view.actionId=selected.id;view.actionSince=seconds;}focus=selected;}
@@ -737,9 +758,10 @@ const Habitat3D = (() => {
             const sameCamera=view.cameraKey===keyForCamera;
             if(!sameCamera){view.lastAngle=null;view.cameraKey=keyForCamera;}
             let cameraResult, cameraInfo='';
-            if(cameraMode==='tracking'||cameraMode==='orbit'||cameraMode==='action'){
+            if(cameraMode==='tracking'||cameraMode==='orbit'||cameraMode==='action'||cameraMode==='field'){
                 const preferred=focus.rigged&&cameraMode!=='orbit'?(focus.flyer?.91:.57)+pose.yaw:yaw;
                 let partner=cameraMode==='action'&&['pursuit','stalk','flee','display'].includes(pose.interaction)?candidates.find(c=>c.id===pose.relatedId):null;
+                if(cameraMode==='field'&&containmentState?.incident?.search?.visible&&teamFocus)partner=candidates.find(c=>c.id===containmentState.incident.animalId)||null;
                 if(!partner&&teamFocus&&focus.id===containmentState?.incident?.animalId&&cameraMode!=='orbit')partner=teamFocus;
                 cameraResult=encounterCamera(T,view.world,focus,partner,zoom,camera.aspect)||resolveSpecimenCamera(T,view.world,focus,preferred,zoom,cameraMode,camera.aspect,cameraMode==='action'?null:view.lastAngle);
                 view.lastAngle=cameraResult.angle;
@@ -785,7 +807,7 @@ const Habitat3D = (() => {
             EnvironmentPBR.animate(view.world,seconds,night);
             canvas.classList.toggle('night-optics',night);
             renderer.render(view.world.scene,camera);
-            setStatus('habitatRendererStatus',profiles[index].name+' · '+view.world.layout.width+' × '+view.world.layout.width+' units · '+(cameraMode==='action'?'DIRECTOR: '+(focus.name||'Specimen')+' · ':'')+residents.length+' resident'+(residents.length===1?'':'s')+' · '+(night?'LOW-LIGHT SIM':'3D CAMERA')+' · '+textures.label+' / '+q.label.toUpperCase()+cameraInfo+' · '+(focus.artLabel||'FAMILY ART')+(isEscaped(target)?' · CONTAINMENT INCIDENT':''));
+            setStatus('habitatRendererStatus',profiles[index].name+' · '+view.world.layout.width+' × '+view.world.layout.width+' units · '+(cameraMode==='field'?'FIELD: '+(focus.name||'Search')+' · ':cameraMode==='action'?'DIRECTOR: '+(focus.name||'Specimen')+' · ':'')+residents.length+' resident'+(residents.length===1?'':'s')+' · '+(night?'LOW-LIGHT SIM':'3D CAMERA')+' · '+textures.label+' / '+q.label.toUpperCase()+cameraInfo+' · '+(focus.artLabel||'FAMILY ART')+(isEscaped(target)?' · CONTAINMENT INCIDENT':''));
             setStatus('habitatActivity',pose.activity||'OBSERVING');
             return true;
         }catch(error){
@@ -794,7 +816,7 @@ const Habitat3D = (() => {
             return false;
         }
     }
-    function setCamera(mode){if(['tracking','fixed','orbit','overview','action'].includes(mode)){cameraMode=mode;if(view){view.lastAngle=null;view.actionKey=null;}}}
+    function setCamera(mode){if(['tracking','fixed','orbit','overview','action','field'].includes(mode)){cameraMode=mode;if(view){view.lastAngle=null;view.actionKey=null;}}}
     function rotate(step){yaw+=step;cameraMode='orbit';if(view)view.lastAngle=null;const select=document.getElementById('habitatCameraMode');if(select)select.value='orbit';}
     function setZoom(value){const n=Number(value);if(Number.isFinite(n)){zoom=Math.max(.7,Math.min(1.65,n));if(view)view.lastAngle=null;}}
     function setQuality(name){

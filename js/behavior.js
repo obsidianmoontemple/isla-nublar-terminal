@@ -118,7 +118,7 @@ const Ecology=(()=>{
         wildlife:defaults,
         survival:Object.freeze({...defaults,injuries:true,waterStress:true})
     });
-    const keys=Object.keys(defaults),states=['breach','guided','secure','roam','herd','water','drink','food','graze','ration','feed','shelter','rest','stalk','pursuit','flee','display','recover'];
+    const keys=Object.keys(defaults),states=['hide','breach','guided','secure','roam','herd','water','drink','food','graze','ration','feed','shelter','rest','stalk','pursuit','flee','display','recover'];
     function settings(value){
         if(value==null)return {...defaults};
         if(typeof value!=='object'||Array.isArray(value)||keys.some(k=>typeof value[k]!=='boolean'))throw Error('Invalid ecology settings.');
@@ -148,8 +148,11 @@ const Ecology=(()=>{
     function obstacles(zone,paddock){
         if(zone===5||zone===6)return [];
         const e=extent(zone),seed=hash(zone+'|'+paddock),flip=seed%2?1:-1;
-        return [{id:'meadow-rock',kind:'rock',x:e*.09*flip,z:e*.195,radius:2.3,size:1.55},
+        const original=[{id:'meadow-rock',kind:'rock',x:e*.09*flip,z:e*.195,radius:2.3,size:1.55},
             {id:'meadow-tree',kind:zone===3?'rock':'tree',x:-e*.13*flip,z:-e*.18,radius:zone===3?2.6:4.0,size:zone===3?1.8:3.4}];
+        // Searchable, persistent terrain cover. Keep both gate lanes and care sites clear.
+        const cover=zone===4?[[-.26,.29],[.28,-.26],[.08,-.34],[-.07,.34]].map(([x,z],i)=>({id:'field-cover-'+i,kind:i%2?'rock':'tree',x:e*x*flip,z:e*z*flip,radius:i%2?2.5:3.5,size:i%2?1.9:3.1})):[];
+        return [...original,...cover];
     }
     // Minimum distance between two centers moving along simultaneous linear
     // segments: exact analytic closest approach, not an endpoint or sampled
@@ -283,9 +286,9 @@ const Ecology=(()=>{
         }
         return fallback||findVacancy(r,p,[],solids)||limitCenter(r,p);
     }
-    const holding=new Set(['secure','drink','graze','feed','rest','display','recover']);
-    const modeAction={breach:'run',guided:'walk',secure:'rest',roam:'walk',herd:'walk',water:'walk',drink:'drink',food:'walk',graze:'graze',ration:'walk',feed:'feed',shelter:'walk',rest:'rest',stalk:'stalk',pursuit:'run',flee:'run',display:'display',recover:'alert'};
-    const activity={breach:'CONTAINMENT BREACH · MOVING TO GATE',guided:'RECOVERY ESCORT · RETURNING HOME',secure:'SECURED · RECOVERY HOLD',roam:'ROAMING',herd:'FOLLOWING HERD',water:'SEEKING WATER',drink:'DRINKING AT WATER SITE',food:'SEEKING FORAGE',graze:'BROWSING / CHEWING',ration:'APPROACHING FEED STATION',feed:'FEEDING ON RATION',shelter:'SEEKING REST CLEARING',rest:'RESTING · BODY LOWERED',stalk:'STALKING PREY',pursuit:'PURSUING PREY',flee:'FLEEING PREDATOR',display:'TERRITORIAL / THREAT DISPLAY',recover:'WATCHFUL / RECOVERING'};
+    const holding=new Set(['hide','secure','drink','graze','feed','rest','display','recover']);
+    const modeAction={hide:'rest',breach:'run',guided:'walk',secure:'rest',roam:'walk',herd:'walk',water:'walk',drink:'drink',food:'walk',graze:'graze',ration:'walk',feed:'feed',shelter:'walk',rest:'rest',stalk:'stalk',pursuit:'run',flee:'run',display:'display',recover:'alert'};
+    const activity={hide:'TIRED · SHELTERING',breach:'CONTAINMENT BREACH · MOVING TO GATE',guided:'RECOVERY ESCORT · RETURNING HOME',secure:'SECURED · RECOVERY HOLD',roam:'ROAMING',herd:'FOLLOWING HERD',water:'SEEKING WATER',drink:'DRINKING AT WATER SITE',food:'SEEKING FORAGE',graze:'BROWSING / CHEWING',ration:'APPROACHING FEED STATION',feed:'FEEDING ON RATION',shelter:'SEEKING REST CLEARING',rest:'RESTING · BODY LOWERED',stalk:'STALKING PREY',pursuit:'PURSUING PREY',flee:'FLEEING PREDATOR',display:'TERRITORIAL / THREAT DISPLAY',recover:'WATCHFUL / RECOVERING'};
     function step(engine,records,tick,prefs=defaults,extraSolids=new Map()){
         // A duplicate tick must never apply a meal or an injury twice.
         if(tick<=engine.time)return {events:[],effects:[]};
@@ -311,7 +314,7 @@ const Ecology=(()=>{
             let mode='roam',target=roamGoal(r,tick),targetId=0,related=0,until=0;
             const pick=(m,g,targetID=0,rel=0,hold=0)=>{mode=m;target=g;targetId=targetID;related=rel;until=hold;};
             if(r.control){
-                const c=r.control;decisions.set(r.id,{mode:c.mode,target:c.goal||s,related:0,targetId:0,until:c.mode==='secure'?tick+4:0});continue;
+                const c=r.control;decisions.set(r.id,{mode:c.mode,target:c.goal||s,related:0,targetId:0,until:['secure','hide'].includes(c.mode)?tick+4:0});continue;
             }
             if(!prefs.enabled){decisions.set(r.id,{mode:'roam',target,related:0,targetId:0,until:0});continue;}
             const threat=group.filter(p=>hunters.get(p.id)===r.id||prefs.pursuit&&r.diet!=='Carnivore'&&s.eventUntil>=tick&&s.event==='ESCAPING ENCOUNTER'&&s.related===p.id||p.diet==='Carnivore'&&hunters.has(p.id)&&r.diet!=='Carnivore'&&dist(s,old.get(p.id))<9)

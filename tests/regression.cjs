@@ -99,6 +99,16 @@ test('containment desk starts a genuine drill, preserves actual location and rec
     const h=fixture(g.storage);assert.equal(h.run('containmentState.recovered'),1);assert.equal(h.run('containmentState.options.mortality'),false);
     assert.throws(()=>h.run("validateGame({...snapshotGame(),containment:{...snapshotGame().containment,options:{frequency:'extreme',mortality:true}}})"),/Invalid containment settings/);
 });
+test('manual ranger controls are disabled until deployed; waypoint, steer, scan and hold persist across load',()=>{
+    const f=fixture();f.run("applyEcologyPreset('sanctuary');startContainmentDrill();dispatchContainment('manual')");
+    assert.ok(f.ids.securityFieldScan.disabled);f.run("for(let i=0;i<250&&containmentState.incident.team.staged;i++)tickBiosphere()");
+    assert.equal(f.run('containmentState.incident.search.mode'),'manual');assert.equal(f.ids.securityFieldCell4.disabled,false);
+    f.run("securityWaypoint(4);securitySteer(1,0);securityScan();saveGame()");assert.equal(f.run('containmentState.incident.search.command'),'steer');
+    const g=fixture(f.storage);assert.equal(g.run('containmentState.incident.search.command'),'steer');assert.ok(g.run('containmentState.incident.search.scanRequest'));
+    g.run("securityHold();setRangerSafety('humanInjuries',true);setRangerSafety('humanMortality',true);saveGame()");
+    assert.equal(g.run('containmentState.incident.search.command'),'hold');assert.ok(g.run('containmentState.options.humanMortality'));
+    g.run("applyEcologyPreset('sanctuary')");assert.equal(g.run('containmentState.options.humanInjuries'),false);assert.equal(g.run('containmentState.options.humanMortality'),false);
+});
 test('an empty saved park is not reseeded after an optional encounter loss',()=>{
     const f=fixture();f.run("Containment.recordDeath(containmentState,ecologyRecord(animals[0]),parkSeconds,'contact');animals=[];ecologySync();saveGame()");
     const g=fixture(f.storage);assert.equal(g.run('animals.length'),0);assert.equal(g.run('containmentState.losses'),1);

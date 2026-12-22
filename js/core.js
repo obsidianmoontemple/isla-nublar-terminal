@@ -176,7 +176,7 @@ function initApp() {
     initMiningCanvas();
     refreshGameUI();
     switchTab('sectors');
-    logMessage(restored ? 'Saved park restored. Terminal v9.8.0 online.' : 'Terminal v9.8.0 online.');
+    logMessage(restored ? 'Saved park restored. Terminal v9.8.1 online.' : 'Terminal v9.8.1 online.');
     startBiosphereClock();
     document.addEventListener('visibilitychange', () => {
         if (document.hidden) stopMiningSession('Mining session ended while terminal was hidden.');
@@ -491,7 +491,8 @@ function loadOpticFeed(index) {
         if(Habitat3D.draw(a,clock)){
             byId('habitatHUD').hidden=false;
             const subject=animals.find(x=>x.id===Habitat3D.currentSubject())||a;
-            const name=individualLabel(subject),vitals=`HEALTH ${subject.health}% · HUNGER ${subject.hunger}% · STRESS ${subject.stress}%`;
+            const field=byId('habitatCameraMode').value==='field'&&containmentState?.incident;
+            const name=field?'FIELD RECOVERY TEAM':individualLabel(subject),vitals=field?'SEARCH STATUS · '+(containmentState.incident.search.visible?'CONTACT':'NO CONTACT'):`HEALTH ${subject.health}% · HUNGER ${subject.hunger}% · STRESS ${subject.stress}%`;
             if(byId('habitatTarget').textContent!==name)text('habitatTarget',name);
             if(byId('habitatVitals').textContent!==vitals)text('habitatVitals',vitals);
             animationFrameId=requestAnimationFrame(frame);return;
@@ -499,6 +500,7 @@ function loadOpticFeed(index) {
         byId('habitatCanvas').hidden=true;canvas.hidden=false;byId('habitatHUD').hidden=true;byId('habitatTargetMarker').hidden=true;
         byId('habitatCameraControls').disabled=true;
         if(byId('opticRenderMode').value==='artwork'&&!byId('habitatRendererStatus').textContent.includes('unavailable')&&!byId('habitatRendererStatus').textContent.includes('context lost')&&byId('habitatRendererStatus').textContent!=='Illustrated camera · original paleoart')text('habitatRendererStatus','Illustrated camera · original paleoart');
+        if(byId('habitatCameraMode').value==='field'&&containmentState?.incident){ctx.fillStyle='#142722';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.fillStyle='#c2e4d5';ctx.font='15px monospace';ctx.fillText('FIELD CAMERA: 3D unavailable; use terrain sector controls',20,canvas.height/2);animationFrameId=requestAnimationFrame(frame);return;}
         const zone=sectorList.indexOf(a.zone);
         const w=canvas.width,h=canvas.height;
         ctx.fillStyle=['#183927','#2f3439','#605a37','#422621','#304c43','#426274','#133c57','#769aa9'][zone]||'#14291e';ctx.fillRect(0,0,w,h);

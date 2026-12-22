@@ -9,7 +9,7 @@ const seed=(records,positions)=>{const e=E.sync(E.create(),records,0);records.fo
 const apply=(records,effects)=>{for(const effect of effects){const r=records.find(a=>a.id===effect.id);for(const k of ['health','hunger','stress'])if(effect[k])r[k]=Math.max(k==='health'?5:0,Math.min(100,r[k]+effect[k]));}};
 test('predator and prey share the same positions, move, pursue and escape; default nonfatal and injury opt-in',()=>{
  for(const injuries of [false,true]){
-  const records=[animal(1,'Carnivore'),animal(2)],e=seed(records,[[-9,0],[1,0]]),seen=new Set();let contact=0;
+  const records=[animal(1,'Carnivore'),animal(2)],e=seed(records,[[-14,0],[-2,0]]),seen=new Set();let contact=0;
   for(let t=1;t<65;t++){const result=E.step(e,records,t,{...E.defaults,injuries});apply(records,result.effects);for(const v of result.events)if(v.kind==='contact')contact++;
    for(const s of e.items.values()){seen.add(s.mode);assert.ok(Math.hypot(s.x-s.px,s.z-s.pz)<=2.66);assert.ok(Math.hypot(s.x,s.z)<E.radius(4));}
   }

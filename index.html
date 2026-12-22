@@ -3,13 +3,13 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ISLA NUBLAR // MASTER CONTROL TERMINAL v9.3 - THE SPECIMEN COLLECTION</title>
-    <link rel="stylesheet" href="css/main.css?v=9.3">
-    <link rel="stylesheet" href="css/crt.css?v=9.3">
+    <title>ISLA NUBLAR // MASTER CONTROL TERMINAL v9.4 - THE AGE OF DIVERSITY</title>
+    <link rel="stylesheet" href="css/main.css?v=9.4">
+    <link rel="stylesheet" href="css/crt.css?v=9.4">
 </head>
 <body>
     <header>
-        <div class="logo" onclick="switchTab('sectors', event)">ISLA NUBLAR // MASTER CONTROL TERMINAL v9.3</div>
+        <div class="logo" onclick="switchTab('sectors', event)">ISLA NUBLAR // MASTER CONTROL TERMINAL v9.4</div>
         <nav>
             <button data-tab="sectors" onclick="switchTab('sectors', event)" class="active">🌴 Climate Sectors</button>
             <button data-tab="biosphere" onclick="switchTab('biosphere', event)">🦖 Biosphere Registry</button>
@@ -154,10 +154,10 @@
     <div id="biosphere" class="view-panel">
         <div class="panel-header">
             <span>Living Biosphere · Individual Registry</span>
-            <span id="unlockedBiosphereCount" style="color: var(--neon-cyan);">Discovered & Unlocked: 0 / 50</span>
+            <span id="unlockedBiosphereCount" style="color: var(--neon-cyan);">Discovered & Unlocked: 0 / 68</span>
         </div>
         <p style="font-size: 0.8rem; color: var(--text-main);">
-            Complete a genome through amber mining, then incubate eggs in the hatchery. Each hatched animal has a unique identity, life stage, temperament and care needs. <button class="sector-btn" onclick="switchTab('hatchery', event)">Open hatchery</button>
+            Complete a genome through fossil extraction, then develop a specimen in the hatchery. Each animal has a unique identity, life stage, temperament and care needs. <button class="sector-btn" onclick="switchTab('hatchery', event)">Open hatchery</button>
         </p>
         <div class="card-grid" id="masterRosterGrid"></div>
     </div>
@@ -168,7 +168,7 @@
         <div class="split-layout hatch-layout">
             <div class="card" style="padding:15px;gap:10px;">
                 <h2 style="font-size:1rem;color:var(--neon-cyan);">Start incubation</h2>
-                <p>Choose an unlocked genome and compatible habitat. The selected paddock space is reserved until hatching.</p>
+                <p>Choose an unlocked genome and compatible habitat. The selected paddock space is reserved until development completes.</p>
                 <label for="hatchSpecies">Genome template</label>
                 <select class="sector-select" id="hatchSpecies" onchange="updateHatcheryDestination(true)"></select>
                 <label for="hatchZone">Destination climate zone</label>
@@ -178,7 +178,7 @@
                 <div id="hatchPortrait" class="animal-portrait" role="img" aria-label="Genome specimen artwork"></div>
                 <strong id="hatchCost"></strong><small id="hatchCapacity"></small>
                 <button id="hatchStartButton" class="action-btn" onclick="startIncubation()">Start incubation</button>
-                <p style="font-size:.8rem;color:var(--text-main);">Time advances while the terminal is visible. Eggs and care needs pause when you leave.</p>
+                <p style="font-size:.8rem;color:var(--text-main);">Time advances while the terminal is visible. Incubation and care needs pause when you leave.</p>
             </div>
             <div><h2 style="font-size:1rem;color:var(--neon-amber);margin:0 0 12px;">Active incubators</h2><div id="eggQueue" class="card-grid"></div></div>
         </div>
@@ -270,11 +270,23 @@
     <div id="genomeVault" class="view-panel">
         <div class="panel-header">
             <span>InGen Biological Genome Vault & Extracted Payload Inventory</span>
-            <span style="color: var(--neon-cyan);">TOTAL UNLOCKED SPECIES: <strong id="vaultCount">0</strong> / 50</span>
+            <span style="color: var(--neon-cyan);">TOTAL UNLOCKED SPECIES: <strong id="vaultCount">0</strong> / <span id="vaultTotal">68</span></span>
         </div>
         <p style="font-size: 0.8rem; color: var(--text-main);">
             Mine amber in the <span style="color:var(--neon-amber); cursor:pointer;" onclick="switchTab('miningScreen', event)">Amber Mining Facility</span> to collect DNA shards. Reaching 100% unlocks the species for incubation in the <button class="sector-btn" onclick="switchTab('hatchery', event)">Hatchery</button>.
         </p>
+        <div class="genome-filters">
+            <label for="vaultCollection">Collection</label>
+            <select id="vaultCollection" onchange="renderGenomeVault()">
+                <option value="All">All specimens</option>
+                <option value="Terrestrial">Terrestrial</option>
+                <option value="Glacial">Glacial</option>
+                <option value="Marine">Marine</option>
+                <option value="Aerial">Aerial</option>
+                <option value="Invertebrate">Invertebrates</option>
+            </select>
+            <span id="vaultShown" role="status">Showing 68 of 68 genomes</span>
+        </div>
         <div class="card-grid" id="genomeVaultGrid"></div>
     </div>
 
@@ -298,8 +310,19 @@
                     </div>
                 </div>
                 <p style="font-size: 0.75rem; color: var(--text-main);">
-                    Drill heats up rapidly! Click nodes to extract shards directly into your Genome Vault.
+                    Drill heats up rapidly! Click nodes to extract shards directly into your Genome Vault. Choose an expedition collection before starting the drill.
                 </p>
+                <div class="genome-filters">
+                    <label for="miningCollection">Expedition collection</label>
+                    <select class="sector-select" id="miningCollection">
+                        <option value="All">All specimens</option>
+                        <option value="Terrestrial">Terrestrial</option>
+                        <option value="Glacial">Glacial</option>
+                        <option value="Marine">Marine</option>
+                        <option value="Aerial">Aerial</option>
+                        <option value="Invertebrate">Invertebrates</option>
+                    </select>
+                </div>
                 <div style="background: #020408; border: 1px solid rgba(255,170,0,0.3); flex: 1; min-height: 280px; display:flex; flex-direction:column; align-items:center; justify-content:center; position: relative; overflow: hidden;">
                     <canvas id="miningCanvas" width="650" height="300" style="cursor: crosshair; display: block; width: 100%; height: auto;"></canvas>
                 </div>
@@ -464,16 +487,16 @@
     <!-- SYSTEM LOG -->
     <div class="log-container">
         <small style="color: var(--neon-cyan);">SYSTEM EVENT LOG: <span id="parkDay" style="color:var(--neon-cyan);margin-left:10px;">Park day 1</span><span id="saveStatus" role="status" style="color:var(--neon-green);margin-left:10px;">Loading save…</span></small>
-        <div id="logOutput" class="log-box" role="log" aria-live="polite">[SYS_INIT] Terminal v9.3 online. Optic feeds dynamically sync with sector assignments.</div>
+        <div id="logOutput" class="log-box" role="log" aria-live="polite">[SYS_INIT] Terminal v9.4 online. Optic feeds dynamically sync with sector assignments.</div>
     </div>
 
-    <script src="js/park-state.js?v=9.3"></script>
-    <script src="js/biosphere.js?v=9.3"></script>
-    <script src="vendor/three.min.js?v=9.3"></script>
-    <script src="js/specimen-art.js?v=9.3"></script>
-    <script src="js/pbr-environment.js?v=9.3"></script>
-    <script src="js/habitat-3d.js?v=9.3"></script>
-    <script src="js/core.js?v=9.3"></script>
+    <script src="js/park-state.js?v=9.4"></script>
+    <script src="js/biosphere.js?v=9.4"></script>
+    <script src="vendor/three.min.js?v=9.4"></script>
+    <script src="js/specimen-art.js?v=9.4"></script>
+    <script src="js/pbr-environment.js?v=9.4"></script>
+    <script src="js/habitat-3d.js?v=9.4"></script>
+    <script src="js/core.js?v=9.4"></script>
 </body>
 </html>
 

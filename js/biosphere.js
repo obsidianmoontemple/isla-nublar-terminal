@@ -12,7 +12,7 @@ const biomeProfiles = [
     {capacity:4, description:'Deep marine water with broad swimming space'},
     {capacity:5, description:'Cold, exposed tundra with seasonal shelter'}
 ];
-const spriteCells = {longneck:0,raptor:1,ceratopsian:2,trex:3,stegosaur:4,frilled_raptor:1,hadrosaur:5,ankylosaur:6,flocky:7,swarm:1,tiny_ceratopsian:2,pterosaur:9,small_flyer:9,aquatic:8,baryonyx:10,tundra:1,spinosaurus:11};
+const spriteCells = {longneck:0,raptor:1,ceratopsian:2,trex:3,stegosaur:4,frilled_raptor:1,hadrosaur:5,ankylosaur:6,flocky:7,swarm:1,tiny_ceratopsian:2,pterosaur:9,small_flyer:9,aquatic:8,baryonyx:10,tundra:1,spinosaurus:11,mammoth:0,ice_mammal:2,ice_predator:1,insect_flyer:9,arthropod:6,sea_arthropod:8};
 const clamp = (x,min=0,max=100) => Math.max(min,Math.min(max,x));
 const speciesFor = id => dinoDatabase.find(s => s.id === id);
 const activeAnimal = () => animals[activeFeedIndex];
@@ -25,6 +25,7 @@ function occupancy(zone,paddock,exclude=0) {
 function capacity(zone) { return biomeProfiles[sectorList.indexOf(zone)]?.capacity ?? 0; }
 function suitable(species,zone) {
     const i=sectorList.indexOf(zone);
+    if(Array.isArray(species.habitatZones))return species.habitatZones.includes(i);
     if(['pterosaur','small_flyer'].includes(species.type)) return i===5;
     if(species.type==='aquatic') return i===6;
     if(['spinosaurus','baryonyx'].includes(species.type)) return [4,6].includes(i);
@@ -34,7 +35,7 @@ function suitable(species,zone) {
     if(species.diet==='Carnivore') return [1,3,4].includes(i);
     return [0,2,4].includes(i);
 }
-function isHerdSpecies(s) { return ['longneck','ceratopsian','tiny_ceratopsian','hadrosaur','stegosaur','ankylosaur','flocky'].includes(s.type); }
+function isHerdSpecies(s) { if(typeof s.herd==='boolean')return s.herd; return ['longneck','ceratopsian','tiny_ceratopsian','hadrosaur','stegosaur','ankylosaur','flocky'].includes(s.type); }
 function cohabitRisk(a) {
     const s=speciesFor(a.speciesId);
     const neighbors=animals.filter(b=>b.id!==a.id && b.zone===a.zone && b.paddock===a.paddock);
@@ -92,12 +93,12 @@ function startIncubation() {
 function renderHatchery() {
     const grid=byId('eggQueue');if(!grid)return;grid.innerHTML='';
     text('eggCount',`${eggs.length} / ${MAX_EGGS} incubators`);
-    if(!eggs.length){grid.innerHTML='<p class="empty-state">No eggs incubating. Select an unlocked genome to begin.</p>';return;}
+    if(!eggs.length){grid.innerHTML='<p class="empty-state">No specimens incubating. Select an unlocked genome to begin.</p>';return;}
     for(const egg of eggs){
         const s=speciesFor(egg.speciesId);
         const card=document.createElement('div');card.className='card egg-card';
         const progress=Math.round(100*(1-egg.remaining/egg.duration));
-        card.innerHTML=`<div class="sector-details"><strong>EGG ${egg.id} · ${s.name}</strong><p>${egg.zone} · ${egg.paddock}</p><progress max="100" value="${progress}"></progress><p>${egg.remaining}s remaining · ${progress}%</p></div>`;
+        card.innerHTML=`<div class="sector-details"><strong>${s.development==='embryo'?'EMBRYO':'EGG'} ${egg.id} · ${s.name}</strong><p>${egg.zone} · ${egg.paddock}</p><progress max="100" value="${progress}"></progress><p>${egg.remaining}s remaining · ${progress}%</p></div>`;
         grid.appendChild(card);
     }
 }

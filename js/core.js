@@ -51,6 +51,29 @@ const dinoDatabase = [
     { id: 50, name: "Concavenator", zone: "Zone D: Volcanic Ridge", paddock: "Paddock Alpha", diet: "Carnivore", threat: "Level 4", rarity: "Epic", requiredShards: 22, status: "Showing back hump", type: "baryonyx", baseMood: "🌋 [HUMP DISPLAY]", emoji: "🌋", moodState: "alert", trait: "Standard DNA", color: "#ff3344" }
 ];
 
+// v9.4 — independent IDs preserve all v9.3 hybrid IDs (51–150).
+dinoDatabase.push(
+    {"id":1001,"name":"Woolly Mammoth","zone":"Zone H: Glacial Tundra","paddock":"Paddock Alpha","diet":"Herbivore","threat":"Level 2","rarity":"Rare","requiredShards":18,"status":"Browsing snow-covered grass","type":"mammoth","baseMood":"[BROWSING SNOW-COVERED GRASS]","emoji":"❄️","moodState":"calm","trait":"Standard DNA","color":"#2ecc71","collection":"Glacial","habitatZones":[7],"herd":true,"development":"embryo"},
+    {"id":1002,"name":"Woolly Rhinoceros","zone":"Zone H: Glacial Tundra","paddock":"Paddock Alpha","diet":"Herbivore","threat":"Level 3","rarity":"Rare","requiredShards":18,"status":"Scraping snow from forage","type":"ice_mammal","baseMood":"[SCRAPING SNOW FROM FORAGE]","emoji":"❄️","moodState":"calm","trait":"Standard DNA","color":"#2ecc71","collection":"Glacial","habitatZones":[7],"herd":false,"development":"embryo"},
+    {"id":1003,"name":"Smilodon","zone":"Zone H: Glacial Tundra","paddock":"Paddock Alpha","diet":"Carnivore","threat":"Level 4","rarity":"Epic","requiredShards":22,"status":"Patrolling frozen shelter","type":"ice_predator","baseMood":"[PATROLLING FROZEN SHELTER]","emoji":"❄️","moodState":"alert","trait":"Standard DNA","color":"#ff3344","collection":"Glacial","habitatZones":[7],"herd":false,"development":"embryo"},
+    {"id":1004,"name":"Megatherium","zone":"Zone H: Glacial Tundra","paddock":"Paddock Alpha","diet":"Herbivore","threat":"Level 2","rarity":"Rare","requiredShards":18,"status":"Browsing hardy vegetation","type":"ice_mammal","baseMood":"[BROWSING HARDY VEGETATION]","emoji":"❄️","moodState":"calm","trait":"Standard DNA","color":"#2ecc71","collection":"Glacial","habitatZones":[7],"herd":false,"development":"embryo"},
+    {"id":1005,"name":"Megaloceros","zone":"Zone H: Glacial Tundra","paddock":"Paddock Alpha","diet":"Herbivore","threat":"Level 2","rarity":"Common","requiredShards":12,"status":"Grazing in the tundra meadow","type":"ice_mammal","baseMood":"[GRAZING IN THE TUNDRA MEADOW]","emoji":"❄️","moodState":"calm","trait":"Standard DNA","color":"#2ecc71","collection":"Glacial","habitatZones":[7],"herd":true,"development":"embryo"},
+    {"id":1006,"name":"Elasmosaurus","zone":"Zone G: Deep Water Lagoon","paddock":"Paddock Alpha","diet":"Carnivore","threat":"Level 3","rarity":"Rare","requiredShards":18,"status":"Gliding through deep water","type":"aquatic","baseMood":"[GLIDING THROUGH DEEP WATER]","emoji":"🌊","moodState":"calm","trait":"Standard DNA","color":"#ff3344","collection":"Marine","habitatZones":[6],"herd":false,"development":"egg"},
+    {"id":1007,"name":"Ichthyosaurus","zone":"Zone G: Deep Water Lagoon","paddock":"Paddock Alpha","diet":"Carnivore","threat":"Level 2","rarity":"Common","requiredShards":12,"status":"Swimming near shoals","type":"aquatic","baseMood":"[SWIMMING NEAR SHOALS]","emoji":"🌊","moodState":"calm","trait":"Standard DNA","color":"#ff3344","collection":"Marine","habitatZones":[6],"herd":true,"development":"egg"},
+    {"id":1008,"name":"Dunkleosteus","zone":"Zone G: Deep Water Lagoon","paddock":"Paddock Alpha","diet":"Carnivore","threat":"Level 5","rarity":"Apex","requiredShards":30,"status":"Patrolling the lagoon floor","type":"aquatic","baseMood":"[PATROLLING THE LAGOON FLOOR]","emoji":"🌊","moodState":"alert","trait":"Standard DNA","color":"#ff3344","collection":"Marine","habitatZones":[6],"herd":false,"development":"egg"},
+    {"id":1009,"name":"Liopleurodon","zone":"Zone G: Deep Water Lagoon","paddock":"Paddock Alpha","diet":"Carnivore","threat":"Level 5","rarity":"Apex","requiredShards":30,"status":"Cruising open water","type":"aquatic","baseMood":"[CRUISING OPEN WATER]","emoji":"🌊","moodState":"alert","trait":"Standard DNA","color":"#ff3344","collection":"Marine","habitatZones":[6],"herd":false,"development":"egg"},
+    {"id":1010,"name":"Helicoprion","zone":"Zone G: Deep Water Lagoon","paddock":"Paddock Alpha","diet":"Carnivore","threat":"Level 4","rarity":"Epic","requiredShards":22,"status":"Circling the reef","type":"aquatic","baseMood":"[CIRCLING THE REEF]","emoji":"🌊","moodState":"alert","trait":"Standard DNA","color":"#ff3344","collection":"Marine","habitatZones":[6],"herd":false,"development":"egg"},
+    {"id":1011,"name":"Quetzalcoatlus","zone":"Zone F: Coastal Cliff Aviary","paddock":"Paddock Alpha","diet":"Carnivore","threat":"Level 4","rarity":"Epic","requiredShards":22,"status":"Soaring above cliffs","type":"pterosaur","baseMood":"[SOARING ABOVE CLIFFS]","emoji":"🪶","moodState":"alert","trait":"Standard DNA","color":"#ff3344","collection":"Aerial","habitatZones":[5],"herd":false,"development":"egg"},
+    {"id":1012,"name":"Rhamphorhynchus","zone":"Zone F: Coastal Cliff Aviary","paddock":"Paddock Alpha","diet":"Carnivore","threat":"Level 2","rarity":"Common","requiredShards":12,"status":"Gliding along the coast","type":"small_flyer","baseMood":"[GLIDING ALONG THE COAST]","emoji":"🪶","moodState":"calm","trait":"Standard DNA","color":"#ff3344","collection":"Aerial","habitatZones":[5],"herd":false,"development":"egg"},
+    {"id":1013,"name":"Archaeopteryx","zone":"Zone F: Coastal Cliff Aviary","paddock":"Paddock Alpha","diet":"Carnivore","threat":"Level 1","rarity":"Common","requiredShards":10,"status":"Fluttering among perches","type":"small_flyer","baseMood":"[FLUTTERING AMONG PERCHES]","emoji":"🪶","moodState":"calm","trait":"Standard DNA","color":"#ff3344","collection":"Aerial","habitatZones":[5],"herd":true,"development":"egg"},
+    {"id":1014,"name":"Argentavis","zone":"Zone F: Coastal Cliff Aviary","paddock":"Paddock Alpha","diet":"Carnivore","threat":"Level 3","rarity":"Rare","requiredShards":18,"status":"Riding thermal currents","type":"pterosaur","baseMood":"[RIDING THERMAL CURRENTS]","emoji":"🪶","moodState":"calm","trait":"Standard DNA","color":"#ff3344","collection":"Aerial","habitatZones":[5],"herd":false,"development":"egg"},
+    {"id":1015,"name":"Meganeura","zone":"Zone F: Coastal Cliff Aviary","paddock":"Paddock Alpha","diet":"Carnivore","threat":"Level 1","rarity":"Common","requiredShards":10,"status":"Hovering above pools","type":"insect_flyer","baseMood":"[HOVERING ABOVE POOLS]","emoji":"🦗","moodState":"calm","trait":"Standard DNA","color":"#ff3344","collection":"Invertebrate","habitatZones":[5],"herd":false,"development":"egg"},
+    {"id":1016,"name":"Arthropleura","zone":"Zone A: Canopy / Jungle","paddock":"Paddock Alpha","diet":"Detritivore","threat":"Level 1","rarity":"Common","requiredShards":10,"status":"Foraging amongst leaf litter","type":"arthropod","baseMood":"[FORAGING AMONGST LEAF LITTER]","emoji":"🦗","moodState":"calm","trait":"Standard DNA","color":"#2ecc71","collection":"Invertebrate","habitatZones":[0],"herd":false,"development":"egg"},
+    {"id":1017,"name":"Pulmonoscorpius","zone":"Zone E: Wetland Delta","paddock":"Paddock Alpha","diet":"Carnivore","threat":"Level 2","rarity":"Rare","requiredShards":15,"status":"Sheltering beneath roots","type":"arthropod","baseMood":"[SHELTERING BENEATH ROOTS]","emoji":"🦗","moodState":"calm","trait":"Standard DNA","color":"#ff3344","collection":"Invertebrate","habitatZones":[4],"herd":false,"development":"egg"},
+    {"id":1018,"name":"Eurypterus","zone":"Zone G: Deep Water Lagoon","paddock":"Paddock Alpha","diet":"Carnivore","threat":"Level 2","rarity":"Rare","requiredShards":15,"status":"Paddling along the lagoon floor","type":"sea_arthropod","baseMood":"[PADDLING ALONG THE LAGOON FLOOR]","emoji":"🌊","moodState":"calm","trait":"Standard DNA","color":"#ff3344","collection":"Invertebrate","habitatZones":[6],"herd":false,"development":"egg"}
+);
+const LEGACY_BASE_COUNT = 50, FIRST_HYBRID_ID = 51;
+
 const baseSpecies = dinoDatabase.map(d => ({ ...d }));
 const BASE_SPECIES_COUNT = baseSpecies.length;
 let genomeVault = Object.create(null);
@@ -77,7 +100,7 @@ const baseVoltages = [10000, 50000, 10000, 50000, 20000, 40000, 35000, 45000];
 let zoneVoltages = [...baseVoltages];
 let splicedTotal = 0;
 let hybridTotal = 0;
-let nextHybridId = BASE_SPECIES_COUNT + 1;
+let nextHybridId = FIRST_HYBRID_ID;
 let miningFrameId = null;
 let miningDeadline = 0;
 let nextFlushAt = 0;
@@ -97,6 +120,7 @@ let miningY = 150;
 let miningNodes = [];
 let drillStability = 100;
 let miningActive = false;
+let miningCollection = 'All';
 
 let activeFeedIndex = 0;
 let activeSectorFilter = "Zone A: Canopy / Jungle";
@@ -152,7 +176,7 @@ function initApp() {
     initMiningCanvas();
     refreshGameUI();
     switchTab('sectors');
-    logMessage(restored ? 'Saved park restored. Terminal v9.3 online.' : 'Terminal v9.3 online.');
+    logMessage(restored ? 'Saved park restored. Terminal v9.4 online.' : 'Terminal v9.4 online.');
     startBiosphereClock();
     document.addEventListener('visibilitychange', () => {
         if (document.hidden) stopMiningSession('Mining session ended while terminal was hidden.');
@@ -169,16 +193,26 @@ function updateFeedSelectors() {
     animals.forEach((a,i)=>{const btn=document.createElement('button');btn.className='sector-btn';btn.style.whiteSpace='nowrap';btn.textContent=individualLabel(a);btn.onclick=()=>jumpToFeed(i);container.appendChild(btn);});
 }
 
+function speciesCollection(s) {
+    if(s.collection)return s.collection;
+    if(s.type==='tundra')return 'Glacial';
+    if(s.type==='aquatic')return 'Marine';
+    if(['pterosaur','small_flyer'].includes(s.type))return 'Aerial';
+    return 'Terrestrial';
+}
 function renderGenomeVault() {
     const vaultGrid = document.getElementById('genomeVaultGrid');
     if(!vaultGrid) return;
     vaultGrid.innerHTML = '';
 
-    let unlockedCount = 0;
+    let unlockedCount = 0, shown = 0;
+    const filter = byId('vaultCollection').value || 'All';
     baseSpecies.forEach(d => {
         let record = genomeVault[d.name] || { count: 0, required: d.requiredShards, rarity: d.rarity };
         let isCompleted = record.count >= record.required;
         if (isCompleted) unlockedCount++;
+        if (filter !== 'All' && speciesCollection(d) !== filter) return;
+        shown++;
         let percentage = Math.min(100, Math.round((record.count / record.required) * 100));
 
         let card = document.createElement('div');
@@ -190,6 +224,7 @@ function renderGenomeVault() {
                     <strong style="color: ${isCompleted ? 'var(--neon-green)' : 'var(--text-main)'};">${d.name}</strong>
                     <span style="font-size:0.7rem; color:var(--neon-cyan); border:1px solid var(--neon-cyan); padding:2px 6px;">${d.rarity}</span>
                 </div>
+                <p class="genome-biome">${speciesCollection(d)} · ${d.zone.replace(/^Zone [A-H]: /, "")}</p>
                 <div class="sector-row"><span>Shards Collected:</span> <strong style="color:var(--neon-cyan);">${record.count} / ${record.required}</strong></div>
                 <div class="sector-row"><span>Genome Completion:</span> <strong style="color:${isCompleted ? 'var(--neon-green)' : 'var(--neon-amber)'};">${percentage}% ${isCompleted ? '✅ UNLOCKED' : '🔒 LOCKED'}</strong></div>
             </div>
@@ -197,6 +232,8 @@ function renderGenomeVault() {
         vaultGrid.appendChild(card);
     });
     document.getElementById('vaultCount').innerText = unlockedCount;
+    text('vaultTotal',BASE_SPECIES_COUNT);
+    text('vaultShown',`Showing ${shown} of ${BASE_SPECIES_COUNT} genomes`);
     updateFeedSelectors();
     updateWuTargetSelect();
 }
@@ -249,8 +286,10 @@ function mineAt(x, y) {
 function spawnMiningNodes() {
     const canvas = document.getElementById('miningCanvas');
     miningNodes = Array.from({ length: 4 + drillLevel }, () => {
-        const incomplete = baseSpecies.filter(d => genomeVault[d.name].count < d.requiredShards);
-        const pool = incomplete.length ? incomplete : baseSpecies;
+        const selected = baseSpecies.filter(d => miningCollection==='All'||speciesCollection(d)===miningCollection);
+        const collection = selected.length ? selected : baseSpecies;
+        const incomplete = collection.filter(d => genomeVault[d.name].count < d.requiredShards);
+        const pool = incomplete.length ? incomplete : collection;
         const rare = pool.filter(d => ['Epic', 'Apex'].includes(d.rarity));
         const common = pool.filter(d => !rare.includes(d));
         const candidates = Math.random() < Math.min(0.65, 0.18 + 0.04 * (drillLevel - 1)) ? rare : common;
@@ -298,6 +337,7 @@ function runMiningFrame(timestamp) {
 function startMiningDrill() {
     if (miningActive || !document.getElementById('miningScreen').classList.contains('active')) return;
     miningActive = true;
+    miningCollection=byId('miningCollection').value||'All';
     drillStability = 100;
     nextFlushAt = 0;
     extractionTimer = 25 + drillLevel * 5;
@@ -359,7 +399,7 @@ function renderBiosphereRegistry() {
     const grid=byId('masterRosterGrid');if(!grid)return;
     grid.innerHTML='';
     const species=getUnlockedDinos();
-    text('unlockedBiosphereCount',`${animals.length} living · ${species.filter(s=>!s.hybrid).length}/50 genomes · ${species.filter(s=>s.hybrid).length} hybrids`);
+    text('unlockedBiosphereCount',`${animals.length} living · ${species.filter(s=>!s.hybrid).length}/${BASE_SPECIES_COUNT} genomes · ${species.filter(s=>s.hybrid).length} hybrids`);
     for(const animal of animals)grid.appendChild(animalCard(animal));
     if(!animals.length)grid.innerHTML='<p class="empty-state">No living animals. Open the hatchery to get started.</p>';
 }
@@ -469,8 +509,8 @@ function loadOpticFeed(index) {
         position+=direction*dt*(a.stress>60?.075:.035);
         if(position>.76||position<.24){direction*=-1;position=Math.max(.24,Math.min(.76,position));}
         const maturity=stage(a)==='Adult'?1:stage(a)==='Adolescent'?.73:.47;
-        const flying=['pterosaur','small_flyer'].includes(s.type),aquatic=s.type==='aquatic';
-        const scale=['tiny_ceratopsian','swarm','small_flyer'].includes(s.type)?.7:1;
+        const flying=['pterosaur','small_flyer','insect_flyer'].includes(s.type),aquatic=['aquatic','sea_arthropod'].includes(s.type);
+        const scale=['tiny_ceratopsian','swarm','small_flyer','insect_flyer','arthropod','sea_arthropod'].includes(s.type)?.7:1;
         const size=Math.min(w*.47,h*.76)*maturity*scale;
         const art=SpecimenArt.resolve(s),source=art.image,c=SpecimenArt.coordinates(art);
         const aspect=c.aspect,drawW=size*aspect/Math.max(1,aspect),drawH=size/Math.max(1,aspect);

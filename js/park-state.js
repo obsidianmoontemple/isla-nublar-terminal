@@ -1,5 +1,6 @@
 // Shared game-state, UI synchronization and versioned local save support.
-const SAVE_KEY = 'isla-terminal-v90-save';
+const SAVE_KEY = 'isla-terminal-v94-save';
+const PREVIOUS_SAVE_KEY = 'isla-terminal-v90-save';
 const LEGACY_SAVE_KEY = 'isla-terminal-v88-save';
 const TRAITS = ['Standard DNA', 'Amphibian Regeneration Matrix', 'Cuttlefish Camouflage', 'Viper Toxic Gland', 'Avian Growth Accelerator', 'Bioluminescent Chromatophores'];
 const PRIMARY_DONORS = ['Tree Frog', 'Pit Viper', 'Cuttlefish', 'Gorgonian Coral'];
@@ -25,6 +26,7 @@ function updateMiningUI() {
     text('rigUpgradeButton', drillLevel >= MAX_RIG_LEVEL ? 'MAXIMUM RIG LEVEL' : `UPGRADE RIG LEVEL (Cost: ${drillLevel * 100} Amber)`);
     byId('rigUpgradeButton').disabled = miningActive || drillLevel >= MAX_RIG_LEVEL;
     byId('drillStartButton').disabled = miningActive;
+    byId('miningCollection').disabled = miningActive;
     const flushRemaining = Math.max(0, Math.ceil((nextFlushAt - Date.now()) / 1000));
     byId('flushButton').disabled = !miningActive || flushRemaining > 0 || drillStability === 100;
     text('flushButton', flushRemaining && miningActive ? `THERMAL FLUSH (${flushRemaining}s)` : 'THERMAL FLUSH');
@@ -152,49 +154,58 @@ function snapshotGame() {
     const specimens = dinoDatabase.map(d => ({id: d.id, zone: d.zone, paddock: d.paddock, trait: d.trait,
         mood: d.baseMood === MOODS.feed.baseMood ? 'feed' : d.baseMood === MOODS.agitate.baseMood ? 'agitate' : 'default',
         ...(d.hybrid ? {baseId: d.baseId, donor1: d.donor1, donor2: d.donor2} : {})}));
-    return {version: 2, amber, dna, labLevel, drillLevel, splicedTotal, zoneVoltages: [...zoneVoltages],
+    return {version: 3, amber, dna, labLevel, drillLevel, splicedTotal, zoneVoltages: [...zoneVoltages],
         paddockCounts: sectorList.map(zone => paddocksBySector[zone].length),
         shards: baseSpecies.map(d => genomeVault[d.name].count), specimens, animals: animals.map(a=>({...a})), eggs: eggs.map(e=>({...e})), nextAnimalId,nextEggId,parkSeconds};
 }
 function validInt(value, min, max) { return Number.isSafeInteger(value) && value >= min && value <= max; }
-function validateLegacyGame(data) {
-    if (!data || data.version !== 1 || !validInt(data.amber, 0, Number.MAX_SAFE_INTEGER) || !validInt(data.dna, 0, Number.MAX_SAFE_INTEGER)
+function validateCatalog(data) {
+    const old = data.version < 3, count = old ? LEGACY_BASE_COUNT : BASE_SPECIES_COUNT;
+    if ( !validInt(data.amber, 0, Number.MAX_SAFE_INTEGER) || !validInt(data.dna, 0, Number.MAX_SAFE_INTEGER)
         || !validInt(data.labLevel, 1, MAX_LAB_LEVEL) || !validInt(data.drillLevel, 1, MAX_RIG_LEVEL)
         || !validInt(data.splicedTotal, 0, Number.MAX_SAFE_INTEGER)
-        || !Array.isArray(data.shards) || data.shards.length !== BASE_SPECIES_COUNT
+        || !Array.isArray(data.shards) || data.shards.length !== count
         || !data.shards.every((v,i) => validInt(v, 0, baseSpecies[i].requiredShards))
         || data.shards[0] !== baseSpecies[0].requiredShards
         || !Array.isArray(data.paddockCounts) || data.paddockCounts.length !== sectorList.length
         || !data.paddockCounts.every(v => validInt(v, 4, MAX_PADDOCKS))
         || !Array.isArray(data.zoneVoltages) || data.zoneVoltages.length !== sectorList.length
         || !data.zoneVoltages.every((v,i) => validInt(v, baseVoltages[i], 60000))
-        || !Array.isArray(data.specimens) || !validInt(data.specimens.length, BASE_SPECIES_COUNT, BASE_SPECIES_COUNT + MAX_HYBRIDS)) {
+        || !Array.isArray(data.specimens) || !validInt(data.specimens.length, count, count + MAX_HYBRIDS)) {
         throw Error('Invalid or unsupported saved game.');
     }
     const pads = Object.fromEntries(sectorList.map((zone,i) => [zone, [...availablePaddocks,
         ...Array.from({length: data.paddockCounts[i]-4}, (_,j) => `Paddock ${j+5}`)]]));
     const restored = data.specimens.map((entry,i) => {
-        if (!entry || entry.id !== i+1 || !sectorList.includes(entry.zone) || !pads[entry.zone].includes(entry.paddock)
+        const expectedId = i < count ? baseSpecies[i].id : FIRST_HYBRID_ID + i - count;
+        if (!entry || entry.id !== expectedId || !sectorList.includes(entry.zone) || !pads[entry.zone].includes(entry.paddock)
             || !TRAITS.includes(entry.trait) || !['default','feed','agitate'].includes(entry.mood)) throw Error('Invalid specimen record.');
         let dino;
-        if (i < BASE_SPECIES_COUNT) dino = {...baseSpecies[i]};
+        if (i < count) dino = {...baseSpecies[i]};
         else {
-            const base = baseSpecies.find(d => d.id === entry.baseId);
-            if (!base || data.shards[base.id-1] !== base.requiredShards ||
+            const baseIndex = baseSpecies.slice(0,count).findIndex(d => d.id === entry.baseId);
+            const base = baseSpecies[baseIndex];
+            if (!base || data.shards[baseIndex] !== base.requiredShards ||
                 !PRIMARY_DONORS.includes(entry.donor1) || !SECONDARY_DONORS.includes(entry.donor2)) throw Error('Invalid hybrid record.');
             dino = makeHybrid(base, entry.donor1, entry.donor2, entry.id);
         }
         Object.assign(dino, {zone: entry.zone, paddock: entry.paddock, trait: entry.trait}, MOODS[entry.mood] || {});
         return dino;
     });
+    // Keep old hybrid IDs, animals, eggs, traits and resources unchanged.
+    if(old){
+        const additions=baseSpecies.slice(count).map(s=>({...s}));
+        restored.splice(count,0,...additions);
+        data={...data,shards:[...data.shards,...additions.map(()=>0)]};
+    }
     return {data, pads, restored};
 }
 // v8.8 migration preserves every previously unlocked species as an adult animal.
 function validateGame(data) {
-    if(!data || ![1,2].includes(data.version))throw Error('Unsupported saved game version.');
-    const result=validateLegacyGame({...data,version:1});
+    if(!data || ![1,2,3].includes(data.version))throw Error('Unsupported saved game version.');
+    const result=validateCatalog(data);
     const {restored,pads}=result;
-    const unlocked=id=>restored.some(s=>s.id===id&&(s.hybrid||data.shards[s.id-1]===s.requiredShards));
+    const unlocked=id=>restored.some(s=>s.id===id&&(s.hybrid||result.data.shards[baseSpecies.findIndex(b=>b.id===id)]===s.requiredShards));
     if(data.version===1){
         let id=1;
         const migrated=restored.filter(s=>unlocked(s.id)).map(s=>({
@@ -225,7 +236,7 @@ function validateGame(data) {
         const present=individuals.filter(x=>x.zone===e.zone&&x.paddock===e.paddock).length;
         if(reserved+present>capacity(e.zone))throw Error('Incubator destination over capacity.');
     }
-    return {...result,individuals,pending,nextIndividualId:data.nextAnimalId,nextIncubatorId:data.nextEggId,parkTime:data.parkSeconds,migrated:false};
+    return {...result,individuals,pending,nextIndividualId:data.nextAnimalId,nextIncubatorId:data.nextEggId,parkTime:data.parkSeconds,migrated:data.version<3};
 }
 function applyValidatedGame({data,pads,restored,individuals,pending,nextIndividualId,nextIncubatorId,parkTime}) {
     animals=individuals;eggs=pending;nextAnimalId=nextIndividualId;nextEggId=nextIncubatorId;parkSeconds=parkTime;
@@ -233,7 +244,7 @@ function applyValidatedGame({data,pads,restored,individuals,pending,nextIndividu
     zoneVoltages = [...data.zoneVoltages]; Object.assign(paddocksBySector, pads);
     dinoDatabase.splice(0, dinoDatabase.length, ...restored);
     baseSpecies.forEach((d,i) => { genomeVault[d.name].count = data.shards[i]; });
-    hybridTotal = restored.length - BASE_SPECIES_COUNT; nextHybridId = restored.length + 1;
+    hybridTotal = restored.filter(s=>s.hybrid).length; nextHybridId = FIRST_HYBRID_ID + hybridTotal;
     activeFeedIndex = 0; activeSectorFilter = sectorList[0];
     extractionTimer = 25 + drillLevel * 5; drillStability = 100;
 }
@@ -249,11 +260,11 @@ function saveGame() {
 }
 function loadGame() {
     try {
-        const raw = localStorage.getItem(SAVE_KEY) || localStorage.getItem(LEGACY_SAVE_KEY);
+        const raw = localStorage.getItem(SAVE_KEY) || localStorage.getItem(PREVIOUS_SAVE_KEY) || localStorage.getItem(LEGACY_SAVE_KEY);
         if (!raw) { text('saveStatus', 'New game — not saved yet'); return false; }
         const validated=validateGame(JSON.parse(raw));
         applyValidatedGame(validated);
-        if(validated.migrated){saveGame();text('saveStatus','v8.8 progress migrated; original backup retained');}
+        if(validated.migrated){saveGame();text('saveStatus','Older progress migrated; original backup retained');}
         else text('saveStatus', 'Saved game loaded');
         return true;
     } catch {
@@ -264,7 +275,7 @@ function loadGame() {
 function exportGame() {
     const blob = new Blob([JSON.stringify(snapshotGame(), null, 2)], {type:'application/json'});
     const url = URL.createObjectURL(blob);
-    const a = document.createElement('a'); a.href = url; a.download = 'isla-terminal-v9.0-save.json';
+    const a = document.createElement('a'); a.href = url; a.download = 'isla-terminal-v9.4-save.json';
     a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
     logMessage('Save backup exported.');
 }

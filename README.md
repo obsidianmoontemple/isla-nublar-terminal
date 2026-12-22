@@ -1,6 +1,16 @@
-# Isla Nublar Terminal — v9.3 The Specimen Collection
+# Isla Nublar Terminal — v9.4 The Age of Diversity
 
 Static browser park-management simulation. Open `index.html` through a static HTTP server or GitHub Pages; no build step or backend is required.
+
+## v9.4 the age of diversity
+
+- 68 base genomes: the original 50 plus 18 new specimens. Glacial collection: Woolly Mammoth, Woolly Rhinoceros, Smilodon, Megatherium, Megaloceros. Marine: Elasmosaurus, Ichthyosaurus, Dunkleosteus, Liopleurodon, Helicoprion. Aerial: Quetzalcoatlus, Rhamphorhynchus, Archaeopteryx, Argentavis. Invertebrates: Meganeura, Arthropleura, Pulmonoscorpius, Eurypterus.
+- Each new genome has its own original AI-generated transparent WebP illustration, measured alpha bounds and stable atlas cell. Three additional local 3×2 sheets (specimens-7 through specimens-9) use 384px cells. These are artistic reconstructions, not film/game assets or guaranteed scientific reference illustrations.
+- Vault collection filters include older and new species; the total unlocked counter always counts all base species. Optional expedition targeting makes it possible to find shards in one collection without changing extraction rates, rewards, cost, rarity logic or the default All mode.
+- New glacial mammals use the tundra exhibit; marine animals use the lagoon (including Eurypterus), flyers use the aviary (including Meganeura), Arthropleura uses jungle and Pulmonoscorpius wetland. These are simplified gameplay exhibit assignments, not definitive real-world paleohabitats. Mammals develop in synthetic embryo incubators; the existing hatchery timings, resources and destination reservations remain familiar.
+- Save v3 uses an independent local key `isla-terminal-v94-save`, with automatic migration from v2 (`isla-terminal-v90-save`) and v1 (`isla-terminal-v88-save`). The existing saves remain intact as rollback/export backups. Newly added genomes start locked. New base IDs 1001–1018 cannot collide with original species 1–50 or existing hybrids 51–150. Hybrid parent lookup is by stable ID, not array offset.
+- All eight PBR habitats, independent animal needs and care, breeding, incubation and camera controls remain available. Added flying/ground/swimming arthropod motion classes use the existing seeded visual routes. Adult art is still a camera-facing sprite scaled by life stage; no full articulated skeletons or physical collision simulation.
+- Test with `node tests/regression.cjs`. Coverage includes all previous regressions, migration of a v2 park containing a hybrid resident and active incubation, filtered mining, unlocking/incubation/transfer and new-hybrid save round trips for the expansion, 6,144 baseline and 3,264 species-art camera geometry cases. GPU visual verification is separate.
 
 ## v9.3 the specimen collection
 

@@ -1,4 +1,4 @@
-// v9.3 — species-specific artwork in textured PBR habitats and obstruction-aware optics. The current animal artwork is
+// v9.4 — species-specific artwork in textured PBR habitats and obstruction-aware optics. The current animal artwork is
 // placed on depth-tested billboards; articulated meshes are a later upgrade.
 const Habitat3D = (() => {
     const profiles = [
@@ -33,8 +33,8 @@ const Habitat3D = (() => {
     // The same visible play clock drives motion between visits; no save fields are needed.
     function specimenPose(animal, type, zone, seconds) {
         const id=animal.id, phase=(seedOf(id)%360)*Math.PI/180;
-        const airborne=['pterosaur','small_flyer'].includes(type) && zone===5;
-        const aquatic=type==='aquatic' && zone===6;
+        const airborne=['pterosaur','small_flyer','insect_flyer'].includes(type) && zone===5;
+        const aquatic=['aquatic','sea_arthropod'].includes(type) && zone===6;
         const speed=.055+(seedOf(id+'speed')%30)/1000;
         const angle=phase+seconds*speed, radius=4+(seedOf(id+'r')%6);
         const x=Math.cos(angle)*radius+3, z=Math.sin(angle)*radius*.7+3;
@@ -284,7 +284,7 @@ const Habitat3D = (() => {
         for(const material of materials)material.dispose();
         for(const geo of geometries)geo.dispose();
     }
-    const bodySizes={longneck:9,trex:6.8,ceratopsian:5.6,stegosaur:5.5,ankylosaur:4.6,hadrosaur:5.2,spinosaurus:7,baryonyx:5.7,pterosaur:5.3,aquatic:8,raptor:3.5,frilled_raptor:3.6,flocky:3.4,tundra:5.6,small_flyer:2.8,tiny_ceratopsian:2.8,swarm:2.4};
+    const bodySizes={longneck:9,trex:6.8,ceratopsian:5.6,stegosaur:5.5,ankylosaur:4.6,hadrosaur:5.2,spinosaurus:7,baryonyx:5.7,pterosaur:5.3,aquatic:8,raptor:3.5,frilled_raptor:3.6,flocky:3.4,tundra:5.6,small_flyer:2.8,tiny_ceratopsian:2.8,swarm:2.4,mammoth:7,ice_mammal:5.4,ice_predator:3.7,insect_flyer:1.8,arthropod:2.4,sea_arthropod:2.1};
     // Use measured alpha bounds so each species fills the camera without
     // stretching, clipping anatomy, or leaving large transparent margins.
     function frameForArt(type,art,lifeStage,pose) {

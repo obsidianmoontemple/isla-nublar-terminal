@@ -64,8 +64,8 @@ test('release assets share the HTML version and resolve to local files',()=>{
         '/js/park-state.js','/js/biosphere.js','/vendor/three.min.js','/js/specimen-art.js','/js/pbr-environment.js','/js/habitat-3d.js','/js/core.js'
     ]);
 });
-test('initial balances and full 50-species catalog',()=>{
-    assert.equal(run('BASE_SPECIES_COUNT'),50); assert.equal(run('getUnlockedDinos().length'),1);assert.equal(run('animals.length'),1);assert.equal(run('stage(animals[0])'),'Adult');
+test('initial balances and full 68-specimen catalog',()=>{
+    assert.equal(run('BASE_SPECIES_COUNT'),68); assert.equal(run('getUnlockedDinos().length'),1);assert.equal(run('animals.length'),1);assert.equal(run('stage(animals[0])'),'Adult');
     assert.equal(ids.amberCount.textContent,'250'); assert.equal(ids.miningDnaCount.textContent,'500');
     assert.equal(frames.size,0);
 });
@@ -145,13 +145,13 @@ test('care and growth affect only the selected individual, incompatible transfer
     run('animals[1].ageDays=7;updateNeeds(animals[1])');assert.equal(run('stage(animals[1])'),'Adult');
 });
 test('legacy v8.8 save migrates each unlocked species as an adult, not all locked entries',()=>{
-    const legacy=run('snapshotGame()');legacy.version=1;delete legacy.animals;delete legacy.eggs;
+    const legacy=run('snapshotGame()');legacy.version=1;legacy.shards=legacy.shards.slice(0,50);legacy.specimens=legacy.specimens.filter(x=>x.id<1001);delete legacy.animals;delete legacy.eggs;
     const map=new Map([['isla-terminal-v88-save',JSON.stringify(legacy)]]);
     const migrated=fixture(map);
     assert.equal(migrated.run('animals.length'),migrated.run('getUnlockedDinos().length'));
     assert.equal(migrated.run('animals.every(a=>stage(a)==="Adult")'),true);
     assert.equal(map.get('isla-terminal-v88-save'),JSON.stringify(legacy));
-    assert.ok(map.has('isla-terminal-v90-save'));
+    assert.ok(map.has('isla-terminal-v94-save'));
 });
 test('incubation reservation and progress survive a reload',()=>{
     run('amber=500;dna=500;switchTab("hatchery")');ids.hatchSpecies.value='1';run('updateHatcheryDestination(true);startIncubation();tickBiosphere();saveGame()');
@@ -169,7 +169,7 @@ test('capacity limits include egg reservations and prevent overcrowded transfers
 test('save and reload restores mutable state and hybrids',()=>{
     run('saveGame()');
     const reload=fixture(storage);
-    for(const expr of ['amber','dna','drillLevel','labLevel','hybridTotal','splicedTotal','animals[0].zone','animals[0].paddock','animals[0].trait','dinoDatabase[50].name','paddocksBySector[sectorList[0]].length','genomeVault.Stegosaurus.count'])
+    for(const expr of ['amber','dna','drillLevel','labLevel','hybridTotal','splicedTotal','animals[0].zone','animals[0].paddock','animals[0].trait','speciesFor(51).name','paddocksBySector[sectorList[0]].length','genomeVault.Stegosaurus.count'])
         assert.equal(reload.run(expr),run(expr),expr);
     assert.equal(reload.ids.vaultCount.textContent,'2');
 });
@@ -424,13 +424,14 @@ test('changing and reloading graphics preferences rebuilds optics without changi
     f.run('Habitat3D.setQuality("invalid")');assert.equal(f.run('Habitat3D.getQuality()'),'medium');
     f.run('switchTab("sectors")');assert.equal(f.frames.size,0);
 });
-test('all 50 immutable genome IDs have distinct padded alpha cells in six original WebP atlases',()=>{
+test('all 68 immutable genome IDs have distinct padded alpha cells in nine original WebP atlases',()=>{
     const art=run('SpecimenArt'),species=run('baseSpecies');
     const seen=new Set();
     for(const s of species){
         const a=art.lookup(s),uv=art.coordinates(a);
         assert.equal(a.id,s.id);assert.ok(a.unique);
-        assert.equal(a.sheet,Math.floor((s.id-1)/9));assert.equal(a.cell,(s.id-1)%9);
+        const expected=s.id>=1001?{sheet:6+Math.floor((s.id-1001)/6),cell:(s.id-1001)%6}:{sheet:Math.floor((s.id-1)/9),cell:(s.id-1)%9};
+        assert.equal(a.sheet,expected.sheet);assert.equal(a.cell,expected.cell);
         assert.ok(!seen.has(a.file+'|'+a.cell));seen.add(a.file+'|'+a.cell);
         assert.ok(a.bounds[0]>=10&&a.bounds[1]>=10&&a.bounds[2]<=374&&a.bounds[3]<=374);
         assert.ok(uv.u0>=0&&uv.v0>=0&&uv.u1<=1&&uv.v1<=1&&uv.width>0&&uv.height>0);
@@ -438,7 +439,7 @@ test('all 50 immutable genome IDs have distinct padded alpha cells in six origin
         const hybrid=art.lookup({id:1000,hybrid:true,baseId:s.id,type:s.type});
         assert.equal(hybrid.key,a.key);assert.equal(hybrid.unique,false);
     }
-    assert.equal(seen.size,50);
+    assert.equal(seen.size,68);
     assert.equal(art.lookup({id:51,type:'raptor'}),null);
     for(const sheet of art.sheets){
         const bytes=fs.readFileSync(path.join(root,sheet.file));
@@ -457,14 +458,14 @@ test('registry and hatchery switch from family fallback to species artwork, with
     const sheet=imgs.find(x=>x.src==='assets/specimens-1.webp');
     assert.ok(sheet);Object.assign(sheet,{complete:true,naturalWidth:100,naturalHeight:100});
     assert.equal(A.resolve(s).key,'family:0'); // malformed sheet
-    for(let i=1;i<=6;i++){
+    for(let i=1;i<=9;i++){
         const img=imgs.find(x=>x.src==='assets/specimens-'+i+'.webp');assert.ok(img);
-        Object.assign(img,{complete:true,naturalWidth:1152,naturalHeight:i===6?768:1152});img.onload();
+        Object.assign(img,{complete:true,naturalWidth:1152,naturalHeight:i>=6?768:1152});img.onload();
     }
     f.run('updateHatcheryDestination();renderGenomeVault()');
     assert.equal(A.resolve(s).key,'species:1');
     assert.match(f.ids.hatchPortrait.style.backgroundImage,/specimens-1/);
-    assert.equal(f.ids.genomeVaultGrid.children.length,50);
+    assert.equal(f.ids.genomeVaultGrid.children.length,68);
     assert.match(f.ids.genomeVaultGrid.children[49].innerHTML,/specimens-6\.webp/);
     assert.match(f.ids.genomeVaultGrid.children[49].innerHTML,/Concavenator — original species illustration/);
     const hybrid=f.run('makeHybrid(baseSpecies[3],PRIMARY_DONORS[0],SECONDARY_DONORS[0],51)');
@@ -509,7 +510,7 @@ test('illustrated camera uses exact source crop and preserves species proportion
     assert.ok(Math.abs(args[7]/args[8]-c.aspect)<1e-9);
     f.run('switchTab("sectors")');assert.equal(f.frames.size,0);
 });
-test('2,400 new species-art camera cases retain stage proportions and clear framing',()=>{
+test('3,264 species-art camera cases retain stage proportions and clear framing',()=>{
     const H=run('Habitat3D'),A=run('SpecimenArt'),T=THREE,species=run('baseSpecies'),zones=run('sectorList');
     const worlds=zones.map((z,i)=>H.createScene(T,i,'Paddock Alpha'));
     let checked=0;
@@ -528,7 +529,71 @@ test('2,400 new species-art camera cases retain stage proportions and clear fram
             }
         }
     }finally{worlds.forEach(w=>H.disposeScene(w.scene));}
-    assert.equal(checked,2400);
+    assert.equal(checked,3264);
 });
+
+test('expansion migration keeps v9.3 hybrid, individuals, in-progress incubation, balances and original save',()=>{
+    const before=JSON.parse(JSON.stringify(run('snapshotGame()')));before.version=2;before.shards=before.shards.slice(0,50);before.specimens=before.specimens.filter(s=>s.id<1001);
+    // Explicitly include an existing hybrid resident and pending hybrid egg.
+    const hybrid=before.specimens.find(s=>s.id===51);
+    assert.ok(hybrid);
+    const base=run('speciesFor(51)');
+    before.animals.push({id:before.nextAnimalId++,speciesId:51,zone:base.zone,paddock:'Paddock Delta',ageDays:9,health:88,hunger:42,stress:17,trait:'Standard DNA',temperament:'Calm'});
+    before.eggs.push({id:before.nextEggId++,speciesId:51,zone:base.zone,paddock:'Paddock Delta',remaining:8,duration:run('hatchDuration(speciesFor(51))')});
+    const backup=JSON.stringify(before),old=new Map([['isla-terminal-v90-save',backup]]),f=fixture(old);
+    const after=f.run('snapshotGame()');
+    assert.equal(after.version,3);assert.equal(after.shards.length,68);
+    assert.deepEqual(JSON.parse(JSON.stringify(after.shards.slice(0,50))),before.shards);
+    assert.ok(after.shards.slice(50).every(v=>v===0));
+    assert.equal(f.run('nextHybridId'),52);assert.equal(f.run('speciesFor(51).baseId'),hybrid.baseId);
+    for(const key of ['amber','dna','animals','eggs','zoneVoltages','paddockCounts','parkSeconds'])assert.deepEqual(JSON.parse(JSON.stringify(after[key])),before[key],key);
+    assert.equal(old.get('isla-terminal-v90-save'),backup);
+    assert.ok(old.has('isla-terminal-v94-save'));
+    assert.equal(fixture(old).run('speciesFor(51).id'),51);
+    const corrupted=JSON.parse(backup);corrupted.specimens[50].id=1001;
+    assert.throws(()=>f.run('validateGame('+JSON.stringify(corrupted)+')'),/Invalid specimen/);
+});
+test('all 18 additions are discoverable in filtered digs, incubate in correct habitats and restore from v3 saves',()=>{
+    const f=fixture();
+    for(const group of ['Terrestrial','Glacial','Marine','Aerial','Invertebrate']){
+        f.ids.vaultCollection.value=group;f.run('renderGenomeVault()');
+        const count=f.run('baseSpecies.filter(s=>speciesCollection(s)==='+JSON.stringify(group)+').length');
+        assert.equal(f.ids.genomeVaultGrid.children.length,count);assert.equal(f.ids.vaultCount.textContent,'1');assert.equal(f.ids.vaultTotal.textContent,'68');
+        f.ids.miningCollection.value=group;f.run('switchTab("miningScreen");startMiningDrill()');
+        assert.equal(f.ids.miningCollection.disabled,true);
+        assert.ok(f.run('miningNodes.every(n=>speciesCollection(baseSpecies.find(s=>s.name===n.dinoName))==='+JSON.stringify(group)+')'));
+        f.run('stopMiningSession()');assert.equal(f.ids.miningCollection.disabled,false);
+    }
+    f.run('amber=10000;dna=10000;switchTab("miningScreen");startMiningDrill()');
+    for(let id=1001;id<=1018;id++){
+        f.run(`{const s=speciesFor(${id});genomeVault[s.name].count=s.requiredShards-1;miningNodes=[{x:200,y:150,radius:10,isRare:false,dinoName:s.name}];mineAt(200,150);}`);
+        assert.ok(f.run('getUnlockedDinos().some(s=>s.id==='+id+')'));
+    }
+    f.run('switchTab("hatchery")');
+    for(let id=1001;id<=1018;id++){
+        const s=f.run('speciesFor('+id+')');
+        f.ids.hatchSpecies.value=String(id);f.run('updateHatcheryDestination(true)');
+        assert.equal(f.ids.hatchZone.value,s.zone);
+        assert.equal(f.ids.hatchZone.options.length,1);
+        const compatible=f.run('sectorList.filter(z=>suitable(speciesFor('+id+'),z))');
+        assert.equal(compatible.length,1);
+        f.run('startIncubation()');assert.equal(f.run('eggs.length'),1);
+        f.run('eggs[0].remaining=1;tickBiosphere()');assert.equal(f.run('eggs.length'),0);
+        assert.equal(f.run('animals.at(-1).speciesId'),id);
+        assert.equal(f.run('animals.at(-1).zone'),s.zone);
+        // New species are never accepted in a wrong habitat by the reassignment logic.
+        assert.equal(f.run('moveAnimal(animals.at(-1),sectorList.find(z=>!suitable(speciesFor('+id+'),z)),"Paddock Alpha")'),false);
+    }
+    f.run('labLevel=3;updateLabUI()');f.ids.hybridBase.value='Woolly Mammoth';f.run('breedNamedHybrid();saveGame()');
+    assert.equal(f.run('speciesFor(51).baseId'),1001);
+    const g=fixture(f.storage);
+    assert.equal(g.run('animals.length'),19);
+    assert.equal(g.run('speciesFor(51).baseId'),1001);
+    assert.equal(g.run('getUnlockedDinos().filter(s=>!s.hybrid).length'),19);
+    assert.equal(g.run('nextHybridId'),52);
+    assert.equal(g.run('SpecimenArt.lookup(speciesFor(51)).key'),'species:1001');
+    assert.throws(()=>g.run('validateGame({...snapshotGame(),specimens:snapshotGame().specimens.map(s=>s.id===51?{...s,baseId:1002,id:1001}:s)})'),/Invalid specimen/);
+});
+
 console.log(`${checks} regression groups passed.`);
 

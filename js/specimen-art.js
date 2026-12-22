@@ -1,9 +1,9 @@
-// v9.3 — stable, species-specific original art. This changes visuals only.
+// Stable, species-specific original art. Legacy and expansion IDs occupy separate ranges.
 // Sheet positions are tied to the immutable genome ID, never array index or unlock order.
 const SpecimenArt = (() => {
     const cellSize=384;
-    const sheets=Object.freeze(Array.from({length:6},(_,i)=>Object.freeze({
-        file:'assets/specimens-'+(i+1)+'.webp',cols:3,rows:i===5?2:3
+    const sheets=Object.freeze(Array.from({length:9},(_,i)=>Object.freeze({
+        file:'assets/specimens-'+(i+1)+'.webp',cols:3,rows:i>=5?2:3
     })));
     // Measured alpha bounding boxes, in pixels within a 384 × 384 cell.
     // Generated during atlas preparation; padded again at render time.
@@ -13,14 +13,18 @@ const SpecimenArt = (() => {
         [17,18,367,365],[17,54,367,329],[17,25,367,358],[17,78,367,306],[17,88,367,295],[17,38,367,346],[17,66,367,317],[31,17,352,367],[17,26,367,357],
         [17,52,367,331],[17,91,367,293],[17,69,367,315],[17,73,367,311],[17,95,367,289],[17,76,367,308],[17,62,367,321],[17,46,367,338],[17,44,367,339],
         [17,74,367,309],[17,36,367,348],[17,63,367,320],[17,25,367,358],[17,75,367,308]];
+    const expansionBounds=[[17,64,367,319],[17,89,367,294],[17,98,367,285],[17,83,367,300],[20,17,364,367],[17,91,367,293],[17,111,367,272],[17,98,367,286],[17,119,367,265],[17,112,367,271],[17,73,367,311],[17,92,367,292],[17,64,367,319],[17,22,367,362],[17,45,367,338],[17,146,367,237],[17,56,367,328],[17,127,367,256]]; // measured from the final WebP alpha channel
     const legacyBounds=[[13,11,351,349],[4,109,356,323],[3,96,359,313],[3,97,357,314],[6,75,357,286],[4,63,356,306],[5,120,358,277],[8,44,354,324],[6,100,360,265],[13,40,353,335],[4,99,358,285],[3,65,356,290]];
     const images=new Map();
     const ready=image=>Boolean(image?.complete&&image.naturalWidth&&image.naturalHeight);
     function lookup(species){
         const id=species?.hybrid?species.baseId:species?.id;
-        if(!Number.isInteger(id)||id<1||id>50||!bounds[id-1])return null;
-        const sheet=Math.floor((id-1)/9),cell=(id-1)%9;
-        return {id,sheet,cell,...sheets[sheet],size:cellSize,bounds:bounds[id-1],key:'species:'+id,unique:!species.hybrid};
+        if(!Number.isInteger(id))return null;
+        const expansion=id>=1001&&id<=1018;
+        if(!expansion&&(id<1||id>50))return null;
+        const offset=expansion?id-1001:id-1;
+        const sheet=expansion?6+Math.floor(offset/6):Math.floor(offset/9),cell=offset%(expansion?6:9);
+        return {id,sheet,cell,...sheets[sheet],size:cellSize,bounds:expansion?expansionBounds[offset]:bounds[offset],key:'species:'+id,unique:!species.hybrid};
     }
     function request(sheet){
         if(typeof Image==='undefined')return null;
@@ -67,7 +71,7 @@ const SpecimenArt = (() => {
         return "background-image:"+style.backgroundImage.replace(/"/g,"'")+";background-size:"+style.backgroundSize+";background-position:"+style.backgroundPosition;
     }
     function portraitLabel(species,art=resolve(species)){
-        return species.hybrid&&art.key.startsWith('species:')?species.name+' — base-species illustration':art.unique?species.name+' — original species illustration':species.name+' — representative family illustration';
+        return species.hybrid&&art.key.startsWith('species:')?species.name+' — base-species illustration':art.unique?species.name+' — original species illustration':species.name+(species.collection?' — temporary artwork placeholder':' — representative family illustration');
     }
     function decorate(el,species){
         if(!el||!species)return;
@@ -84,7 +88,7 @@ const SpecimenArt = (() => {
         }
     }
     function label(species,art){
-        return species.hybrid&&art.key.startsWith('species:')?'BASE-SPECIES ART':art.unique?'SPECIES ART':'FAMILY ART';
+        return species.hybrid&&art.key.startsWith('species:')?'BASE-SPECIES ART':art.unique?'SPECIES ART':species.collection?'PLACEHOLDER ART':'FAMILY ART';
     }
     function legacy(cell){return {size:362,bounds:legacyBounds[cell]||legacyBounds[1]};}
     return {sheets,lookup,resolve,crop,coordinates,portraitStyle,portraitLabel,decorate,ready,label,legacy};

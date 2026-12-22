@@ -779,18 +779,24 @@ test('all 68 specimens have weight-derived head inspection; rex forelimbs and pa
 });
 test('Spinosaurus traverses a continuous dry-bank / shallow / swim loop with skin clearance, planted/water gait, surface wake and clear cameras',()=>{
     const R=run('CreatureRigs'),H=run('Habitat3D'),B=run('CreatureBehavior'),a={id:17,health:100,hunger:70,stress:0},r=R.create(THREE,17),world=H.createScene(THREE,6,'Paddock Beta','medium');
-    const wake=H.createCoastalWake(THREE,world.scene),seen=new Set();let frames=0,water=0,land=0,prev=null;
+    const wake=H.createCoastalWake(THREE,world.scene),seen=new Set();let frames=0,water=0,land=0;
     try{
         const terrain=world.scene.getObjectByName('PBR terrain'),surface=world.scene.getObjectByName('PBR water');
         assert.equal(surface.position.y,B.waterline);assert.ok(H.groundHeight(6,-70,10.5)>B.waterline);assert.ok(H.groundHeight(6,3,3)<-4);
         assert.ok(terrain.geometry.attributes.position.array.every(Number.isFinite));
+        // Measure the physical transition at a fixed, subsecond interval even
+        // though the expanded circuit takes much longer to complete.
+        let prev=null;
+        for(let t=0;t<308;t+=.25){
+            const p=H.specimenPose(a,'spinosaurus',6,t,'Carnivore');
+            if(prev){assert.ok(Math.hypot(p.x-prev.x,p.z-prev.z)<.3);assert.ok(Math.abs(p.y-prev.y)<.4);assert.ok(Math.abs(p.swimBlend-prev.swimBlend)<.18);}
+            prev=p;seen.add(p.action);
+        }
         for(const stage of ['Adult','Juvenile']){
-            prev=null;
             for(let t=0;t<308;t+=7){
                 const p=H.specimenPose(a,'spinosaurus',6,t,'Carnivore');
                 assert.equal(p.amphibious,true);assert.ok(p.swimBlend>=0&&p.swimBlend<=1&&p.waterDepth>=0);
-                if(prev){assert.ok(Math.hypot(p.x-prev.x,p.z-prev.z)<7.35);assert.ok(Math.abs(p.y-prev.y)<3.5);assert.ok(Math.abs(p.swimBlend-prev.swimBlend)<.91);}
-                prev=p;seen.add(p.action);
+                seen.add(p.action);
                 r.animate(p,stage,t);r.mesh.skeleton.update();H.updateCoastalWake(wake,p,t,r.group.scale.x);
                 if(p.swimBlend>.99){
                     water++;assert.equal(p.action,'swim');assert.ok(wake.visible);assert.ok(r.contactFeet.every(f=>r.bones[f.bone].getWorldPosition(new THREE.Vector3()).y>H.groundHeight(6,p.x,p.z)-.1));

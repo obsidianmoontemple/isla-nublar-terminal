@@ -1,6 +1,24 @@
-# Isla Nublar Terminal — v9.7.1 Solid Reserves
+# Isla Nublar Terminal — v9.8.1 Field Operations
 
 Static browser park-management simulation. Open `index.html` through a static HTTP server or GitHub Pages; no build step or backend is required.
+
+## v9.8.1 Field Operations
+
+- A breach is now a terrain search rather than a perfect-position chase. The dispatched team enters on the far side of the neighboring reserve. An AI rover visits search sectors and samples nearby traces; observations are coarse and age. Exact visual contact requires range and unobstructed sight, and cover can make it disappear. Additional solid cover is placed in the Wetland Delta, with the existing collision-safe terrain in the other land habitats.
+- Select **Lead ranger recovery** for a player-commanded on-foot responder, or **Dispatch AI rover** for an autonomous survey. Manual mode waits for movement orders; use the nine-sector terrain grid or short north/south/east/west steering steps, scan for traces, follow a confirmed sighting, hold position, and explicitly authorize recovery. The field camera follows the ranger/rover, with pair framing only when contact is confirmed. Ordinary specimen/overview cameras remain available as optional review views.
+- Alert animals react to the actual nearby team and flee; sustained evasive movement tires them. A successful capture requires a tired specimen, close unobstructed contact and a six-tick uninterrupted fictional recovery link. The old gate-to-gate guided return remains. This is gameplay abstraction, not a real wildlife-handling protocol.
+- Separate **ranger injuries** and **ranger fatalities** settings are off by default. Repeated close exposure to an alert carnivore during a real breach can injure the responder; if their health is exhausted they must withdraw, or may be lost when fatality is enabled. A new team must be dispatched. Safety drills cannot cause responder injuries or deaths. Sanctuary disables both human and animal danger, as well as automatic incidents. Responder counts and active health/field orders are saved; guest casualties are not simulated yet.
+- Existing v9.8 archives migrate to the new AI field model; the full prior park roster, gate logic, injuries, and game resources are retained. One land incident at a time; the ranger model is a stylized prototype. No individual employee roster, guests, liability costs, network payments or multiplayer, and no deployment.
+- Verify with `node tests/containment.cjs`, `node tests/collision.cjs`, `node tests/ecology.cjs`, `node tests/regression.cjs`. Real GPU visuals require browser acceptance.
+
+## v9.8.0 Containment & Crisis
+
+- Operations > Containment Command separates an animal's assigned home from its actual paddock. Land specimens walk/run along a cleared, opened gate corridor; the camera changes local scenes only when the animal crosses the perimeter. The incident keeps both gates open until the mission concludes.
+- A safe drill provides a user-triggered, nonviolent way to rehearse recovery. Dispatching stages a small original 3D rover in the destination; it navigates with swept obstacles and animal separation. Three consecutive close, unobstructed simulation ticks are required to secure the animal, followed by a short recovery hold and guided movement back through the gates. Recovery is not a fixed-duration timer. The rover is visible in the destination reserve, not animated continuously between scenes during the return transfer.
+- Automatic land incidents are off by default; low, normal and high settings alter perimeter wear and risk based on animal needs and simulated power. A damaged inactive perimeter can be repaired for 5 Amber. Real breach encounters can inflict greater injury; defending large herd animals can counter. Optional mortality requires encounter injuries, is off by default, and removes a lost animal from the registry. Ordinary need damage stays nonfatal. Sanctuary turns off automatic crises and mortality; an already active incident still needs recovery.
+- Save/import persists and validates incident location, phase, team position, options, condition, recovery history and recorded losses. Existing archives safely default to no incidents. Original rigs, genomes, progression, artwork and the physics-inspired conservative land collision model remain intact.
+- This is one active land incident at a time. No fully simulated staff network, manual team waypoints, chase/attack contact animations beyond existing threat/retreat poses, transport animation, carcasses, quarantine, guest/business liabilities, aquatic/aerial escapes, or payments yet. The park clock only runs while the document is visible.
+- Verify with `node tests/containment.cjs`, `node tests/collision.cjs`, `node tests/ecology.cjs`, and `node tests/regression.cjs`. Real GPU visual review is still required. This is stacked on v9.7.1; no live deployment or payment activation.
 
 ## v9.7.1 Solid Reserves
 

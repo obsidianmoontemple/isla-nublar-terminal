@@ -5,17 +5,19 @@ This is a design record, not a promise that the listed systems are shipped. The 
 ## Gameplay vision
 The player runs a wildlife enterprise from the control room, managing the business and the prehistoric residents. Design for both peaceful sanctuary play and an optional high-stress survival experience. All serious consequences are tunable. Use original park branding, artwork, character identities and audio; retain existing project paths while transitioning to an original public identity.
 
-## v9.7.1 — Solid Reserves (current proposed update)
+## v9.7.1 — Solid Reserves
 - Collision envelopes derived from each original weighted 3D model, scaled by life stage.
 - Land wildlife cannot pass through another body's conservative envelope, including resting specimens; swept motion checks protect interpolated camera frames.
 - Real logical and rendered meadow obstacles, safe spawn/reassignment, separate routine predator/prey paddocks.
 - Optional camera envelope inspection. Marine/aerial and coastal navigation still require specialized work.
 
 ## v9.8 — Containment & Crisis
-- Dynamic containment incidents: a specimen actually leaves its assigned enclosure.
-- Search, deploy and direct fictional containment teams; recapture is an action, not a timer that merely changes a label.
-- Visible attacks, injury, treatment, quarantine, and optional mortality when enabled. Keep nonlethal/peaceful options.
-- Fence, power, staffing, guest and financial repercussions. No player park can suffer irreversible harm from another player without explicit consent.
+- Implemented: actual land location separate from assigned paddock, open gate corridors, one active incident, manual safe drills, optional automatic wear/risk, physical response rover interception and guided return. Local save history and independent injury/mortality controls.
+- Further work: specialist staff, multi-incident dispatch, quarantine, species-specific combat and recovery animations, marine/aerial containment, construction and power failures, guest and financial consequences. No player park can suffer irreversible harm from another player without explicit consent.
+
+## v9.8.1 — Field Operations (current proposed update)
+- Player-led on-foot ranger or autonomous rover. Coarse clues, terrain search sectors, direct short movement orders, visual contact/loss, animal evasion/exertion, explicit manual authorization and interruptible recovery link.
+- Independent optional responder injury/fatality counters, medical withdrawal, safe drills, and persistence. Guest casualties, individual employees, liability costs, continuous between-reserve escort animation and multi-incident dispatch require later systems.
 
 ## v9.9 and beyond — Economy and executive operations
 Three currencies:

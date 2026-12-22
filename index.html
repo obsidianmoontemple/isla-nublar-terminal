@@ -3,13 +3,13 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ISLA NUBLAR // MASTER CONTROL TERMINAL v9.7.1 - SOLID RESERVES</title>
-    <link rel="stylesheet" href="css/main.css?v=9.7.1">
-    <link rel="stylesheet" href="css/crt.css?v=9.7.1">
+    <title>ISLA NUBLAR // MASTER CONTROL TERMINAL v9.8.1 - FIELD OPERATIONS</title>
+    <link rel="stylesheet" href="css/main.css?v=9.8.1">
+    <link rel="stylesheet" href="css/crt.css?v=9.8.1">
 </head>
 <body>
     <header>
-        <div class="logo" onclick="switchTab('sectors', event)">ISLA NUBLAR // MASTER CONTROL TERMINAL v9.7.1</div>
+        <div class="logo" onclick="switchTab('sectors', event)">ISLA NUBLAR // MASTER CONTROL TERMINAL v9.8.1</div>
         <nav>
             <button data-tab="sectors" onclick="switchTab('sectors', event)" class="active">🌴 Climate Sectors</button>
             <button data-tab="biosphere" onclick="switchTab('biosphere', event)">🦖 Biosphere Registry</button>
@@ -366,7 +366,7 @@
                     <fieldset id="habitatCameraControls" class="habitat-controls">
                         <label>Graphics<select class="sector-select" id="habitatGraphicsQuality" onchange="Habitat3D.setQuality(this.value)"><option value="low">Low</option><option value="medium" selected>Medium</option><option value="high">High</option><option value="ultra">Ultra</option></select></label>
                         <label>Specimens<select class="sector-select" id="habitatCreatureMode"><option value="rigged">Articulated 3D</option><option value="artwork">Species artwork</option></select></label>
-                        <label>Camera<select class="sector-select" id="habitatCameraMode" onchange="Habitat3D.setCamera(this.value)"><option value="tracking">Specimen tracking</option><option value="action">Action director</option><option value="fixed">Fixed security</option><option value="orbit">Free orbit</option><option value="overview">High overview</option></select></label>
+                        <label>Camera<select class="sector-select" id="habitatCameraMode" onchange="Habitat3D.setCamera(this.value)"><option value="tracking">Specimen tracking</option><option value="action">Action director</option><option value="field">Response team / field camera</option><option value="fixed">Fixed security</option><option value="orbit">Free orbit</option><option value="overview">High overview</option></select></label>
                         <div class="habitat-orbit"><button class="sector-btn" onclick="Habitat3D.rotate(-0.35)" aria-label="Rotate camera left">↶</button><button class="sector-btn" onclick="Habitat3D.rotate(0.35)" aria-label="Rotate camera right">↷</button></div>
                         <label>Zoom<input id="habitatZoom" type="range" min=".7" max="1.65" value="1" step=".05" oninput="Habitat3D.setZoom(this.value)"></label>
                         <label class="habitat-night"><input id="habitatShowSkeleton" type="checkbox"> Show skeleton</label>
@@ -383,6 +383,17 @@
                         <span id="habitatVitals"></span>
                     </div>
                 </div>
+<div class="field-command" id="opticFieldPanel">
+        <strong>FIELD SEARCH · TERRAIN SECTORS</strong>
+        <p id="opticFieldReport">Dispatch a recovery team to begin searching.</p>
+        <div class="field-grid" role="group" aria-label="Choose a search sector">
+        <button id="opticFieldCell0" class="sector-btn" onclick="securityWaypoint(0)">NW</button><button id="opticFieldCell1" class="sector-btn" onclick="securityWaypoint(1)">N</button><button id="opticFieldCell2" class="sector-btn" onclick="securityWaypoint(2)">NE</button><button id="opticFieldCell3" class="sector-btn" onclick="securityWaypoint(3)">W</button><button id="opticFieldCell4" class="sector-btn" onclick="securityWaypoint(4)">Center</button><button id="opticFieldCell5" class="sector-btn" onclick="securityWaypoint(5)">E</button><button id="opticFieldCell6" class="sector-btn" onclick="securityWaypoint(6)">SW</button><button id="opticFieldCell7" class="sector-btn" onclick="securityWaypoint(7)">S</button><button id="opticFieldCell8" class="sector-btn" onclick="securityWaypoint(8)">SE</button>
+        </div>
+        <div class="sector-actions field-steer" role="group" aria-label="Steer ranger in short movements"><button class="sector-btn" id="opticFieldSteerN" onclick="securitySteer(0,-1)">↑ North</button><button class="sector-btn" id="opticFieldSteerW" onclick="securitySteer(-1,0)">← West</button><button class="sector-btn" id="opticFieldSteerE" onclick="securitySteer(1,0)">East →</button><button class="sector-btn" id="opticFieldSteerS" onclick="securitySteer(0,1)">↓ South</button></div><p id="opticFieldTrace">No confirmed trace. No exact animal coordinates.</p>
+        <div class="sector-actions"><button id="opticFieldScan" class="action-btn" onclick="securityScan()">Scan for trace</button><button id="opticFieldFollow" class="action-btn" onclick="securityFollow()">Follow visual contact</button><button id="opticFieldHold" class="action-btn" onclick="securityHold()">Hold position</button><button id="opticFieldSecure" class="action-btn" onclick="securityAuthorize()">Authorize recovery</button></div>
+        <p id="opticFieldProgress">Capture link inactive</p>
+    </div>
+
                 <small id="habitatRendererStatus" role="status" class="habitat-renderer-status">Camera standing by.</small>
                 <div style="display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px;" id="feedSelectorButtons"></div>
             </div>
@@ -417,9 +428,9 @@
                 </select>
 
                 <div class="sector-actions" style="margin-top: 5px;">
-                    <button class="sector-btn" onclick="triggerDinoMood('feed')">🥗 Feed (3 Amber)</button>
-                    <button class="sector-btn" onclick="triggerDinoMood('treat')">Treat (8 Amber)</button>
-                    <button class="sector-btn" onclick="triggerDinoMood('agitate')" style="border-color: var(--neon-alert); color: var(--neon-alert);">⚡ Agitate</button>
+                    <button id="telemetryFeedButton" class="sector-btn" onclick="triggerDinoMood('feed')">🥗 Feed (3 Amber)</button>
+                    <button id="telemetryTreatButton" class="sector-btn" onclick="triggerDinoMood('treat')">Treat (8 Amber)</button>
+                    <button id="telemetryAgitateButton" class="sector-btn" onclick="triggerDinoMood('agitate')" style="border-color: var(--neon-alert); color: var(--neon-alert);">⚡ Agitate</button>
                 </div>
                 <div style="margin-top: auto; background: #0a100a; border: 1px solid var(--panel-border); padding: 10px; font-size: 0.75rem; font-family: monospace;">
                     <span style="color: var(--neon-amber);">[OPTIC SYNC]:</span> 3D habitats · autonomous creature behavior · 68 articulated base species · species artwork fallback · obstruction-aware camera.
@@ -474,17 +485,48 @@
             <span>Master Operations Desk</span>
             <span style="color: var(--neon-alert);">Emergency Protocol</span>
         </div>
-        <p style="font-size: 0.9rem;">Emergency alert control and local game backups. Emergency alerts are currently logged; dynamic incidents are planned.</p>
-        <button class="action-btn" style="border-color: var(--neon-alert); color: var(--neon-alert); background: rgba(255,51,102,0.1);" onclick="logMessage('WARNING: Facility Alert Triggered!')">⚠️ Trigger Facility Alert</button>
+        <div class="card" style="padding:15px;gap:10px;">
+            <strong style="color:var(--neon-alert);">CONTAINMENT COMMAND</strong>
+            <p id="securityIncident" role="status">All assigned paddocks secure</p>
+            <p id="securityLocation">No active incident</p>
+            <p>Response: <strong id="securityTeam">Standby</strong></p>
+            <label for="securityAnimal">Land specimen / assigned perimeter</label>
+            <select id="securityAnimal" class="sector-select" onchange="refreshContainment()"></select>
+            <p id="securityCondition">Select a land specimen</p>
+            <div class="sector-actions">
+                <button id="securityDrill" class="action-btn" onclick="startContainmentDrill()">Start safe escape drill</button>
+                <button id="securityDispatch" class="action-btn" onclick="dispatchContainment('auto')">Dispatch AI rover</button>
+                <button id="securityManual" class="action-btn" onclick="dispatchContainment('manual')">Lead ranger recovery</button>
+                <button id="securityLocate" class="action-btn" onclick="locateContainment()">Open incident camera</button>
+                <button id="securityRepair" class="action-btn" onclick="repairContainment()">Repair perimeter (5 Amber)</button>
+            </div>
+<div class="field-command" id="securityFieldPanel">
+        <strong>FIELD SEARCH · TERRAIN SECTORS</strong>
+        <p id="securityFieldReport">Dispatch a recovery team to begin searching.</p>
+        <div class="field-grid" role="group" aria-label="Choose a search sector">
+        <button id="securityFieldCell0" class="sector-btn" onclick="securityWaypoint(0)">NW</button><button id="securityFieldCell1" class="sector-btn" onclick="securityWaypoint(1)">N</button><button id="securityFieldCell2" class="sector-btn" onclick="securityWaypoint(2)">NE</button><button id="securityFieldCell3" class="sector-btn" onclick="securityWaypoint(3)">W</button><button id="securityFieldCell4" class="sector-btn" onclick="securityWaypoint(4)">Center</button><button id="securityFieldCell5" class="sector-btn" onclick="securityWaypoint(5)">E</button><button id="securityFieldCell6" class="sector-btn" onclick="securityWaypoint(6)">SW</button><button id="securityFieldCell7" class="sector-btn" onclick="securityWaypoint(7)">S</button><button id="securityFieldCell8" class="sector-btn" onclick="securityWaypoint(8)">SE</button>
+        </div>
+        <div class="sector-actions field-steer" role="group" aria-label="Steer ranger in short movements"><button class="sector-btn" id="securityFieldSteerN" onclick="securitySteer(0,-1)">↑ North</button><button class="sector-btn" id="securityFieldSteerW" onclick="securitySteer(-1,0)">← West</button><button class="sector-btn" id="securityFieldSteerE" onclick="securitySteer(1,0)">East →</button><button class="sector-btn" id="securityFieldSteerS" onclick="securitySteer(0,1)">↓ South</button></div><p id="securityFieldTrace">No confirmed trace. No exact animal coordinates.</p>
+        <div class="sector-actions"><button id="securityFieldScan" class="action-btn" onclick="securityScan()">Scan for trace</button><button id="securityFieldFollow" class="action-btn" onclick="securityFollow()">Follow visual contact</button><button id="securityFieldHold" class="action-btn" onclick="securityHold()">Hold position</button><button id="securityFieldSecure" class="action-btn" onclick="securityAuthorize()">Authorize recovery</button></div>
+        <p id="securityFieldProgress">Capture link inactive</p>
+    </div>
+            <label for="securityFrequency">Automatic incidents</label>
+            <select id="securityFrequency" class="sector-select" onchange="setContainmentFrequency(this.value)"><option value="off">Off · peaceful</option><option value="low">Low</option><option value="normal">Normal</option><option value="high">High</option></select>
+            <label><input id="securityMortality" type="checkbox" onchange="setContainmentMortality(this.checked)"> Allow fatal wildlife encounters (requires injuries below)</label>
+            <label><input id="securityHumanInjuries" type="checkbox" onchange="setRangerSafety('humanInjuries',this.checked)"> Allow ranger injuries during real breaches</label>
+            <label><input id="securityHumanMortality" type="checkbox" onchange="setRangerSafety('humanMortality',this.checked)"> Allow ranger fatalities (requires ranger injuries)</label>
+            <p>Choose sectors, scan for imperfect traces, follow a verified sighting, and authorize recovery after the specimen tires. AI rover performs these actions independently. Real breaches may harm animals or exposed rangers when enabled; safe drills remain harmless. Automatic incidents are off by default.</p>
+            <p id="securityStats"></p><p id="securityHistory"></p>
+        </div>
         <div class="card" style="padding:15px;gap:10px;">
             <strong style="color:var(--neon-cyan);">WILDLIFE &amp; DIFFICULTY</strong>
             <label for="ecologyPreset">Experience preset</label>
             <select class="sector-select" id="ecologyPreset" onchange="applyEcologyPreset(this.value)"><option value="sanctuary">Sanctuary · peaceful</option><option value="wildlife" selected>Wildlife · natural encounters, no injuries</option><option value="survival">Survival · nonfatal injuries and thirst damage</option><option value="custom">Custom</option></select>
-            <p>Land wildlife navigates on the park clock, even outside the camera tab. Body and obstacle collision avoidance stays on even in peaceful mode. Encounters remain nonlethal. Marine and aerial routes remain unchanged.</p>
+            <p>Land wildlife navigates on the park clock, even outside the camera tab. Body and obstacle collision avoidance stays on even in peaceful mode. Encounters are nonlethal unless optional mortality is enabled. Marine and aerial routes remain unchanged.</p>
             <div class="ecology-options">
                 <label><input type="checkbox" id="eco_enabled" onchange="setEcologyOption('enabled',this.checked)"> Land wildlife needs &amp; encounters (collision avoidance stays active)</label>
                 <label><input type="checkbox" id="eco_pursuit" onchange="setEcologyOption('pursuit',this.checked)"> Predator pursuit</label>
-                <label><input type="checkbox" id="eco_injuries" onchange="setEcologyOption('injuries',this.checked)"> Nonfatal encounter injuries</label>
+                <label><input type="checkbox" id="eco_injuries" onchange="setEcologyOption('injuries',this.checked)"> Encounter injuries</label>
                 <label><input type="checkbox" id="eco_forage" onchange="setEcologyOption('forage',this.checked)"> Autonomous herbivore foraging</label>
                 <label><input type="checkbox" id="eco_hydration" onchange="setEcologyOption('hydration',this.checked)"> Autonomous drinking</label>
                 <label><input type="checkbox" id="eco_mixedStress" onchange="setEcologyOption('mixedStress',this.checked)"> Predator/prey proximity stress</label>
@@ -513,20 +555,21 @@
     <!-- SYSTEM LOG -->
     <div class="log-container">
         <small style="color: var(--neon-cyan);">SYSTEM EVENT LOG: <span id="parkDay" style="color:var(--neon-cyan);margin-left:10px;">Park day 1</span><span id="saveStatus" role="status" style="color:var(--neon-green);margin-left:10px;">Loading save…</span></small>
-        <div id="logOutput" class="log-box" role="log" aria-live="polite">[SYS_INIT] Terminal v9.7.1 online. Optic feeds dynamically sync with sector assignments.</div>
+        <div id="logOutput" class="log-box" role="log" aria-live="polite">[SYS_INIT] Terminal v9.8.1 online. Optic feeds dynamically sync with sector assignments.</div>
     </div>
 
-    <script src="js/park-state.js?v=9.7.1"></script>
-    <script src="js/biosphere.js?v=9.7.1"></script>
-    <script src="vendor/three.min.js?v=9.7.1"></script>
-    <script src="js/specimen-art.js?v=9.7.1"></script>
-    <script src="js/pbr-environment.js?v=9.7.1"></script>
-    <script src="js/behavior.js?v=9.7.1"></script>
-    <script src="js/rig-catalog.js?v=9.7.1"></script>
-    <script src="js/refined-brachiosaurus.js?v=9.7.1"></script>
-    <script src="js/creature-rigs.js?v=9.7.1"></script>
-    <script src="js/habitat-3d.js?v=9.7.1"></script>
-    <script src="js/core.js?v=9.7.1"></script>
+    <script src="js/park-state.js?v=9.8.1"></script>
+    <script src="js/biosphere.js?v=9.8.1"></script>
+    <script src="vendor/three.min.js?v=9.8.1"></script>
+    <script src="js/specimen-art.js?v=9.8.1"></script>
+    <script src="js/pbr-environment.js?v=9.8.1"></script>
+    <script src="js/behavior.js?v=9.8.1"></script>
+    <script src="js/containment.js?v=9.8.1"></script>
+    <script src="js/rig-catalog.js?v=9.8.1"></script>
+    <script src="js/refined-brachiosaurus.js?v=9.8.1"></script>
+    <script src="js/creature-rigs.js?v=9.8.1"></script>
+    <script src="js/habitat-3d.js?v=9.8.1"></script>
+    <script src="js/core.js?v=9.8.1"></script>
 </body>
 </html>
 

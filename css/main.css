@@ -161,3 +161,15 @@ progress{width:100%;height:10px;accent-color:var(--neon-green);}
 .genome-art-card .sector-details strong{overflow-wrap:anywhere}
 
 .ecology-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px 16px}.ecology-options label{display:flex;align-items:flex-start;gap:8px;line-height:1.35;color:var(--neon-cyan)}.ecology-options input{accent-color:var(--neon-green);margin-top:3px}
+
+/* Field operations: schematic sectors reveal only information known to responders. */
+.field-command{border:1px solid #345d57;border-radius:6px;background:rgba(8,28,25,.72);padding:12px;display:grid;gap:8px;min-width:0}
+.field-command[hidden]{display:none}
+.field-command>strong{color:var(--neon-cyan);font-size:.87rem;letter-spacing:.06em}
+.field-command p{margin:0;font:13px/1.5 monospace;overflow-wrap:anywhere}
+.field-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;max-width:390px}
+.field-grid button{min-height:42px;white-space:normal;line-height:1.35;background:linear-gradient(150deg,#25342b,#132921)}
+.field-grid button.field-clue{border-color:#ffb04c;color:#ffce86}
+.field-grid button.field-team{box-shadow:inset 0 0 0 2px #70e5e1}
+.field-grid button.field-order{background:#254f42;color:#c4ffdb}
+.field-grid button:disabled{opacity:.72}

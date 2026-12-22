@@ -176,7 +176,7 @@ function initApp() {
     initMiningCanvas();
     refreshGameUI();
     switchTab('sectors');
-    logMessage(restored ? 'Saved park restored. Terminal v9.7.0 online.' : 'Terminal v9.7.0 online.');
+    logMessage(restored ? 'Saved park restored. Terminal v9.7.1 online.' : 'Terminal v9.7.1 online.');
     startBiosphereClock();
     document.addEventListener('visibilitychange', () => {
         if (document.hidden) stopMiningSession('Mining session ended while terminal was hidden.');
@@ -454,7 +454,8 @@ function renderSectorCensus(sectorName) {
 function reassignSectorFromTelemetry(newSector) {
     const a=activeAnimal();if(!a||!paddocksBySector[newSector])return;
     const pads=paddocksBySector[newSector];
-    const pad=pads.includes(a.paddock)&&occupancy(newSector,a.paddock,a.id)<capacity(newSector)?a.paddock:pads.find(p=>occupancy(newSector,p,a.id)<capacity(newSector));
+    const canAssign=p=>occupancy(newSector,p,a.id)<capacity(newSector)&&safeAssignment(speciesFor(a.speciesId),newSector,p,a.id);
+    const pad=pads.includes(a.paddock)&&canAssign(a.paddock)?a.paddock:pads.find(canAssign);
     if(!pad){logMessage('No available space in this zone.');updateTelemetry(a);return;}
     moveAnimal(a,newSector,pad);
 }

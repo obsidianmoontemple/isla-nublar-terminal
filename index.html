@@ -3,13 +3,13 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ISLA NUBLAR // MASTER CONTROL TERMINAL v9.7.0 - INSTINCT &amp; SURVIVAL</title>
-    <link rel="stylesheet" href="css/main.css?v=9.7.0">
-    <link rel="stylesheet" href="css/crt.css?v=9.7.0">
+    <title>ISLA NUBLAR // MASTER CONTROL TERMINAL v9.7.1 - SOLID RESERVES</title>
+    <link rel="stylesheet" href="css/main.css?v=9.7.1">
+    <link rel="stylesheet" href="css/crt.css?v=9.7.1">
 </head>
 <body>
     <header>
-        <div class="logo" onclick="switchTab('sectors', event)">ISLA NUBLAR // MASTER CONTROL TERMINAL v9.7.0</div>
+        <div class="logo" onclick="switchTab('sectors', event)">ISLA NUBLAR // MASTER CONTROL TERMINAL v9.7.1</div>
         <nav>
             <button data-tab="sectors" onclick="switchTab('sectors', event)" class="active">🌴 Climate Sectors</button>
             <button data-tab="biosphere" onclick="switchTab('biosphere', event)">🦖 Biosphere Registry</button>
@@ -370,6 +370,7 @@
                         <div class="habitat-orbit"><button class="sector-btn" onclick="Habitat3D.rotate(-0.35)" aria-label="Rotate camera left">↶</button><button class="sector-btn" onclick="Habitat3D.rotate(0.35)" aria-label="Rotate camera right">↷</button></div>
                         <label>Zoom<input id="habitatZoom" type="range" min=".7" max="1.65" value="1" step=".05" oninput="Habitat3D.setZoom(this.value)"></label>
                         <label class="habitat-night"><input id="habitatShowSkeleton" type="checkbox"> Show skeleton</label>
+                        <label class="habitat-night"><input id="habitatShowCollision" type="checkbox"> Show collision boundaries</label>
                         <label class="habitat-night"><input id="habitatNight" type="checkbox" onchange="Habitat3D.setNight(this.checked)"> Night optics</label>
                     </fieldset>
                 </div>
@@ -479,9 +480,9 @@
             <strong style="color:var(--neon-cyan);">WILDLIFE &amp; DIFFICULTY</strong>
             <label for="ecologyPreset">Experience preset</label>
             <select class="sector-select" id="ecologyPreset" onchange="applyEcologyPreset(this.value)"><option value="sanctuary">Sanctuary · peaceful</option><option value="wildlife" selected>Wildlife · natural encounters, no injuries</option><option value="survival">Survival · nonfatal injuries and thirst damage</option><option value="custom">Custom</option></select>
-            <p>Land wildlife acts on the park clock, even outside the camera tab. Encounters are nonlethal. Marine and aerial routes remain unchanged. Adjust each setting independently below.</p>
+            <p>Land wildlife navigates on the park clock, even outside the camera tab. Body and obstacle collision avoidance stays on even in peaceful mode. Encounters remain nonlethal. Marine and aerial routes remain unchanged.</p>
             <div class="ecology-options">
-                <label><input type="checkbox" id="eco_enabled" onchange="setEcologyOption('enabled',this.checked)"> Shared land-wildlife simulation</label>
+                <label><input type="checkbox" id="eco_enabled" onchange="setEcologyOption('enabled',this.checked)"> Land wildlife needs &amp; encounters (collision avoidance stays active)</label>
                 <label><input type="checkbox" id="eco_pursuit" onchange="setEcologyOption('pursuit',this.checked)"> Predator pursuit</label>
                 <label><input type="checkbox" id="eco_injuries" onchange="setEcologyOption('injuries',this.checked)"> Nonfatal encounter injuries</label>
                 <label><input type="checkbox" id="eco_forage" onchange="setEcologyOption('forage',this.checked)"> Autonomous herbivore foraging</label>
@@ -512,20 +513,20 @@
     <!-- SYSTEM LOG -->
     <div class="log-container">
         <small style="color: var(--neon-cyan);">SYSTEM EVENT LOG: <span id="parkDay" style="color:var(--neon-cyan);margin-left:10px;">Park day 1</span><span id="saveStatus" role="status" style="color:var(--neon-green);margin-left:10px;">Loading save…</span></small>
-        <div id="logOutput" class="log-box" role="log" aria-live="polite">[SYS_INIT] Terminal v9.7.0 online. Optic feeds dynamically sync with sector assignments.</div>
+        <div id="logOutput" class="log-box" role="log" aria-live="polite">[SYS_INIT] Terminal v9.7.1 online. Optic feeds dynamically sync with sector assignments.</div>
     </div>
 
-    <script src="js/park-state.js?v=9.7.0"></script>
-    <script src="js/biosphere.js?v=9.7.0"></script>
-    <script src="vendor/three.min.js?v=9.7.0"></script>
-    <script src="js/specimen-art.js?v=9.7.0"></script>
-    <script src="js/pbr-environment.js?v=9.7.0"></script>
-    <script src="js/behavior.js?v=9.7.0"></script>
-    <script src="js/rig-catalog.js?v=9.7.0"></script>
-    <script src="js/refined-brachiosaurus.js?v=9.7.0"></script>
-    <script src="js/creature-rigs.js?v=9.7.0"></script>
-    <script src="js/habitat-3d.js?v=9.7.0"></script>
-    <script src="js/core.js?v=9.7.0"></script>
+    <script src="js/park-state.js?v=9.7.1"></script>
+    <script src="js/biosphere.js?v=9.7.1"></script>
+    <script src="vendor/three.min.js?v=9.7.1"></script>
+    <script src="js/specimen-art.js?v=9.7.1"></script>
+    <script src="js/pbr-environment.js?v=9.7.1"></script>
+    <script src="js/behavior.js?v=9.7.1"></script>
+    <script src="js/rig-catalog.js?v=9.7.1"></script>
+    <script src="js/refined-brachiosaurus.js?v=9.7.1"></script>
+    <script src="js/creature-rigs.js?v=9.7.1"></script>
+    <script src="js/habitat-3d.js?v=9.7.1"></script>
+    <script src="js/core.js?v=9.7.1"></script>
 </body>
 </html>
 

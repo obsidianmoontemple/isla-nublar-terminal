@@ -86,6 +86,18 @@ test('ecology options and state persist; legacy saves default safely and invalid
     restored.run("setEcologyOption('pursuit',true)");
     assert.equal(restored.ids.ecologyPreset.value,'custom');
 });
+test('land assignments separate predator and prey and collision remains active with needs disabled',()=>{
+    const f=fixture();
+    f.run("const wet=sectorList[4];animals.push(makeAnimal(speciesFor(4),wet,'Paddock Alpha',12));animals.push(makeAnimal(speciesFor(3),wet,'Paddock Beta',12));ecologySync()");
+    assert.equal(f.run("safeAssignment(speciesFor(3),wet,'Paddock Alpha')"),false);
+    assert.equal(f.run("safeAssignment(speciesFor(4),wet,'Paddock Alpha')"),true);
+    assert.equal(f.run("safeAssignment(speciesFor(6),wet,'Paddock Alpha')"),false);
+    assert.equal(f.run("moveAnimal(animals.at(-1),wet,'Paddock Alpha')"),false);
+    assert.equal(f.run("moveAnimal(animals.at(-1),wet,'Paddock Gamma')"),true);
+    f.run("setEcologyOption('enabled',false);tickBiosphere();tickBiosphere()");
+    assert.ok(f.run("ecologyPose(animals[0],speciesFor(1),parkSeconds+.7).collisionRadius>0"));
+    assert.equal(f.run('ecologyEngine.time'),2);
+});
 test('rig upgrade synchronizes both resource balances and all metrics',()=>{
     run('upgradeDrillRig()'); assert.equal(run('drillLevel'),2);assert.equal(run('amber'),150);
     assert.equal(ids.miningAmberCount.textContent,'150');assert.equal(ids.drillTier.textContent,'Level 2');

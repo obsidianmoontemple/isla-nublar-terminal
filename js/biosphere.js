@@ -73,7 +73,7 @@ function updateHatcheryDestination(resetZone=false) {
     const room=pads.filter(p=>occupancy(zoneSelect.value,p)<capacity(zoneSelect.value));
     setOptions('hatchPaddock',room,p);
     const c=hatchCost(s);
-    byId('hatchPortrait').style.backgroundPosition=spriteStyle(s).split(':')[1];
+    SpecimenArt.decorate(byId('hatchPortrait'),s);
     text('hatchCost',`${c.amber} amber + ${c.dna} DNA · ${hatchDuration(s)} sec incubation`);
     byId('hatchStartButton').disabled=room.length===0||eggs.length>=MAX_EGGS||animals.length+eggs.length>=MAX_ANIMALS;
     text('hatchCapacity',room.length===0?'No space in this zone. Create a paddock or move a specimen.':`${room.length} paddock(s) with room`);
@@ -169,13 +169,10 @@ function careForAnimal(a,action) {
     updateResourceUI();updateTelemetry(a);renderBiosphereRegistry();renderSectorCensus(activeSectorFilter);
     logMessage(`${individualLabel(a)} · ${action==='treat'?'veterinary treatment':action==='feed'?'feeding completed':'stress increased'}.`);saveGame();
 }
-function spriteStyle(s) {
-    const n=spriteCells[s.type]??1;
-    return `background-position:${(n%4)*100/3}% ${Math.floor(n/4)*50}%`;
-}
+function spriteStyle(s) { return SpecimenArt.portraitStyle(s); }
 function animalCard(a) {
     const s=speciesFor(a.speciesId),card=document.createElement('div');card.className='card animal-card';
-    card.innerHTML=`<div class="animal-portrait" style="${spriteStyle(s)}" role="img" aria-label="Representative ${s.type} prehistoric animal artwork"></div><div class="sector-details"><strong>${individualLabel(a)}</strong><span class="stage-tag">${stage(a)} · Day ${a.ageDays} · ${a.temperament}</span><p>${a.zone} · ${a.paddock}</p><div class="vital-row"><span>Health ${a.health}%</span><progress value="${a.health}" max="100"></progress></div><div class="vital-row"><span>Hunger ${a.hunger}%</span><progress value="${a.hunger}" max="100"></progress></div><div class="vital-row"><span>Stress ${a.stress}%</span><progress value="${a.stress}" max="100"></progress></div><p>Trait: ${a.trait}</p>${s.hybrid?`<p>Donors: ${s.donor1} + ${s.donor2}</p>`:''}<button class="sector-btn" onclick="jumpToFeed(${animals.indexOf(a)})">🌐 Live Optic Feed</button></div>`;
+    card.innerHTML=`<div class="animal-portrait" data-specimen-art="${s.id}" style="${spriteStyle(s)}" role="img" aria-label="${SpecimenArt.portraitLabel(s)}"></div><div class="sector-details"><strong>${individualLabel(a)}</strong><span class="stage-tag">${stage(a)} · Day ${a.ageDays} · ${a.temperament}</span><p>${a.zone} · ${a.paddock}</p><div class="vital-row"><span>Health ${a.health}%</span><progress value="${a.health}" max="100"></progress></div><div class="vital-row"><span>Hunger ${a.hunger}%</span><progress value="${a.hunger}" max="100"></progress></div><div class="vital-row"><span>Stress ${a.stress}%</span><progress value="${a.stress}" max="100"></progress></div><p>Trait: ${a.trait}</p>${s.hybrid?`<p>Donors: ${s.donor1} + ${s.donor2}</p>`:''}<button class="sector-btn" onclick="jumpToFeed(${animals.indexOf(a)})">🌐 Live Optic Feed</button></div>`;
     return card;
 }
 const animalAtlas=typeof Image==='undefined'?null:new Image();

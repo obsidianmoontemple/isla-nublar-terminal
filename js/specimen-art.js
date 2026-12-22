@@ -91,5 +91,5 @@ const SpecimenArt = (() => {
         return species.hybrid&&art.key.startsWith('species:')?'BASE-SPECIES ART':art.unique?'SPECIES ART':species.collection?'PLACEHOLDER ART':'FAMILY ART';
     }
     function legacy(cell){return {size:362,bounds:legacyBounds[cell]||legacyBounds[1]};}
-    return {sheets,lookup,resolve,crop,coordinates,portraitStyle,portraitLabel,decorate,ready,label,legacy};
+    return {sheets,lookup,resolve,crop,coordinates,portraitStyle,portraitLabel,decorate,ready,label,legacy,requestSheet:request};
 })();

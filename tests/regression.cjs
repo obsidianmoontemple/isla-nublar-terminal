@@ -42,9 +42,9 @@ function fixture(storage = new Map(), extras = {}) {
     const context=vm.createContext({console,document,localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)},performance:{now:()=>0},setTimeout:noop,
         setInterval:()=>{intervals.add(++timer);return timer;},clearInterval:id=>intervals.delete(id),requestAnimationFrame:()=>{frames.add(++timer);return timer;},cancelAnimationFrame:id=>frames.delete(id),confirm:()=>true,...extras});
     context.window=context;
-    for (const p of ['js/park-state.js','js/biosphere.js','js/specimen-art.js','js/pbr-environment.js','js/habitat-3d.js','js/core.js']) vm.runInContext(read(p),context,{filename:p});
+    for (const p of ['js/park-state.js','js/biosphere.js','js/specimen-art.js','js/pbr-environment.js','js/behavior.js','js/rig-catalog.js','js/refined-brachiosaurus.js','js/creature-rigs.js','js/habitat-3d.js','js/core.js']) vm.runInContext(read(p),context,{filename:p});
     const run=code=>vm.runInContext(code,context);
-    ids.opticRenderMode.value='artwork';
+    ids.opticRenderMode.value='artwork';ids.habitatCreatureMode.value='artwork';
     run('initApp()');
     return {run,ids,storage,frames,intervals};
 }
@@ -54,14 +54,14 @@ test('release assets share the HTML version and resolve to local files',()=>{
     const version=html.match(/<title>[^<]*? v([0-9.]+) - /)?.[1];
     assert.ok(version);
     const refs=[...html.matchAll(/(?:<script src|<link rel="stylesheet" href)="([^"]+)"/g)].map(m=>new URL(m[1],'https://local.test/'));
-    assert.equal(refs.length,9);
+    assert.equal(refs.length,13);
     for(const ref of refs){
         assert.equal(ref.origin,'https://local.test');
         assert.equal(ref.searchParams.get('v'),version);
         assert.ok(fs.existsSync(path.join(root,ref.pathname.slice(1))));
     }
     assert.deepEqual(refs.filter(r=>r.pathname.endsWith('.js')).map(r=>r.pathname),[
-        '/js/park-state.js','/js/biosphere.js','/vendor/three.min.js','/js/specimen-art.js','/js/pbr-environment.js','/js/habitat-3d.js','/js/core.js'
+        '/js/park-state.js','/js/biosphere.js','/vendor/three.min.js','/js/specimen-art.js','/js/pbr-environment.js','/js/behavior.js','/js/rig-catalog.js','/js/refined-brachiosaurus.js','/js/creature-rigs.js','/js/habitat-3d.js','/js/core.js'
     ]);
 });
 test('initial balances and full 68-specimen catalog',()=>{
@@ -503,7 +503,7 @@ test('illustrated camera uses exact source crop and preserves species proportion
     const A=f.run('SpecimenArt'),art=A.lookup(f.run('baseSpecies[0]')),c=A.coordinates(art);
     const sheet=imgs.find(x=>x.src===art.file);
     Object.assign(sheet,{complete:true,naturalWidth:1152,naturalHeight:1152});
-    f.ids.opticRenderMode.value='artwork';f.run('jumpToFeed(0)');
+    f.ids.opticRenderMode.value='artwork';ids.habitatCreatureMode.value='artwork';f.run('jumpToFeed(0)');
     const args=draws.find(a=>a[0]===sheet);assert.ok(args);
     assert.ok(Math.abs(args[1]-c.left*1152)<1e-9&&Math.abs(args[2]-c.top*1152)<1e-9);
     assert.ok(Math.abs(args[3]-c.width*1152)<1e-9&&Math.abs(args[4]-c.height*1152)<1e-9);
@@ -518,7 +518,7 @@ test('3,264 species-art camera cases retain stage proportions and clear framing'
         for(const s of species){
             const zone=zones.indexOf(s.zone),world=worlds[zone],art=A.lookup(s);
             for(const lifeStage of ['Adult','Juvenile'])for(const seconds of [0,12,36,65])for(const mode of ['tracking','orbit'])for(const zoom of [.7,1,1.65]){
-                const pose=H.specimenPose({id:s.id},s.type,zone,seconds);
+                const pose=H.specimenPose({id:s.id,health:100,hunger:75,stress:10},s.type,zone,seconds,s.diet);
                 const focus={pose,...H.frameForArt(s.type,art,lifeStage,pose)};
                 assert.ok(Math.abs(focus.width/focus.height-A.crop(art).aspect)<1e-9);
                 const result=H.resolveSpecimenCamera(T,world,focus,.72+s.id/12,zoom,mode,16/9);
@@ -595,5 +595,265 @@ test('all 18 additions are discoverable in filtered digs, incubate in correct ha
     assert.throws(()=>g.run('validateGame({...snapshotGame(),specimens:snapshotGame().specimens.map(s=>s.id===51?{...s,baseId:1002,id:1001}:s)})'),/Invalid specimen/);
 });
 
+test('all 68 species have deterministic bounded autonomous behaviors, without modifying their vitals',()=>{
+    const H=run('Habitat3D'),species=run('baseSpecies'),zones=run('sectorList');
+    const actions=new Set();
+    for(const s of species){
+        const zone=zones.indexOf(s.zone),a={id:s.id,health:100,hunger:80,stress:10};
+        const before=JSON.stringify(a);
+        for(let t=0;t<180;t+=3){
+            const p=H.specimenPose(a,s.type,zone,t,s.diet);
+            assert.deepEqual(p,H.specimenPose(a,s.type,zone,t,s.diet));
+            assert.ok([p.x,p.y,p.z,p.yaw,p.moving,p.stride].every(Number.isFinite));
+            if(p.amphibious)assert.ok(Math.abs(p.x)<22&&Math.abs(p.z-3)<6);else assert.ok(Math.hypot(p.x-3,p.z-3)<9);
+            assert.ok(p.moving>=0&&p.moving<=1);
+            actions.add(p.action);
+            if(!p.airborne&&!p.aquatic&&!p.amphibious)assert.ok(Math.abs(p.y-H.groundHeight(zone,p.x,p.z)-.08)<1e-6);
+        }
+        assert.equal(JSON.stringify(a),before);
+    }
+    for(const action of ['walk','graze','alert','swim','fly'])assert.ok(actions.has(action));
+    const a={id:1,health:20,hunger:20,stress:0};
+    let paused=false;
+    for(let t=0;t<180;t+=.25){const p=H.specimenPose(a,'longneck',0,t,'Herbivore');
+        if(p.action==='rest'&&p.restBlend>.9){paused=true;assert.equal(p.moving,0);const q=H.specimenPose(a,'longneck',0,t+.01,'Herbivore');assert.ok(Math.hypot(p.x-q.x,p.z-q.z)<1e-7);}}
+    assert.ok(paused);
+    assert.ok(Array.from({length:120},(_,t)=>H.specimenPose({...a,stress:90},'longneck',0,t,'Herbivore').activity).includes('KEEPING WATCH'));
+});
+test('all 68 exact base species have distinct profiles, independent weighted skins, and genuinely deforming vertices',()=>{
+    const R=run('CreatureRigs'),H=run('Habitat3D'),species=run('baseSpecies'),zones=run('sectorList');
+    assert.equal(Object.keys(R.catalog).length,68);assert.equal(R.supports(51),false);
+    assert.ok(R.supports({id:51,hybrid:true,baseId:1001}));
+    const signatures=new Set(),families=new Set();let vertexCount=0,boneCount=0;
+    for(const s of species){
+        const zone=zones.indexOf(s.zone),r=R.create(THREE,s),m=r.mesh,g=m.geometry,weights=g.attributes.skinWeight,indices=g.attributes.skinIndex,points=g.attributes.position;
+        assert.ok(m.isSkinnedMesh&&m.skeleton.bones.length>=10,s.name);assert.equal(r.bones[0].isBone,true);
+        assert.ok(points.count>1500,s.name);assert.ok(points.array.every(Number.isFinite),s.name);
+        assert.ok(g.attributes.normal.array.every(Number.isFinite),s.name);assert.ok(g.attributes.color.array.every(Number.isFinite),s.name);
+        for(let k=0;k<weights.count;k++){
+            assert.ok(Math.abs(weights.getX(k)+weights.getY(k)+weights.getZ(k)+weights.getW(k)-1)<1e-5,s.name);
+            assert.ok(indices.getX(k)<r.bones.length&&indices.getY(k)<r.bones.length,s.name);
+        }
+        const a={id:s.id,health:90,hunger:75,stress:10},p=H.specimenPose(a,s.type,zone,12,s.diet);
+        const pose={...p,moving:.9,stride:2.4,restBlend:0,action:p.airborne?'fly':p.aquatic?'swim':'walk'};
+        r.animate(pose,'Adult',12);m.skeleton.update();const adultScale=r.group.scale.x;
+        const ids=Array.from({length:Math.ceil(points.count/13)},(_,i)=>i*13);
+        const before=ids.map(i=>m.getVertexPosition(i,new THREE.Vector3()));
+        r.animate({...pose,stride:5.2},'Adult',13.5);m.skeleton.update();
+        assert.ok(ids.some((i,k)=>before[k].distanceTo(m.getVertexPosition(i,new THREE.Vector3()))>.008),s.name+' must deform');
+        assert.ok(ids.every(i=>m.getVertexPosition(i,new THREE.Vector3()).toArray().every(Number.isFinite)),s.name);
+        r.animate(pose,'Juvenile',12);assert.ok(Math.abs(r.group.scale.x/adultScale-.47)<1e-8);
+        const f=r.frame('Adult',pose),j=r.frame('Juvenile',pose);
+        assert.ok(f.height>j.height&&f.width>j.width&&f.depth>j.depth&&[f.width,f.height,f.depth,f.anchor].every(Number.isFinite),s.name);
+        signatures.add([r.profile.variant,points.count,adultScale,Array.from(g.attributes.color.array.slice(0,12)).map(x=>x.toFixed(4)).join(',')].join('|'));
+        families.add(r.profile.family);boneCount+=r.bones.length;vertexCount+=points.count;r.dispose();
+    }
+    assert.equal(signatures.size,68);assert.equal(families.size,10);
+    const x=R.create(THREE,1),y=R.create(THREE,1);assert.notEqual(x.mesh.skeleton,y.mesh.skeleton);assert.notEqual(x.bones[0],y.bones[0]);x.dispose();y.dispose();
+    const hybrid=R.create(THREE,{id:51,hybrid:true,baseId:1001});assert.equal(hybrid.profile.name,'Woolly Mammoth');hybrid.dispose();
+    console.log(`  68 independent profiles / ${families.size} body families / ${boneCount} total bones / ${vertexCount} weighted vertices.`);
+});
+test('refined art-detail synthesis is deterministic, opaque-only, periodic and isolated from other specimens',()=>{
+    const R=run('CreatureRigs'),w=96,h=96,p=new Uint8Array(w*h*4);
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+        const i=(y*w+x)*4,v=Math.floor(126+24*Math.sin(x*1.71)+17*Math.cos(y*2.2));
+        p[i]=v;p[i+1]=v+4;p[i+2]=v-8;p[i+3]=(x>7&&x<88&&y>7&&y<88)?255:0;
+    }
+    const a=R.artDetail(p,w,h,4,64),b=R.artDetail(p,w,h,4,64),c=R.artDetail(p,w,h,5,64);
+    assert.ok(a&&a.length===4096&&a.every(Number.isFinite));assert.deepEqual(a,b);assert.notDeepEqual(a,c);
+    assert.ok(a.some(v=>Math.abs(v)>.01));
+    for(let i=3;i<p.length;i+=4)p[i]=0;
+    assert.equal(R.artDetail(p,w,h,4,64),null);
+});
+test('dorsal plates, spikes and continuous sails stay attached to their deforming body rings',()=>{
+    const R=run('CreatureRigs'),H=run('Habitat3D'),species=run('baseSpecies'),zones=run('sectorList');let count=0,maxGap=0;
+    for(const id of [5,17,26,27,34,38,41,44,50]){
+        const s=species.find(x=>x.id===id),r=R.create(THREE,s);assert.ok(r.attachments.length>=5,s.name);
+        const zone=zones.indexOf(s.zone);
+        for(const t of [0,7,19,33,57]){
+            const pose=H.specimenPose({id,health:100,hunger:80,stress:75},s.type,zone,t,s.diet);
+            r.animate(pose,'Adult',t);r.mesh.skeleton.update();
+            for(const a of r.attachments)for(let k=0;k<a.surface.length;k++){
+                const base=r.mesh.getVertexPosition(a.vertices[k],new THREE.Vector3()),surface=r.mesh.getVertexPosition(a.surface[k],new THREE.Vector3());
+                const gap=base.distanceTo(surface);maxGap=Math.max(maxGap,gap);assert.ok(gap<.40,s.name+' detached '+a.kind+' '+gap);count++;
+            }
+        }
+        r.dispose();
+    }
+    console.log('  '+count+' animated dorsal anchors; maximum bind-space separation '+maxGap.toFixed(3)+' units (embedded attachment thickness).');
+});
+test('land gait solver plants stance feet, lifts swing feet and preserves bounded autonomous running',()=>{
+    const R=run('CreatureRigs'),H=run('Habitat3D'),species=run('baseSpecies'),zones=run('sectorList');let contacts=0,runSeen=false,maxError=0;
+    for(const s of species){
+        if(s.id===1)continue;
+        const r=R.create(THREE,s),zone=zones.indexOf(s.zone);
+        if(r.contactFeet?.length){
+            for(const wave of [0,.5,1.5,2.6,3.4,4.4,5.5]){
+                const ground=(z,x,p)=>.08*Math.sin(x*.3)+.07*Math.cos(p*.25);
+                const pose={x:3,z:3,y:ground(zone,3,3)+.08,yaw:.7,phase:0,moving:.78,restBlend:0,stride:wave,action:'walk',groundHeight:ground,terrainZone:zone};
+                r.animate(pose,'Adult',wave);
+                for(const foot of r.contactFeet){
+                    if(Math.sin(wave+foot.phase)>.001)continue;
+                    const v=r.bones[foot.bone].getWorldPosition(new THREE.Vector3()),target=ground(zone,v.x,v.z)+.08+.14*r.group.scale.x;
+                    const error=Math.abs(v.y-target);maxError=Math.max(maxError,error);
+                    assert.ok(error<.24*r.group.scale.x,s.name+' stance error '+error);contacts++;
+                }
+            }
+        }
+        for(let t=0;t<80;t+=2){const q=H.specimenPose({id:s.id,health:100,hunger:45,stress:80},s.type,zone,t,s.diet);if(q.action==='run'){runSeen=true;assert.ok(q.runBlend>.64);}if(q.amphibious)assert.ok(Math.abs(q.x)<22&&Math.abs(q.z-3)<6);else assert.ok(Math.hypot(q.x-3,q.z-3)<9);}
+        r.dispose();
+    }
+    assert.ok(contacts>350&&runSeen);
+    console.log('  '+contacts+' sampled stance contacts; max world-height error '+maxError.toFixed(3)+' units.');
+});
+test('anatomical redesign: individual biped profiles, localized feathers, sculpted faces and back-only Spinosaurus sail',()=>{
+    const R=run('CreatureRigs'),species=run('baseSpecies'),skulls=new Set(),bodies=new Set();let revised=0,bipeds=0;
+    for(const s of species){
+        const p=R.catalog[s.id],r=R.create(THREE,s);
+        if(r.features?.skull){
+            const skull=r.features.skull;
+            assert.ok(skull.to>skull.from&&r.features.headEnd>=skull.to,s.name);
+            assert.ok(skull.rings.length>=5,s.name);revised++;
+        }
+        if(p.family==='biped'){
+            bipeds++;skulls.add(JSON.stringify(p.cranial));bodies.add(JSON.stringify(p.bodyDesign));
+            assert.ok(r.features.skull,s.name);
+            const coat=p.bodyDesign.at(-1);
+            if(coat==='bare')assert.equal(r.features.feathers.length,0,s.name);
+            else assert.ok(r.features.feathers.length>0,s.name);
+            assert.ok(r.features.feathers.every(f=>['forelimb','tail'].includes(f.region)),s.name);
+        }
+        if([10,31].includes(s.id)){assert.equal(p.surface,'scale');assert.equal(r.features.feathers.length,0);}
+        if(s.id===17){
+            assert.equal(r.features.sail.length,1);
+            const sail=r.features.sail[0];assert.equal(sail.kind,'spinosaur');assert.equal(sail.closed,true);
+            const tail=r.bones.find(b=>b.name==='tail 1');assert.ok(tail);
+            r.group.updateMatrixWorld(true);
+            const tailX=tail.getWorldPosition(new THREE.Vector3()).x;
+            assert.ok(sail.x0>tailX,'sail must stop before the free tail');
+            const a=r.mesh.geometry.attributes.position;
+            for(let i=sail.from;i<sail.to;i++)assert.ok(a.getX(i)>sail.x0-.4,'a sail vertex crossed the rear boundary');
+        }
+        r.dispose();
+    }
+    assert.equal(bipeds,25);assert.equal(skulls.size,25);assert.equal(bodies.size,25);
+    assert.equal(revised,63);
+});
+test('all 68 specimens have weight-derived head inspection; rex forelimbs and parasaur swept crest are visible',()=>{
+    const R=run('CreatureRigs'),species=run('baseSpecies');let sculpted=0,headViews=0;
+    for(const s of species){
+        const r=R.create(THREE,s),a=r.mesh.geometry.attributes.position,head=r.features.headVertices;
+        assert.ok(Array.isArray(head)&&head.length>30&&head.every(i=>i>=0&&i<a.count),s.name);
+        headViews++;if(r.features.skull)sculpted++;
+        if(s.id===4){
+            assert.equal(r.features.forelimbs.length,2);
+            for(const arm of r.features.forelimbs){
+                assert.equal(arm.digits,2);
+                const wrist=r.bones[arm.bones[2]].getWorldPosition(new THREE.Vector3());
+                const shoulder=r.bones[arm.bones[0]].getWorldPosition(new THREE.Vector3());
+                assert.ok(Math.abs(wrist.z)>Math.abs(shoulder.z)+.20,'wrist must extend past shoulder');
+                assert.ok(arm.to-arm.from>150,'forelimb must have a weighted skin and claws');
+            }
+        }
+        if(s.id===7){
+            const crest=r.features.crest;assert.equal(crest.kind,'swept tubular cranial crest');
+            let minx=Infinity,maxx=-Infinity,miny=Infinity,maxy=-Infinity;
+            for(let i=crest.from;i<crest.to;i++){minx=Math.min(minx,a.getX(i));maxx=Math.max(maxx,a.getX(i));miny=Math.min(miny,a.getY(i));maxy=Math.max(maxy,a.getY(i));}
+            assert.ok(maxx-minx>1.5*(maxy-miny),'crest should sweep backwards, not form a vertical horn');
+        }
+        if(s.id===4){
+            const lid=r.bones.find(b=>b.name==='upper eyelid 1');
+            assert.ok(lid);
+            const p={x:0,y:0,z:0,yaw:0,phase:0,stride:0,moving:0,restBlend:0,action:'alert'};
+            let max=0;for(let t=0;t<8;t+=.025){r.animate(p,'Adult',t);max=Math.max(max,lid.scale.y);}
+            assert.ok(max>2.5,'eyelids never visibly blink');
+        }
+        r.dispose();
+    }
+    assert.equal(sculpted,63);assert.equal(headViews,68);
+});
+test('Spinosaurus traverses a continuous dry-bank / shallow / swim loop with skin clearance, planted/water gait, surface wake and clear cameras',()=>{
+    const R=run('CreatureRigs'),H=run('Habitat3D'),B=run('CreatureBehavior'),a={id:17,health:100,hunger:70,stress:0},r=R.create(THREE,17),world=H.createScene(THREE,6,'Paddock Beta','medium');
+    const wake=H.createCoastalWake(THREE,world.scene),seen=new Set();let frames=0,water=0,land=0,prev=null;
+    try{
+        const terrain=world.scene.getObjectByName('PBR terrain'),surface=world.scene.getObjectByName('PBR water');
+        assert.equal(surface.position.y,B.waterline);assert.ok(H.groundHeight(6,-20,3)>B.waterline);assert.ok(H.groundHeight(6,3,3)<-4);
+        assert.ok(terrain.geometry.attributes.position.array.every(Number.isFinite));
+        for(const stage of ['Adult','Juvenile']){
+            prev=null;
+            for(let t=0;t<88;t+=2){
+                const p=H.specimenPose(a,'spinosaurus',6,t,'Carnivore');
+                assert.equal(p.amphibious,true);assert.ok(p.swimBlend>=0&&p.swimBlend<=1&&p.waterDepth>=0);
+                if(prev){assert.ok(Math.hypot(p.x-prev.x,p.z-prev.z)<2.1);assert.ok(Math.abs(p.y-prev.y)<1.7);assert.ok(Math.abs(p.swimBlend-prev.swimBlend)<.91);}
+                prev=p;seen.add(p.action);
+                r.animate(p,stage,t);r.mesh.skeleton.update();H.updateCoastalWake(wake,p,t,r.group.scale.x);
+                if(p.swimBlend>.99){
+                    water++;assert.equal(p.action,'swim');assert.ok(wake.visible);assert.ok(r.contactFeet.every(f=>r.bones[f.bone].getWorldPosition(new THREE.Vector3()).y>H.groundHeight(6,p.x,p.z)-.1));
+                    const hip=r.bones.find(b=>b.name==='hind 1 upper');assert.ok(hip.rotation.z<-.36,'swim must use folded hind-leg stroke');
+                }else if(p.swimBlend===0&&p.waterDepth===0){
+                    land++;assert.equal(p.action,'walk');assert.equal(wake.visible,false);
+                }
+                const focus={pose:p,...r.frame(stage,p),rigged:true},camera=H.resolveSpecimenCamera(THREE,world,focus,p.yaw+.57,1,'tracking');
+                assert.equal(camera.score,5,stage+' coastal view '+t);
+                const cam=new THREE.PerspectiveCamera(48,16/9,.1,150);cam.position.copy(camera.position);cam.lookAt(camera.aim);cam.updateMatrixWorld();
+                for(let i=0;i<r.mesh.geometry.attributes.position.count;i+=17){
+                    const v=r.mesh.getVertexPosition(i,new THREE.Vector3()).applyMatrix4(r.mesh.matrixWorld);
+                    assert.ok(v.y>=H.groundHeight(6,v.x,v.z)-.25,stage+' bank penetration '+t);
+                    v.project(cam);assert.ok(Math.abs(v.x)<1&&Math.abs(v.y)<1,stage+' coastal clip '+t);
+                }
+                frames++;
+            }
+        }
+        assert.deepEqual([...seen].sort(),['swim','wade','walk']);assert.ok(water>20&&land>10);
+        console.log('  '+frames+' amphibious adult/juvenile animated bank and water camera frames.');
+    }finally{H.disposeCoastalWake(world.scene,wake);r.dispose();H.disposeScene(world.scene);}
+});
+test('all 68 articulated species: actual skinned geometry camera checks across stages, activities, and orbit',()=>{
+    const R=run('CreatureRigs'),H=run('Habitat3D'),species=run('baseSpecies'),zones=run('sectorList');let checks=0,limited=0;
+    const worlds=zones.map((z,i)=>H.createScene(THREE,i,'Paddock Alpha','low'));
+    const clipped=[],limitedNames=[];
+    try{
+        for(const s of species){
+            const zone=zones.indexOf(s.zone),w=worlds[zone],r=R.create(THREE,s);
+            for(const stage of ['Adult','Juvenile'])for(const t of [0,23,47,91])for(const mode of ['tracking','orbit']){
+                const pose=H.specimenPose({id:s.id,health:100,hunger:80,stress:10},s.type,zone,t,s.diet);
+                r.animate(pose,stage,t);r.mesh.skeleton.update();
+                const focus={pose,...r.frame(stage,pose),rigged:true},preferred=mode==='tracking'?pose.yaw+(focus.flyer?.91:.57):.72+s.id*.17;
+                const result=H.resolveSpecimenCamera(THREE,w,focus,preferred,1,mode);
+                if(result.score<5){limited++;limitedNames.push(s.name+'/'+stage+'/'+t+'/'+mode);}
+                const camera=new THREE.PerspectiveCamera(48,16/9,.1,150);camera.position.copy(result.position);camera.lookAt(result.aim);camera.updateMatrixWorld();
+                let max=0;
+                for(let i=0;i<r.mesh.geometry.attributes.position.count;i+=13){
+                    const p=r.mesh.getVertexPosition(i,new THREE.Vector3()).applyMatrix4(r.mesh.matrixWorld).project(camera);
+                    assert.ok([p.x,p.y,p.z].every(Number.isFinite));max=Math.max(max,Math.abs(p.x),Math.abs(p.y));
+                }
+                if(max>=1.0)clipped.push(s.name+'/'+stage+'/'+t+'/'+mode+' '+max.toFixed(2));checks++;
+            }
+            r.dispose();
+        }
+    }finally{worlds.forEach(w=>H.disposeScene(w.scene));}
+    assert.equal(checks,1088);
+    console.log(`  ${checks} deformed-mesh views; ${limited} limited views; ${clipped.length} clipping cases.`);
+    if(limited)console.log('  Limited: '+limitedNames.slice(0,12).join(', '));
+    assert.equal(clipped.length,0,clipped.slice(0,15).join(', '));assert.equal(limited,0,limitedNames.slice(0,15).join(', '));
+});
+test('live skeletal feed, skeleton overlay, artwork toggle, all collection families, hybrid inheritance and resource disposal',()=>{
+    let scene;
+    class Renderer{constructor(){this.shadowMap={};this.renderLists={dispose(){}};}setPixelRatio(){}setSize(){}render(s){scene=s;}}
+    const f=fixture(new Map(),{THREE:{...THREE,WebGLRenderer:Renderer}});
+    f.ids.opticRenderMode.value='3d';f.ids.habitatCreatureMode.value='rigged';f.ids.habitatShowSkeleton.checked=true;
+    f.run('Habitat3D.draw(activeAnimal(),10)');assert.match(f.ids.habitatRendererStatus.textContent,/SKELETAL 3D/);
+    let mesh,helper;scene.traverse(o=>{if(o.isSkinnedMesh)mesh=o;if(o.isSkeletonHelper)helper=o;});assert.ok(mesh&&mesh.parent.visible&&helper.visible);
+    let disposed=0;mesh.geometry.addEventListener('dispose',()=>disposed++);
+    f.ids.habitatCreatureMode.value='artwork';f.run('Habitat3D.draw(activeAnimal(),20)');assert.equal(mesh.parent.visible,false);assert.equal(helper.visible,false);
+    assert.doesNotMatch(f.ids.habitatRendererStatus.textContent,/SKELETAL 3D/);
+    f.ids.habitatCreatureMode.value='rigged';f.run('Habitat3D.draw(activeAnimal(),25)');assert.equal(mesh.parent.visible,true);
+    for(const id of [4,5,12,14,1001,1015,1016,1018]){
+        f.run(`{const s=speciesFor(${id});const a=makeAnimal(s,s.zone,s.paddock,12);animals.push(a);Habitat3D.draw(a,30);}`);
+        assert.match(f.ids.habitatRendererStatus.textContent,/SKELETAL 3D/);
+        let count=0;scene.traverse(o=>{if(o.isSkinnedMesh&&o.parent.visible)count++;});assert.ok(count>=1);
+    }
+    assert.equal(disposed,1);f.run('Habitat3D.unloadHabitat()');
+});
 console.log(`${checks} regression groups passed.`);
 

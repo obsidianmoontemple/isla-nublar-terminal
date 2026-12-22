@@ -605,10 +605,10 @@ test('all 68 species have deterministic bounded autonomous behaviors, without mo
             const p=H.specimenPose(a,s.type,zone,t,s.diet);
             assert.deepEqual(p,H.specimenPose(a,s.type,zone,t,s.diet));
             assert.ok([p.x,p.y,p.z,p.yaw,p.moving,p.stride].every(Number.isFinite));
-            assert.ok(Math.hypot(p.x-3,p.z-3)<9);
+            if(p.amphibious)assert.ok(Math.abs(p.x)<22&&Math.abs(p.z-3)<6);else assert.ok(Math.hypot(p.x-3,p.z-3)<9);
             assert.ok(p.moving>=0&&p.moving<=1);
             actions.add(p.action);
-            if(!p.airborne&&!p.aquatic)assert.ok(Math.abs(p.y-H.groundHeight(zone,p.x,p.z)-.08)<1e-6);
+            if(!p.airborne&&!p.aquatic&&!p.amphibious)assert.ok(Math.abs(p.y-H.groundHeight(zone,p.x,p.z)-.08)<1e-6);
         }
         assert.equal(JSON.stringify(a),before);
     }
@@ -700,7 +700,7 @@ test('land gait solver plants stance feet, lifts swing feet and preserves bounde
                 }
             }
         }
-        for(let t=0;t<80;t+=2){const q=H.specimenPose({id:s.id,health:100,hunger:45,stress:80},s.type,zone,t,s.diet);if(q.action==='run'){runSeen=true;assert.ok(q.runBlend>.64);}assert.ok(Math.hypot(q.x-3,q.z-3)<9);}
+        for(let t=0;t<80;t+=2){const q=H.specimenPose({id:s.id,health:100,hunger:45,stress:80},s.type,zone,t,s.diet);if(q.action==='run'){runSeen=true;assert.ok(q.runBlend>.64);}if(q.amphibious)assert.ok(Math.abs(q.x)<22&&Math.abs(q.z-3)<6);else assert.ok(Math.hypot(q.x-3,q.z-3)<9);}
         r.dispose();
     }
     assert.ok(contacts>350&&runSeen);
@@ -737,7 +737,76 @@ test('anatomical redesign: individual biped profiles, localized feathers, sculpt
         r.dispose();
     }
     assert.equal(bipeds,25);assert.equal(skulls.size,25);assert.equal(bodies.size,25);
-    assert.equal(revised,45);
+    assert.equal(revised,63);
+});
+test('all 68 specimens have weight-derived head inspection; rex forelimbs and parasaur swept crest are visible',()=>{
+    const R=run('CreatureRigs'),species=run('baseSpecies');let sculpted=0,headViews=0;
+    for(const s of species){
+        const r=R.create(THREE,s),a=r.mesh.geometry.attributes.position,head=r.features.headVertices;
+        assert.ok(Array.isArray(head)&&head.length>30&&head.every(i=>i>=0&&i<a.count),s.name);
+        headViews++;if(r.features.skull)sculpted++;
+        if(s.id===4){
+            assert.equal(r.features.forelimbs.length,2);
+            for(const arm of r.features.forelimbs){
+                assert.equal(arm.digits,2);
+                const wrist=r.bones[arm.bones[2]].getWorldPosition(new THREE.Vector3());
+                const shoulder=r.bones[arm.bones[0]].getWorldPosition(new THREE.Vector3());
+                assert.ok(Math.abs(wrist.z)>Math.abs(shoulder.z)+.20,'wrist must extend past shoulder');
+                assert.ok(arm.to-arm.from>150,'forelimb must have a weighted skin and claws');
+            }
+        }
+        if(s.id===7){
+            const crest=r.features.crest;assert.equal(crest.kind,'swept tubular cranial crest');
+            let minx=Infinity,maxx=-Infinity,miny=Infinity,maxy=-Infinity;
+            for(let i=crest.from;i<crest.to;i++){minx=Math.min(minx,a.getX(i));maxx=Math.max(maxx,a.getX(i));miny=Math.min(miny,a.getY(i));maxy=Math.max(maxy,a.getY(i));}
+            assert.ok(maxx-minx>1.5*(maxy-miny),'crest should sweep backwards, not form a vertical horn');
+        }
+        if(s.id===4){
+            const lid=r.bones.find(b=>b.name==='upper eyelid 1');
+            assert.ok(lid);
+            const p={x:0,y:0,z:0,yaw:0,phase:0,stride:0,moving:0,restBlend:0,action:'alert'};
+            let max=0;for(let t=0;t<8;t+=.025){r.animate(p,'Adult',t);max=Math.max(max,lid.scale.y);}
+            assert.ok(max>2.5,'eyelids never visibly blink');
+        }
+        r.dispose();
+    }
+    assert.equal(sculpted,63);assert.equal(headViews,68);
+});
+test('Spinosaurus traverses a continuous dry-bank / shallow / swim loop with skin clearance, planted/water gait, surface wake and clear cameras',()=>{
+    const R=run('CreatureRigs'),H=run('Habitat3D'),B=run('CreatureBehavior'),a={id:17,health:100,hunger:70,stress:0},r=R.create(THREE,17),world=H.createScene(THREE,6,'Paddock Beta','medium');
+    const wake=H.createCoastalWake(THREE,world.scene),seen=new Set();let frames=0,water=0,land=0,prev=null;
+    try{
+        const terrain=world.scene.getObjectByName('PBR terrain'),surface=world.scene.getObjectByName('PBR water');
+        assert.equal(surface.position.y,B.waterline);assert.ok(H.groundHeight(6,-20,3)>B.waterline);assert.ok(H.groundHeight(6,3,3)<-4);
+        assert.ok(terrain.geometry.attributes.position.array.every(Number.isFinite));
+        for(const stage of ['Adult','Juvenile']){
+            prev=null;
+            for(let t=0;t<88;t+=2){
+                const p=H.specimenPose(a,'spinosaurus',6,t,'Carnivore');
+                assert.equal(p.amphibious,true);assert.ok(p.swimBlend>=0&&p.swimBlend<=1&&p.waterDepth>=0);
+                if(prev){assert.ok(Math.hypot(p.x-prev.x,p.z-prev.z)<2.1);assert.ok(Math.abs(p.y-prev.y)<1.7);assert.ok(Math.abs(p.swimBlend-prev.swimBlend)<.91);}
+                prev=p;seen.add(p.action);
+                r.animate(p,stage,t);r.mesh.skeleton.update();H.updateCoastalWake(wake,p,t,r.group.scale.x);
+                if(p.swimBlend>.99){
+                    water++;assert.equal(p.action,'swim');assert.ok(wake.visible);assert.ok(r.contactFeet.every(f=>r.bones[f.bone].getWorldPosition(new THREE.Vector3()).y>H.groundHeight(6,p.x,p.z)-.1));
+                    const hip=r.bones.find(b=>b.name==='hind 1 upper');assert.ok(hip.rotation.z<-.36,'swim must use folded hind-leg stroke');
+                }else if(p.swimBlend===0&&p.waterDepth===0){
+                    land++;assert.equal(p.action,'walk');assert.equal(wake.visible,false);
+                }
+                const focus={pose:p,...r.frame(stage,p),rigged:true},camera=H.resolveSpecimenCamera(THREE,world,focus,p.yaw+.57,1,'tracking');
+                assert.equal(camera.score,5,stage+' coastal view '+t);
+                const cam=new THREE.PerspectiveCamera(48,16/9,.1,150);cam.position.copy(camera.position);cam.lookAt(camera.aim);cam.updateMatrixWorld();
+                for(let i=0;i<r.mesh.geometry.attributes.position.count;i+=17){
+                    const v=r.mesh.getVertexPosition(i,new THREE.Vector3()).applyMatrix4(r.mesh.matrixWorld);
+                    assert.ok(v.y>=H.groundHeight(6,v.x,v.z)-.25,stage+' bank penetration '+t);
+                    v.project(cam);assert.ok(Math.abs(v.x)<1&&Math.abs(v.y)<1,stage+' coastal clip '+t);
+                }
+                frames++;
+            }
+        }
+        assert.deepEqual([...seen].sort(),['swim','wade','walk']);assert.ok(water>20&&land>10);
+        console.log('  '+frames+' amphibious adult/juvenile animated bank and water camera frames.');
+    }finally{H.disposeCoastalWake(world.scene,wake);r.dispose();H.disposeScene(world.scene);}
 });
 test('all 68 articulated species: actual skinned geometry camera checks across stages, activities, and orbit',()=>{
     const R=run('CreatureRigs'),H=run('Habitat3D'),species=run('baseSpecies'),zones=run('sectorList');let checks=0,limited=0;

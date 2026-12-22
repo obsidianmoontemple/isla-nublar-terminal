@@ -1,6 +1,13 @@
-# Isla Nublar Terminal — v9.5.2 The Awakening
+# Isla Nublar Terminal — v9.5.3 The Awakening
 
 Static browser park-management simulation. Open `index.html` through a static HTTP server or GitHub Pages; no build step or backend is required.
+
+## v9.5.3 The Awakening — collection-wide finishing pass
+
+- Restored exposed, weighted two-fingered Tyrannosaurus arms; rebuilt the Parasaurolophus' long swept skin-covered tubular crest. The other short-armed theropod proportions remain distinct.
+- Spinosaurus uses a continuous deterministic coastal circuit in the lagoon: dry walking, shallow wading, swimming with folded hind limbs and tail thrust, and return to the shore. A new western dry bank and smooth ramp in the lagoon share the terrain heightfield, visual skin-clearance checks and camera visibility logic. Surface wakes appear during swimming. The central deep-water habitat and the other seven biomes retain their previous designs. Existing marine species still swim normally.
+- Original independently authored marine, pterosaur, bird and glacial mammal skull profiles extend the sculpted skull system to 63 vertebrates. The four invertebrates receive exoskeletal head/detail improvements; Brachiosaurus retains its reviewed geometry. Every specimen is inspectable by its weighted head vertex selection. Eyelids are articulated and blink on the redesigned heads.
+- Existing species IDs, animal behavior persistence, progression, saves and economy are unchanged. Existing original artwork remains an optional feed. Terrain following and swimming are visual simulations, not physics, and the collection is still an original procedural reconstruction, not a set of scanned or artist-sculpted photoreal models.
 
 ## v9.5.2 The Awakening — anatomical differentiation
 

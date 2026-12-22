@@ -153,12 +153,12 @@ const CreatureRigs=(()=>{
         const bones=[],bind=[],pos=[],col=[],uv=[],si=[],sw=[],faces=[[],[],[],[]],seams=[];
         const primary=new T.Color(c.color),belly=new T.Color(c.belly),accent=new T.Color(c.accent);
         const v=(x,y,z)=>new T.Vector3(x,y,z);
-        const limbs=[],arms=[],paddles=[],wings=[],tails=[],extras=[];
+        const limbs=[],arms=[],paddles=[],wings=[],tails=[],extras=[],lids=[];
         let pelvis=0,spine=0,neck=-1,neck2=-1,head=-1,jaw=-1,swimOffset=0,grounded=true;
         // Body rings are the canonical attachment surface. Features sample
         // the same bind-space positions AND blended weights as the skin.
         let bodyRings=null;
-        const attachments=[],features={feathers:[],sail:[],skull:null};
+        const attachments=[],features={feathers:[],sail:[],skull:null,forelimbs:[],crest:null};
         function bone(name,parent,x,y,z=0){
             const b=new T.Bone(),p=v(x,y,z),i=bones.length;b.name=name;b.position.copy(p);
             if(parent!=null){b.position.sub(bind[parent]);bones[parent].add(b);}
@@ -217,7 +217,9 @@ const CreatureRigs=(()=>{
                     const theta=i/segments*Math.PI*2,d=Math.cos(theta),sin=Math.sin(theta);
                     // Slight asymmetric living tissue variation; never perturb
                     // accessory attachments or pinched tips.
-                    const shape=isSoft?1+.026*(noise(center.x*3.1+d,center.y*2.7+sin,center.z*2.4+c.id*.31)-.5)+.021*Math.sin(theta*3+arc*.78):1;
+                    const shoulder=main&&c.family==='biped'?Math.exp(-(((center.x-.48)/.58)**2))*Math.pow(Math.abs(sin),3)*(.055+.018*Math.cos(theta*2)):0;
+                    const hip=main&&c.family==='biped'?Math.exp(-(((center.x+.62)/.63)**2))*Math.pow(Math.abs(sin),4)*.070:0;
+                    const shape=isSoft?1+.036*(noise(center.x*3.1+d,center.y*2.7+sin,center.z*2.4+c.id*.31)-.5)+.027*Math.sin(theta*3+arc*.78)+shoulder+hip:1;
                     const p=center.clone().addScaledVector(top,d*ry*shape).addScaledVector(side,sin*rz*shape);
                     vertex(p,w.a,w.b,w.t,shade(p,d,color),arc*.58,i/segments);
                     if(i&&j){const x=from+(j-1)*(segments+1)+i-1,y=x+segments+1;faces[mat].push(x,x+1,y,y,x+1,y+1);}
@@ -331,7 +333,7 @@ const CreatureRigs=(()=>{
         // Individually authored upper and lower cranial skins. The mouth seam
         // is a contour, not an oval stuck beneath a generic cylindrical head.
         // Teeth and gums follow the lip profile and deform with the jaw bone.
-        function sculptFace({hx,hh,depth,length,rows,eye=.18,eyeX=.025,beak=false,iris=0xc49a58,slit=false,noseX=.78,jawWidth=.91}){
+        function sculptFace({hx,hh,depth,length,rows,eye=.18,eyeX=.025,beak=false,iris=0xc49a58,slit=false,noseX=.78,jawWidth=.91,showTeeth=!beak,showNostrils=true,mammal=false}){
             const from=pos.length/3,segments=32,steps=9,count=(rows.length-1)*steps;
             const signed=(k,t,j)=>{
                 const a=rows[k][j],b=rows[k+1][j],d=b-a,slope=(x,y)=>x*y>0?2*x*y/(x+y):0;
@@ -353,7 +355,9 @@ const CreatureRigs=(()=>{
                         const theta=k/segments*Math.PI*2,co=Math.cos(theta),sn=Math.sin(theta);
                         const q=co>=0?Math.pow(co,.68):-Math.pow(-co,.75);
                         const width=lower?p.w*jawWidth:p.w;
-                        const z=Math.sign(sn)*Math.pow(Math.abs(sn),.86)*width;
+                        const cheek=Math.exp(-(((f+.11)/.26)**2))*Math.pow(Math.abs(sn),2);
+                        const snoutShape=mammal?1+.09*cheek:1+.035*cheek;
+                        const z=Math.sign(sn)*Math.pow(Math.abs(sn),.86)*width*snoutShape;
                         const y=lower?p.lip-depth*.07+(q>0?q*depth*.055:q*p.mand):p.lip+(q>0?q*(p.top-p.lip):q*depth*.065);
                         const point=v(p.x,y,z);
                         let pigment=shade(point,lower?-.65+.30*q:.35+.65*q);
@@ -385,12 +389,14 @@ const CreatureRigs=(()=>{
                 oval(socket.x,eyeY,z,r*1.18,r*1.02,r*.25,head,0x30261f,1,0,0,-.10,18);
                 oval(socket.x+.008,eyeY,z+side*r*.14,r*.79,r*.74,r*.29,head,iris,2,0,0,0,20);
                 oval(socket.x+.020,eyeY,z+side*r*.33,r*(slit?.25:.43),r*.59,r*.16,head,0x151410,2,0,0,0,18);
-                oval(socket.x-.009,eyeY+r*.65,z+side*r*.07,r*1.25,r*.30,r*.27,head,null,0,0,0,-.09,16);
+                const lid=bone('upper eyelid '+side,head,socket.x-.009,eyeY+r*.65,z+side*r*.07);
+                oval(socket.x-.009,eyeY+r*.65,z+side*r*.07,r*1.25,r*.30,r*.32,lid,null,0,0,0,-.09,16);
+                lids.push({b:lid,r,base:bind[lid].clone().sub(bind[head])});
                 oval(socket.x+.014,eyeY-r*.68,z+side*r*.04,r*1.02,r*.21,r*.21,head,null,0,0,0,.08,14);
             }
             const nostril=sample(noseX),nr=depth*.11;
-            nostrils(nostril.x,nostril.lip+(nostril.top-nostril.lip)*.54,nostril.w*.94,nr,head);
-            if(!beak){
+            if(showNostrils)nostrils(nostril.x,nostril.lip+(nostril.top-nostril.lip)*.54,nostril.w*.94,nr,head);
+            if(showTeeth&&!beak){
                 const teethCount=Math.max(5,Math.min(18,Math.round(length*11)));
                 for(let j=0;j<teethCount;j++){
                     const f=lerp(.12,.94,(j+.35)/teethCount),p=sample(f),r=depth*(.12+.07*Math.sin(Math.PI*j/teethCount));
@@ -484,6 +490,7 @@ const CreatureRigs=(()=>{
             limbs.push({a,k,ank,foot,phase,biped});
         }
         function forearm(side,x,y,z,length,thick,{longClaw=false,feathers=false,tiny=false}={}){
+            const from=pos.length/3;
             const a=bone('arm '+side,spine,x,y,z*side),elbow=bone('elbow '+side,a,x-.13,y-length*.55,z*side*1.2),wrist=bone('wrist '+side,elbow,x+length*.34,y-length*.73,z*side*1.32);
             tube([P(x,y+.06,z*side*.70,thick*.78,thick*.78,spine),P(x,y+.04,z*side,thick,thick,a),P(x-.13,y-length*.55,z*side*1.2,thick*.70,thick*.62,elbow),P(x+length*.34,y-length*.73,z*side*1.32,thick*.45,thick*.38,wrist),P(x+length*.46,y-length*.67,z*side*1.32,.015,.02,wrist)],{segments:13});
             for(let i=0;i<(tiny?2:3);i++){
@@ -498,6 +505,7 @@ const CreatureRigs=(()=>{
                     featherBlade(start,end,.058+span*.04,v(0,.42,side*.9).normalize(),b,'forelimb',i%3*1.4);
                 }
             }
+            features.forelimbs.push({side,from,to:pos.length/3,bones:[a,elbow,wrist],digits:tiny?2:3});
             arms.push({a,elbow,wrist,phase:side*Math.PI*.5});
         }
         function paddle(side,x,y,z,span,width,parent=x<0?pelvis:spine){
@@ -533,7 +541,8 @@ const CreatureRigs=(()=>{
             if(feathered)for(let i=0;i<14;i++){
                 const f=.12+.85*i/13,b=f<.35?a:f<.68?e:w;
                 const zz=side*(z0+span*f),xx=x0-cord*(.55+.28*Math.sin(Math.PI*f)),length=.28+cord*.43*Math.sin(Math.PI*f);
-                oval(xx-.17,y0-.035,zz,length,.045,.13,b,i%3===0?c.accent:c.color,3,0,side*.62,0,10);
+                const start=v(xx+.14,y0-.005,zz-side*.06),end=v(xx-length,y0-.10,zz+side*(.16+.18*f));
+                featherBlade(start,end,.10+.05*f,v(0,1,0),b,'wing',i%3*.95);
             }
             if(insect)for(let i=1;i<5;i++){
                 const f=i/5,b=f<.35?a:f<.68?e:w,zz=side*(z0+span*f);
@@ -622,7 +631,11 @@ const CreatureRigs=(()=>{
             for(const side of [-1,1]){
                 const z=side*bulk*.55*hipWidth;
                 leg('hind '+side,px,hy,z,px+.21,bulk*.46*legWidth,{biped:true,claws:!beak||feature==='scythe',sickle:['raptor','shortwing','cryo','owl'].includes(coat),toeScale});
-                forearm(side,sx,sy,bulk*.48*chest,armLen,Math.max(.072,bulk*.19*legWidth),{longClaw:feature==='scythe',feathers:coat==='bare'?false:coat,tiny:armLen<.45});
+                const shortArm=armLen<.45;
+                // Arm sockets sit on the lateral chest, not inside its loft.
+                // Tyrannosaurs retain short, visible two-fingered forelimbs.
+                const shoulderX=sx+(shortArm?.15:.04),shoulderY=sy-bulk*(shortArm?.28:.10),lateral=bulk*chest*(shortArm?.79:.63);
+                forearm(side,shoulderX,shoulderY,lateral,shortArm?Math.max(armLen,.43):armLen,Math.max(shortArm?.105:.072,bulk*(shortArm?.135:.17)*legWidth),{longClaw:feature==='scythe',feathers:coat==='bare'?false:coat,tiny:shortArm});
             }
             if(coat!=='bare'){
                 // Raptor and ostrich-type integument: no row of feathers
@@ -720,7 +733,20 @@ const CreatureRigs=(()=>{
             ].map((q,i)=>[q[0],q[1]*(cory?1.12:parasaur?.91:.86),q[2],q[3]*(parasaur?.87:cory?.93:1.13),q[4]]);
             const face=sculptFace({hx,hh,depth,length:faceLen,rows,eye:.19,eyeX:.015,beak:true,iris:0xbca06a});
             const crown=face.sample(-.07);
-            if(parasaur)tube([P(crown.x+.08,crown.top-.08,0,.23,.19,head),P(crown.x-.20,crown.top+.43,0,.21,.18,head),P(crown.x-.77,crown.top+.69,0,.16,.14,head),P(crown.x-1.30,crown.top+.53,0,.10,.095,head),P(crown.x-1.63,crown.top+.20,0,.018,.027,head)],{color:0xa97855,segments:20,steps:8});
+            if(parasaur){
+                const from=pos.length/3;
+                // Broad, continuous skin-covered tubular crest with a swept,
+                // gently rounded terminal end — not an upright conical horn.
+                tube([P(crown.x+.20,crown.top-.12,0,.22,.20,head),
+                      P(crown.x+.01,crown.top+.14,0,.27,.21,head),
+                      P(crown.x-.32,crown.top+.40,0,.235,.19,head),
+                      P(crown.x-.70,crown.top+.51,0,.195,.15,head),
+                      P(crown.x-1.05,crown.top+.53,0,.15,.12,head),
+                      P(crown.x-1.37,crown.top+.50,0,.105,.083,head),
+                      P(crown.x-1.48,crown.top+.47,0,.055,.048,head),
+                      P(crown.x-1.52,crown.top+.45,0,.005,.006,head)],{segments:30,steps:9});
+                features.crest={from,to:pos.length/3,kind:'swept tubular cranial crest'};
+            }
             if(cory){
                 const p=face.sample(-.12);
                 oval(p.x-.04,p.top+.17,0,.43,.60,.18,head,0xa66b45,0,0,0,.22,26);
@@ -794,12 +820,11 @@ const CreatureRigs=(()=>{
             rigBody(0,0,[[-1.56,0],[-tailLen*.68,0],[-tailLen*.86,0]]);
             neckHead([1.13,.02],[elas?3.02:1.52,elas?.38:0],[hx,elas?.70:0],[hx+.08,elas?.55:-hsize*.38]);
             const path=[P(-tailLen,0,0,.016,.012,tails[2]),P(-tailLen*.82,0,0,.21,.17,tails[2]),P(-tailLen*.65,0,0,.37,.31,tails[1]),P(-1.56,0,0,.58*bulk,.55*bulk,tails[0]),P(-.58,0,0,bulk,.74*bulk,pelvis),P(.56,0,0,bulk*.94,.75*bulk,spine),P(1.13,.02,0,elas?.34:hsize*.98,elas?.32:hsize*.96,neck)];
-            if(elas)path.push(P(2.22,.17,0,.29,.26,neck),P(3.02,.38,0,.235,.22,neck2),P(4.26,.58,0,.20,.19,neck2),P(hx,.70,0,.28,.25,head),P(nose,.61,0,.048,.10,head));
-            else path.push(P(hx,.02,0,hsize,hsize*.79,head),P(lerp(hx,nose,.56),0,0,hsize*.67,hsize*.62,head),P(nose,-hsize*.13,0,.05,.11,head));
+            if(elas)path.push(P(2.22,.17,0,.29,.26,neck),P(3.02,.38,0,.235,.22,neck2),P(4.26,.58,0,.20,.19,neck2),P(hx-(nose-hx)*.16,.64,0,.21,.21,head),P(hx+(nose-hx)*.04,.63,0,.025,.025,head));
+            else path.push(P(hx-(nose-hx)*.13,0,0,hsize*.69,hsize*.70,head),P(hx+(nose-hx)*.04,-hsize*.07,0,.035,.035,head));
             tube(path,{segments:26,steps:8});
-            oval(lerp(hx,nose,.53),(elas?.55:0)-hsize*.40,0,(nose-hx)*.55,hsize*.26,hsize*.61,jaw,c.belly,0,0,0,-.06,18);
-            eyePair(hx+.10,elas?.77:hsize*.27,hsize*.71,hsize*.17,head,0xb9a275,true);
-            if(!hel)teeth(hx+.13,nose-.12,(elas?.55:0)-hsize*.29,hsize*.51,elas?5:9,head,elas?.045:dunk?.12:.09);
+            const face=sculptFace({hx,hh:elas?.70:0,depth:hsize,length:nose-hx,rows:c.cranial,eye:ich?.28:elas?.23:dunk?.14:.17,eyeX:-.07,slit:!ich,iris:ich?0xb89a54:0x9a8058,showTeeth:!hel&&!dunk,showNostrils:!hel&&!dunk,noseX:elas?.62:.72});
+            const facialEnd=pos.length/3;
             if(!elas&&!plio){
                 const x=-tailLen*.84,b=tails[2],span=ich?1.23:hel?1.32:dunk?.9:.94;
                 plate([[x+.18,.11,0],[x+.02,span*.72,0],[x-.57,span,0],[x-.28,.0,0],[x-.66,-span*.80,0],[x-.34,-span*.62,0],[x+.20,-.06,0]],b,c.accent,.075,0);
@@ -815,6 +840,11 @@ const CreatureRigs=(()=>{
                 for(const side of [-1,1])spike([hx+.35,-.31,side*.36],[hx+.71,-.60,side*.31],.16,jaw,0xb49f80);
             }
             if(hel){
+                const sideWidth=bulk*.68;
+                for(const side of [-1,1])for(let g=0;g<5;g++){
+                    const gx=.91-g*.115,gy=.07+g*.01,z=side*sideWidth;
+                    tube([P(gx,gy+.25,z*.83,.013,.012,spine),P(gx-.075,gy,z,.014,.013,spine),P(gx-.035,gy-.25,z*.88,.009,.009,spine)],{color:0x374a50,mat:1,segments:8,steps:4});
+                }
                 // Distinct jaw whorl approximation: many points follow a
                 // spiral, attach to the lower jaw, and open with it.
                 const rings=1.24;
@@ -832,15 +862,17 @@ const CreatureRigs=(()=>{
             const tailLen=rham?2.47:arche?2.03:arg?1.46:1.32;
             rigBody(0,.03,[[-.98,0],[-Math.max(1.16,tailLen*.68),-.04],[-Math.max(1.37,tailLen*.89),-.08]]);
             neckHead([.82,.16],[hx-.21,neckH-.07],[hx,neckH],[hx+.10,neckH-.15]);
-            tube([P(-tailLen,-.12,0,.018,.025,tails[2]),P(-1.10,-.04,0,.20,.24,tails[0]),P(-.58,0,0,bulk*.91,bulk*.83,pelvis),P(.56,.05,0,bulk,bulk*.77,spine),P(.82,.17,0,bulk*.50,bulk*.51,neck),P(hx-.21,neckH-.05,0,.24,.23,neck2),P(hx,neckH,0,dim?.35:.27,dim?.30:.23,head),P(nose,neckH-.1,0,.04,.055,head)],{segments:22,steps:7});
-            oval(lerp(hx,nose,.59),neckH-.18,0,(nose-hx)*.53,.095,.13,jaw,bird?0x6f6049:c.accent,1,0,0,-.045);
-            eyePair(hx+.03,neckH+.10,dim?.265:.21,.072,head,0xbfa16a);
-            if(ptera||quetz)plate([[hx-.11,neckH+.21,0],[hx-.49,neckH+.75,0],[hx-.98,neckH+.64,0],[hx-.42,neckH+.16,0]],head,c.accent,.09,0);
-            if(dim||rham||c.variant==='cearadactylus')teeth(hx+.10,nose-.07,neckH-.13,.12,6,head,.05);
+            tube([P(-tailLen,-.12,0,.018,.025,tails[2]),P(-1.10,-.04,0,.20,.24,tails[0]),P(-.58,0,0,bulk*.91,bulk*.83,pelvis),P(.56,.05,0,bulk,bulk*.77,spine),P(.82,.17,0,bulk*.50,bulk*.51,neck),P(hx-.21,neckH-.05,0,.24,.23,neck2),P(hx-(nose-hx)*.12,neckH-.03,0,dim?.23:.19,dim?.21:.17,head),P(hx+(nose-hx)*.035,neckH-.055,0,.018,.023,head)],{segments:22,steps:7});
+            const depth=dim?.34:arg?.32:quetz?.27:arche?.22:.25;
+            const face=sculptFace({hx,hh:neckH,depth,length:nose-hx,rows:c.cranial,eye:dim?.24:arg?.19:.24,eyeX:0,beak:ptera||quetz||arg,iris:arg?0xd7a858:0xc6a56c,showTeeth:dim||rham||arche||c.variant==='cearadactylus'});
+            // Pteranodon's swept blade and Quetzalcoatlus' compact crest do
+            // not share the same triangular silhouette.
+            if(ptera)tube([P(hx-.08,neckH+.15,0,.15,.105,head),P(hx-.29,neckH+.39,0,.18,.075,head),P(hx-.63,neckH+.63,0,.125,.045,head),P(hx-.98,neckH+.80,0,.009,.008,head)],{segments:22,steps:8});
+            if(quetz)tube([P(hx-.02,neckH+.16,0,.13,.105,head),P(hx-.19,neckH+.38,0,.15,.079,head),P(hx-.43,neckH+.47,0,.009,.008,head)],{segments:20,steps:8});
             if(rham)plate([[-tailLen+.43,-.09,0],[-tailLen+.10,.22,0],[-tailLen-.08,-.10,0],[-tailLen+.10,-.36,0]],tails[2],c.accent,.035,0);
             if(bird){
-                for(let i=0;i<7;i++)oval(-tailLen+.30,-.09,(i-3)*.10,.43,.04,.09,tails[1],i%2?c.color:c.accent,3,0,(i-3)*.15,0,10);
-                if(arg)oval(nose-.07,neckH-.17,0,.18,.12,.12,jaw,0x89744c,1);
+                for(let i=0;i<9;i++){const z=(i-4)*.075;featherBlade(v(-tailLen+.55,-.085,z*.45),v(-tailLen-(arche?.20:.43),-.14,z*1.8),.095,v(0,1,0),tails[1],'tail',i%3*.85);}
+                
             }
             for(const side of [-1,1]){
                 wing(side,span,quetz?1.31:arg?1.56:arche?.95:1.11,bird);
@@ -856,7 +888,15 @@ const CreatureRigs=(()=>{
             const tl=cat?1.76:sloth?2.58:deer?1.51:mammoth?1.85:1.62;
             rigBody(hy,sy,[[-1.43,hy-.15],[-Math.max(1.54,tl*.78),hy-.38],[-Math.max(1.65,tl*.95),hy-.62]]);
             neckHead([.97,sy+.17],[hx-.28,hh-.17],[hx,hh],[hx+.15,hh-hs*.48]);
-            tube([P(-tl,hy-.69,0,.018,.022,tails[2]),P(-1.48,hy-.21,0,sloth?.33:.15,sloth?.33:.15,tails[0]),P(-.58,hy+.1,0,bulk*.88,bulk*.76,pelvis),P(.56,sy+.01,0,bulk,bulk*.80,spine),P(.97,sy+.17,0,bulk*.61,bulk*.52,neck),P(hx-.28,hh-.17,0,hs*.78,hs*.72,neck2),P(hx,hh,0,hs,hs*.84,head),P(hx+(mammoth?.20:rhino?.63:cat?.42:sloth?.39:.54),hh-hs*.28,0,hs*.38,hs*.51,head)],{segments:26,steps:7});
+            tube([P(-tl,hy-.69,0,.018,.022,tails[2]),P(-1.48,hy-.21,0,sloth?.33:.15,sloth?.33:.15,tails[0]),P(-.58,hy+.1,0,bulk*.88,bulk*.76,pelvis),P(.56,sy+.01,0,bulk,bulk*.80,spine),P(.97,sy+.17,0,bulk*.61,bulk*.52,neck),P(hx-.28,hh-.17,0,hs*.78,hs*.72,neck2),P(hx-.10,hh-.02,0,hs*.67,hs*.62,head),P(hx+.045,hh-hs*.18,0,.035,.035,head)],{segments:26,steps:7});
+            const ml=mammoth?.48:rhino?.78:cat?.55:sloth?.58:.74;
+            const face=sculptFace({hx,hh,depth:hs,length:ml,rows:c.cranial,eye:cat?.21:deer?.24:.15,eyeX:cat?.21:-.04,iris:cat?0xcaa450:deer?0x93682d:0x62472d,mammal:true,showTeeth:false,showNostrils:false});
+            const nose=face.sample(.94);
+            if(!mammoth){
+                const color=cat?0x46322b:deer?0x332b26:0x5b4c40;
+                oval(nose.x+.035,nose.lip+(nose.top-nose.lip)*.54,0,hs*.13,hs*.13,nose.w*.90,head,color,1,0,0,-.12,20);
+                nostrils(nose.x+.028,nose.lip+(nose.top-nose.lip)*.54,nose.w*.83,hs*.105,head);
+            }
             for(const side of [-1,1]){
                 const z=side*bulk*.57,r=mammoth?.48:rhino?.40:cat?.28:sloth?.55:.23;
                 leg('rear '+side,-.81,hy,z,-.87,r,{claws:cat||sloth,hoof:deer});leg('front '+side,.82,sy,z,.93,r*.92,{claws:cat||sloth,hoof:deer});
@@ -864,8 +904,7 @@ const CreatureRigs=(()=>{
                 oval(hx-.16,hh+hs*(mammoth?.23:.51),side*hs*(mammoth?1.0:.70),mammoth?.24:.13,mammoth?.33:.25,mammoth?.11:.10,e,c.accent,0,side*.13,0,-.21,14);
                 extras.push({b:e,type:'ear',side});
             }
-            oval(hx+.32,hh-hs*.45,0,hs*.54,hs*.23,hs*.45,jaw,c.belly,0);
-            eyePair(hx+.10,hh+hs*.18,hs*.75,hs*.17,head,cat?0xba8b39:0x6d4b26);
+
             if(mammoth){
                 const trunk=bone('trunk base',head,hx+.28,hh-.16,0),mid=bone('trunk mid',trunk,hx+.52,hh-.97,0),tip=bone('trunk tip',mid,hx+.60,hh-1.91,0);
                 tube([P(hx+.24,hh-.10,0,.25,.25,trunk),P(hx+.48,hh-.68,0,.21,.20,trunk),P(hx+.52,hh-.97,0,.17,.17,mid),P(hx+.60,hh-1.73,0,.13,.13,tip),P(hx+.82,hh-1.99,0,.084,.09,tip)],{segments:22,steps:8});
@@ -873,7 +912,14 @@ const CreatureRigs=(()=>{
                 extras.push({b:trunk,type:'trunk',side:1},{b:mid,type:'trunk',side:-1},{b:tip,type:'trunk',side:1});
             }
             if(rhino){spike([hx+.44,hh+.02,0],[hx+1.05,hh+.83,0],.19,head,0x8c806c,.13);spike([hx+.06,hh+.31,0],[hx+.26,hh+.77,0],.13,head,0x887866,.10);}
-            if(cat)for(const side of [-1,1])spike([hx+.37,hh-.17,side*.24],[hx+.36,hh-.71,side*.24],.105,head,0xd3c1a6,-.1);
+            if(cat)for(const side of [-1,1]){
+                spike([hx+.37,hh-.17,side*.24],[hx+.36,hh-.71,side*.24],.105,head,0xd3c1a6,-.1);
+                for(let i=0;i<5;i++){
+                    const q=face.sample(.71+i*.03),start=v(q.x,q.lip+.04-i*.014,side*q.w*.87);
+                    const end=start.clone().add(v(-.09-i*.025,-.08+i*.03,side*(.19+i*.025)));
+                    tube([P(start.x,start.y,start.z,.009,.009,head),P(end.x,end.y,end.z,.002,.002,head)],{segments:6,steps:3,color:0xc8b591,mat:1});
+                }
+            }
             if(deer)for(const side of [-1,1]){
                 const az=side*.29;
                 tube([P(hx-.05,hh+.24,az,.095,.09,head),P(hx-.17,hh+.77,side*.59,.073,.068,head),P(hx-.38,hh+1.02,side*1.02,.055,.05,head),P(hx-.74,hh+1.15,side*1.35,.012,.012,head)],{color:0xb6a18a,mat:1,segments:10});
@@ -909,6 +955,17 @@ const CreatureRigs=(()=>{
             for(const side of [-1,1]){
                 const z=side*(dragon?.24:.25);
                 oval(1.21,cy+.14,z,dragon?.17:.087,dragon?.19:.09,.13,head,dragon?0x746a38:0x25201b,2,0,0,0,14);
+                if(dragon){
+                    for(let j=0;j<5;j++)for(let k=0;k<5;k++){
+                        const a=(j-2)*.34,b=(k-2)*.31;
+                        oval(1.22+.145*Math.sin(a)*Math.cos(b),cy+.14+.17*Math.sin(b),z+side*.125*Math.cos(a)*Math.cos(b),.027,.028,.022,head,(j+k)%3===0?0x9b8c52:0x625c38,2,0,0,0,8);
+                    }
+                }
+                if(mill){
+                    const a=bone('antenna '+side,head,1.32,cy+.16,side*.18),b=bone('antenna tip '+side,a,1.55,cy+.31,side*.30);
+                    tube([P(1.32,cy+.16,side*.18,.035,.035,a),P(1.55,cy+.31,side*.30,.022,.020,b),P(1.88,cy+.38,side*.42,.008,.008,b)],{segments:8,steps:6,color:c.accent});
+                    extras.push({b:a,type:'antenna',side});
+                }
                 spike([1.33,cy+.05,z*.85],[1.52,cy+.015,z*.72],.048,jaw,0x6b5842);
             }
             function jointLeg(label,parent,x,y,side,z,span,phase,paddleLeg=false){
@@ -957,19 +1014,35 @@ const CreatureRigs=(()=>{
         geo.computeBoundingBox();
         const box=geo.boundingBox,skinMaps=textures(T,c.surface),releaseArt=addArtworkDetail(c,skinMaps);
         const materials=[
-            new T.MeshStandardMaterial({vertexColors:true,...skinMaps,normalScale:new T.Vector2(.72,.72),roughness:c.surface==='marine'?.62:.93,metalness:0,side:T.DoubleSide}),
+            new T.MeshStandardMaterial({vertexColors:true,...skinMaps,normalScale:new T.Vector2(.83,.83),roughness:c.surface==='marine'?.54:c.surface==='chitin'?.65:c.surface==='scale'?.86:.93,metalness:0,side:T.DoubleSide}),
             new T.MeshStandardMaterial({vertexColors:true,roughness:.76,metalness:0,side:T.DoubleSide,normalMap:skinMaps.normalMap,normalScale:new T.Vector2(.22,.22)}),
             new T.MeshStandardMaterial({vertexColors:true,roughness:.25,metalness:0,side:T.DoubleSide,envMapIntensity:1.2}),
             new T.MeshStandardMaterial({vertexColors:true,map:skinMaps.map,normalMap:skinMaps.normalMap,normalScale:new T.Vector2(.48,.48),roughness:c.variant==='meganeura'?.4:.94,metalness:0,side:T.DoubleSide,transparent:c.variant==='meganeura',opacity:c.variant==='meganeura'?.83:1,depthWrite:c.variant!=='meganeura'})
         ];
+        const headBones=new Set();
+        bones[head]?.traverse(b=>{const index=bones.indexOf(b);if(index>=0)headBones.add(index);});
+        features.headVertices=[];
+        for(let i=0;i<pos.length/3;i++)if((sw[i*4]>.55&&headBones.has(si[i*4]))||(sw[i*4+1]>.55&&headBones.has(si[i*4+1])))features.headVertices.push(i);
+        // Ensure skull ranges remain useful to geometry tests; actual close-ups
+        // use the weight-derived selection, not a range spanning fins/legs.
+        if(features.skull&&!(features.headEnd>=features.skull.to))features.headEnd=features.skull.to;
         const mesh=new T.SkinnedMesh(geo,materials);mesh.name=c.name+' weighted skin';mesh.add(bones[0]);mesh.bind(new T.Skeleton(bones));mesh.normalizeSkinWeights();mesh.frustumCulled=false;mesh.castShadow=true;mesh.receiveShadow=true;root.add(mesh);
         const canFly=c.family==='pterosaur'||c.family==='bird'||c.variant==='meganeura',isMarine=c.family==='marine'||c.variant==='eurypterus',crawler=c.family==='arthropod'&&!canFly;
         const scale=stage=>maturity(stage)*c.size;
         const width=2*Math.max(Math.abs(box.min.x),Math.abs(box.max.x))+(c.family==='sauropod'?2.0:.55);
         const depth=Math.max(2*Math.max(-box.min.z,box.max.z)+.42,width*(isMarine?.42:.20));
         const maxY=Math.max(box.max.y+.42,canFly?depth*.35:0),minY=Math.min(box.min.y-.22,canFly?-depth*.39:0);
+        function swimAmount(pose){return clamp(pose.swimBlend??(pose.aquatic?1:0));}
+        function immersion(pose,size){
+            if(!swimOffset)return 0;
+            const desired=swimOffset*size*swimAmount(pose);
+            return pose.amphibious?Math.min(desired,Math.max(0,pose.y-pose.bed-.08)):desired;
+        }
+        let lastPose=null,coastalLift=0,coastalPitch=0;
         function frame(stage,pose={}){
-            const s=scale(stage),floor=minY-(pose.aquatic&&swimOffset?swimOffset:0),ceil=maxY-(pose.aquatic&&swimOffset?swimOffset:0);
+            const s=scale(stage),lift=pose===lastPose?coastalLift:0,pitch=pose===lastPose?coastalPitch:0;
+            const offset=(immersion(pose,s)-lift)/s,pitchPadding=Math.abs(Math.sin(pitch))*width*.40;
+            const floor=minY-offset-pitchPadding,ceil=maxY-offset+pitchPadding;
             return {width:width*s,depth:depth*s,height:(ceil-floor)*s,anchor:-floor/(ceil-floor),flyer:canFly};
         }
         function setTrait(trait){materials[0].emissive.set(trait==='Bioluminescent Chromatophores'?0x126f55:0x000000);materials[0].emissiveIntensity=.45;}
@@ -1004,10 +1077,19 @@ const CreatureRigs=(()=>{
         }
         function animate(pose,stage,t){
             const size=scale(stage),move=pose.moving??0,rest=pose.restBlend??0,phase=t+(pose.phase??0),wave=pose.stride??0;
-            const swimming=pose.aquatic&&(isMarine||swimOffset>0),run=pose.runBlend??(pose.action==='run'?.8:0);
-            const articulatedWalk=grounded&&!swimming&&!crawler&&limbs.length>0;
-            const bob=articulatedWalk?Math.sin(wave*2)*move*(.035+.04*run):0;
-            root.position.set(pose.x,pose.y-(swimming?swimOffset*size:0)+bob*size,pose.z);root.rotation.set(0,pose.yaw||0,0);root.scale.setScalar(size);
+            const swim=swimAmount(pose)*(isMarine||swimOffset>0?1:0),swimming=swim>.005,run=pose.runBlend??(pose.action==='run'?.8:0);
+            const articulatedWalk=grounded&&swim<.999&&!crawler&&limbs.length>0;
+            const bob=articulatedWalk?Math.sin(wave*2)*move*(.035+.04*run)*(1-swim):0;
+            lastPose=pose;coastalLift=0;coastalPitch=0;
+            if(pose.amphibious&&swimOffset>0&&typeof pose.groundHeight==='function'){
+                const r=2.2*size,cos=Math.cos(pose.yaw),sin=Math.sin(pose.yaw);
+                const f=pose.groundHeight(6,pose.x+r*cos,pose.z-r*sin),b=pose.groundHeight(6,pose.x-r*cos,pose.z+r*sin);
+                // Nose follows the bank on entry/exit, then returns to near
+                // level in the deep channel. The same pitch expands framing.
+                const blend=clamp(1-Math.max(0,pose.waterDepth-2.2)/4.0);
+                coastalPitch=clamp(Math.atan2(f-b,2*r)*blend,-.55,.55);
+            }
+            root.position.set(pose.x,pose.y-immersion(pose,size)+bob*size,pose.z);root.rotation.set(0,pose.yaw||0,coastalPitch);root.scale.setScalar(size);
             for(const b of bones)b.rotation.set(0,0,0);
             if(neck>=0&&neck!==head){
                 bones[neck].rotation.z=Math.sin(phase*1.2)*.027;
@@ -1021,16 +1103,33 @@ const CreatureRigs=(()=>{
             for(let i=0;i<tails.length;i++){
                 const b=bones[tails[i]],a=swimming?phase*2.5:wave;
                 if(crawler){b.rotation.y=Math.sin((swimming?phase*2.4:wave)-i*.65)*(c.variant==='scorpion'?.026:.035)*(swimming?1:.35+.65*move);if(c.variant==='scorpion'&&i>=6)b.rotation.z=Math.sin(phase*1.1-i*.5)*.032;}
-                else b.rotation.y=Math.sin(a-i*.74)*(.095+Math.min(i,3)*.039)*(swimming?1.65:.25+.75*move);
+                else b.rotation.y=(.095+Math.min(i,3)*.039)*lerp(Math.sin(wave-i*.74)*(.25+.75*move),Math.sin(phase*2.5-i*.74)*1.65,swim);
             }
-            if(swimming)bones[spine].rotation.y=Math.sin(phase*2.4)*.053;
+            if(swimming)bones[spine].rotation.y=Math.sin(phase*2.4)*.053*swim;
             // Small breathing pulse at the torso; avoid scaling bones, which
             // would move all attached feet away from terrain.
             if(!articulatedWalk&&!swimming&&!wings.length)bones[spine].rotation.z=Math.sin(phase*.85)*.009;
             for(const l of limbs){
                 const a=(swimming?phase*2.5:wave)+l.phase,m=swimming?.87:move;
                 if(l.arthro){bones[l.a].rotation.y=Math.sin(a)*m*.27;bones[l.k].rotation.x=l.side*Math.max(0,Math.cos(a))*m*.34;bones[l.ank].rotation.y=-Math.sin(a)*m*.18;}
-                else if(articulatedWalk)plantLeg(l,pose,size,wave,move,run,bob);
+                else if(articulatedWalk){
+                    plantLeg(l,pose,size,wave,move*(1-swim),run,bob);
+                    if(swimOffset>0&&swim>0){
+                        // The feet fold back and sweep gently as buoyancy takes
+                        // over; they do not continue a land walking cycle.
+                        const stroke=Math.sin(phase*1.85+l.phase);
+                        bones[l.a].rotation.z=lerp(bones[l.a].rotation.z,-.53+.12*stroke,swim);
+                        bones[l.k].rotation.z=lerp(bones[l.k].rotation.z,.87-.14*stroke,swim);
+                        bones[l.ank].rotation.z=lerp(bones[l.ank].rotation.z,-.47,swim);
+                        bones[l.foot].rotation.z=lerp(bones[l.foot].rotation.z,.18,swim);
+                    }
+                }
+                else if(swimOffset>0&&swimming&&!isMarine){
+                    const stroke=Math.sin(phase*1.85+l.phase);
+                    bones[l.a].rotation.z=-.53+.12*stroke;
+                    bones[l.k].rotation.z=.87-.14*stroke;
+                    bones[l.ank].rotation.z=-.47;bones[l.foot].rotation.z=.18;
+                }
                 else{
                     bones[l.a].rotation.z=Math.sin(a)*m*(l.biped?.36:.23);
                     bones[l.k].rotation.z=-Math.max(0,Math.cos(a))*m*(l.biped?.40:.26);
@@ -1039,7 +1138,7 @@ const CreatureRigs=(()=>{
                 }
             }
             for(const l of arms){
-                bones[l.a].rotation.z=Math.sin((swimming?phase*2.1:wave)+l.phase)*move*.15+rest*.055*Math.sin(phase);
+                bones[l.a].rotation.z=lerp(Math.sin(wave+l.phase)*move*.15+rest*.055*Math.sin(phase),swimOffset>0?-.27+Math.sin(phase*1.65+l.phase)*.12:Math.sin(phase*2.1+l.phase)*move*.15,swim);
                 bones[l.elbow].rotation.z=Math.sin(phase*1.13+l.phase)*.085; bones[l.wrist].rotation.y=Math.sin(phase*1.4+l.phase)*.075;
             }
             for(const l of paddles){
@@ -1059,11 +1158,29 @@ const CreatureRigs=(()=>{
                 }
                 root.rotation.x=Math.sin(phase*.61)*.07;
             }
+            // Slow autonomous, species-seeded blink; lids are independently
+            // weighted to the head and close over the iris rather than
+            // swapping a sprite or blinking the entire mesh.
+            const blinkCycle=4.8+(c.id%9)*.31,blinkPhase=((phase+c.id*.079)%blinkCycle+blinkCycle)%blinkCycle;
+            const blink=blinkPhase<.24?Math.sin(Math.PI*blinkPhase/.24)**2:0;
+            for(const l of lids){const b=bones[l.b];b.position.copy(l.base);b.position.y-=l.r*.47*blink;b.scale.set(1,1+2.0*blink,1+.16*blink);}
             for(const x of extras){
                 if(x.type==='trunk'){bones[x.b].rotation.y=Math.sin(phase*.91+x.side)*.12;bones[x.b].rotation.z=(pose.action==='graze'?rest*.12:0)+Math.sin(phase*.63+x.side)*.075;}
                 else bones[x.b].rotation.y=x.side*Math.sin(phase*1.6)*.045;
             }
             root.updateMatrixWorld(true);
+            if(pose.amphibious&&swimOffset>0&&typeof pose.groundHeight==='function'){
+                // Check actual posed skin against the bank along the elongated
+                // animal. Only this amphibious species pays for sampled
+                // clearance; the ordinary visual gaits remain unchanged.
+                mesh.skeleton.update();const pt=v(0,0,0);let clearance=Infinity;
+                for(let i=0;i<geo.attributes.position.count;i+=13){
+                    mesh.getVertexPosition(i,pt).applyMatrix4(mesh.matrixWorld);
+                    clearance=Math.min(clearance,pt.y-pose.groundHeight(6,pt.x,pt.z));
+                }
+                coastalLift=Math.max(0,.025-clearance);
+                if(coastalLift){root.position.y+=coastalLift;root.updateMatrixWorld(true);}
+            }
             // Mild stance compensation: keep the lowest foot at its bind height.
             // Full per-foot IK/terrain collision remains future work.
             if(grounded&&!swimming&&!articulatedWalk&&limbs.length){
@@ -1083,6 +1200,11 @@ const CreatureRigs=(()=>{
             // This exact contour loft and art-referenced palette was reviewed in
             // the standalone preview. Keep it intact.
             rig.group.name=c.name+' · refined skeletal model';rig.profile=c;
+            const b=rig.mesh.skeleton.bones,headSet=new Set(),h=b.find(x=>/head/i.test(x.name));
+            h?.traverse(x=>{const i=b.indexOf(x);if(i>=0)headSet.add(i);});
+            const si=rig.mesh.geometry.attributes.skinIndex,sw=rig.mesh.geometry.attributes.skinWeight;
+            rig.features={headVertices:[]};
+            for(let i=0;i<si.count;i++)if((sw.getX(i)>.55&&headSet.has(si.getX(i)))||(sw.getY(i)>.55&&headSet.has(si.getY(i))))rig.features.headVertices.push(i);
             rig.frame=stage=>({width:11.4*maturity(stage),height:7.7*maturity(stage),depth:4.1*maturity(stage),anchor:.035,flyer:false});
             rig.setTrait=trait=>{rig.mesh.material.emissive.set(trait==='Bioluminescent Chromatophores'?0x126f55:0x000000);rig.mesh.material.emissiveIntensity=.45;};
             const release=addArtworkDetail(c,rig.mesh.material),dispose=rig.dispose;

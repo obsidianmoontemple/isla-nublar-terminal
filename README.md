@@ -1,6 +1,15 @@
-# Isla Nublar Terminal — v9.5 The Awakening
+# Isla Nublar Terminal — v9.5.1 The Awakening
 
 Static browser park-management simulation. Open `index.html` through a static HTTP server or GitHub Pages; no build step or backend is required.
+
+## v9.5.1 The Awakening — creature refinement
+
+- The full 68-species rig catalog remains intact, with all original IDs, skeletons, stage scaling, artwork, graphics settings, behaviors, saves and economy rules preserved. The reviewed Brachiosaurus contour and palette remain unchanged in shape; its existing skin texture gains the art-detail overlay.
+- Higher-resolution procedural creature material maps add skin folds, pores, chitin, feather/fur grain, membrane veining, countershading and more differentiated art-referenced palettes. Each rig also synthesizes a seamless high-frequency detail tile from fully opaque interior regions of its own original species illustration. These supplement albedo and normal maps, not a projected flat silhouette or a measured physical scan. A decoded-asset cache is bounded by the 68-species catalog; procedural data is copied before per-species texture updates. Missing/malformed images retain the procedural fallback and disposed rigs remove image callbacks.
+- Denser smooth-radius lofts, weighted limb roots, toe detail, embedded eyes/nostrils, staggered coat clumps, longer Elasmosaurus neck, and continuous Spinosaurus/other sails. Armor and relevant dorsal spines sample image-independent bind-space skin ring anchors and the same weights; the plates and bases no longer move independently from the surface.
+- Land vertebrates in the shared rig builder use a two-link visual stance solver on the terrain height under each toe, with bounded foot lift and running-capable species using faster continuous routes and a gait blend. Brachiosaurus retains its previously reviewed gait; flying and marine species retain their own articulated movement. The solver is visual, not collision physics, fully locked world-space foot tracking, or a full muscle simulation.
+- Tests: `node tests/regression.cjs` covers the existing gameplay/save suite, artwork and 68-species behavior/rigs, new art-detail synthesis, dorsal attachments, stance-foot samples and animated framing. `node tests/art-material.cjs` separately exercises asynchronous source image loading, texture isolation, cache reuse, Brachiosaurus, malformed-image fallback and disposal. Both use real Three.js geometry/materials but a test renderer. Browser GPU verification remains separate.
+- The models are more detailed procedural reconstructions; full photorealistic production models with individual sculpted anatomy, authored fur/feather assets, scanned-quality texture sets, physically accurate gait and true collision/pursuit remain future work. No imported film/game assets are used.
 
 ## v9.5 The Awakening
 

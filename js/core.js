@@ -176,7 +176,7 @@ function initApp() {
     initMiningCanvas();
     refreshGameUI();
     switchTab('sectors');
-    logMessage(restored ? 'Saved park restored. Terminal v9.5 online.' : 'Terminal v9.5 online.');
+    logMessage(restored ? 'Saved park restored. Terminal v9.5.1 online.' : 'Terminal v9.5.1 online.');
     startBiosphereClock();
     document.addEventListener('visibilitychange', () => {
         if (document.hidden) stopMiningSession('Mining session ended while terminal was hidden.');

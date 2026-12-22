@@ -653,6 +653,59 @@ test('all 68 exact base species have distinct profiles, independent weighted ski
     const hybrid=R.create(THREE,{id:51,hybrid:true,baseId:1001});assert.equal(hybrid.profile.name,'Woolly Mammoth');hybrid.dispose();
     console.log(`  68 independent profiles / ${families.size} body families / ${boneCount} total bones / ${vertexCount} weighted vertices.`);
 });
+test('refined art-detail synthesis is deterministic, opaque-only, periodic and isolated from other specimens',()=>{
+    const R=run('CreatureRigs'),w=96,h=96,p=new Uint8Array(w*h*4);
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+        const i=(y*w+x)*4,v=Math.floor(126+24*Math.sin(x*1.71)+17*Math.cos(y*2.2));
+        p[i]=v;p[i+1]=v+4;p[i+2]=v-8;p[i+3]=(x>7&&x<88&&y>7&&y<88)?255:0;
+    }
+    const a=R.artDetail(p,w,h,4,64),b=R.artDetail(p,w,h,4,64),c=R.artDetail(p,w,h,5,64);
+    assert.ok(a&&a.length===4096&&a.every(Number.isFinite));assert.deepEqual(a,b);assert.notDeepEqual(a,c);
+    assert.ok(a.some(v=>Math.abs(v)>.01));
+    for(let i=3;i<p.length;i+=4)p[i]=0;
+    assert.equal(R.artDetail(p,w,h,4,64),null);
+});
+test('dorsal plates, spikes and continuous sails stay attached to their deforming body rings',()=>{
+    const R=run('CreatureRigs'),H=run('Habitat3D'),species=run('baseSpecies'),zones=run('sectorList');let count=0,maxGap=0;
+    for(const id of [5,17,26,27,34,38,41,44,50]){
+        const s=species.find(x=>x.id===id),r=R.create(THREE,s);assert.ok(r.attachments.length>=5,s.name);
+        const zone=zones.indexOf(s.zone);
+        for(const t of [0,7,19,33,57]){
+            const pose=H.specimenPose({id,health:100,hunger:80,stress:75},s.type,zone,t,s.diet);
+            r.animate(pose,'Adult',t);r.mesh.skeleton.update();
+            for(const a of r.attachments)for(let k=0;k<a.surface.length;k++){
+                const base=r.mesh.getVertexPosition(a.vertices[k],new THREE.Vector3()),surface=r.mesh.getVertexPosition(a.surface[k],new THREE.Vector3());
+                const gap=base.distanceTo(surface);maxGap=Math.max(maxGap,gap);assert.ok(gap<.40,s.name+' detached '+a.kind+' '+gap);count++;
+            }
+        }
+        r.dispose();
+    }
+    console.log('  '+count+' animated dorsal anchors; maximum bind-space separation '+maxGap.toFixed(3)+' units (embedded attachment thickness).');
+});
+test('land gait solver plants stance feet, lifts swing feet and preserves bounded autonomous running',()=>{
+    const R=run('CreatureRigs'),H=run('Habitat3D'),species=run('baseSpecies'),zones=run('sectorList');let contacts=0,runSeen=false,maxError=0;
+    for(const s of species){
+        if(s.id===1)continue;
+        const r=R.create(THREE,s),zone=zones.indexOf(s.zone);
+        if(r.contactFeet?.length){
+            for(const wave of [0,.5,1.5,2.6,3.4,4.4,5.5]){
+                const ground=(z,x,p)=>.08*Math.sin(x*.3)+.07*Math.cos(p*.25);
+                const pose={x:3,z:3,y:ground(zone,3,3)+.08,yaw:.7,phase:0,moving:.78,restBlend:0,stride:wave,action:'walk',groundHeight:ground,terrainZone:zone};
+                r.animate(pose,'Adult',wave);
+                for(const foot of r.contactFeet){
+                    if(Math.sin(wave+foot.phase)>.001)continue;
+                    const v=r.bones[foot.bone].getWorldPosition(new THREE.Vector3()),target=ground(zone,v.x,v.z)+.08+.14*r.group.scale.x;
+                    const error=Math.abs(v.y-target);maxError=Math.max(maxError,error);
+                    assert.ok(error<.24*r.group.scale.x,s.name+' stance error '+error);contacts++;
+                }
+            }
+        }
+        for(let t=0;t<80;t+=2){const q=H.specimenPose({id:s.id,health:100,hunger:45,stress:80},s.type,zone,t,s.diet);if(q.action==='run'){runSeen=true;assert.ok(q.runBlend>.64);}assert.ok(Math.hypot(q.x-3,q.z-3)<9);}
+        r.dispose();
+    }
+    assert.ok(contacts>350&&runSeen);
+    console.log('  '+contacts+' sampled stance contacts; max world-height error '+maxError.toFixed(3)+' units.');
+});
 test('all 68 articulated species: actual skinned geometry camera checks across stages, activities, and orbit',()=>{
     const R=run('CreatureRigs'),H=run('Habitat3D'),species=run('baseSpecies'),zones=run('sectorList');let checks=0,limited=0;
     const worlds=zones.map((z,i)=>H.createScene(THREE,i,'Paddock Alpha','low'));

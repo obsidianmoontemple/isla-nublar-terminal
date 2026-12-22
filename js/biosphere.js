@@ -2,6 +2,7 @@
 const MAX_ANIMALS = 240, MAX_EGGS = 6, DAY_SECONDS = 30;
 let animals = [], eggs = [], nextAnimalId = 1, nextEggId = 1, parkSeconds = 0;
 let biosphereTimer = null;
+let ecologyEngine=null, ecologySettings=null;
 const biomeProfiles = [
     {capacity:6, description:'Humid canopy, tall browse and shaded clearings'},
     {capacity:4, description:'Reinforced dry enclosure for terrestrial predators'},
@@ -102,14 +103,65 @@ function renderHatchery() {
         grid.appendChild(card);
     }
 }
+// Ecology state is owned by the park clock, independent of any open camera.
+function ecologyRecord(a,s=speciesFor(a.speciesId)){
+    return {...a,zone:sectorList.indexOf(a.zone),diet:s.diet,type:s.type,herd:isHerdSpecies(s),
+        size:(RigCatalog.resolve(s)?.size??1)*(stage(a)==='Adult'?1:stage(a)==='Adolescent'?.73:.47)};
+}
+function ecologyRecords(list=animals,lookup=speciesFor){return list.map(a=>ecologyRecord(a,lookup(a.speciesId)));}
+function ecologySync(){
+    ecologySettings??=Ecology.settings(null);
+    ecologyEngine??=Ecology.create(parkSeconds);
+    Ecology.sync(ecologyEngine,ecologyRecords(),parkSeconds);
+}
+function ecologyPose(a,s,seconds){
+    return ecologySettings?.enabled&&Ecology.pose(ecologyEngine,ecologyRecord(a,s),Math.max(parkSeconds,seconds),Habitat3D.groundHeight)
+        ||Habitat3D.specimenPose(a,s.type,sectorList.indexOf(a.zone),seconds,s.diet);
+}
+function refreshEcologyControls(){
+    if(!ecologySettings)return;
+    for(const [key,value] of Object.entries(ecologySettings)){const el=byId('eco_'+key);if(el)el.checked=value;}
+    const choice=Object.keys(Ecology.presets).find(name=>Object.keys(Ecology.defaults).every(k=>Ecology.presets[name][k]===ecologySettings[k]));
+    if(byId('ecologyPreset'))byId('ecologyPreset').value=choice||'custom';
+}
+function applyEcologyPreset(name){
+    if(!Object.hasOwn(Ecology.presets,name))return;
+    ecologySettings=Ecology.settings(Ecology.presets[name]);refreshEcologyControls();saveGame();
+    logMessage('Wildlife settings: '+name.toUpperCase()+'.');
+}
+function setEcologyOption(key,value){
+    if(!Object.hasOwn(Ecology.defaults,key)||typeof value!=='boolean')return;
+    ecologySettings={...ecologySettings,[key]:value};refreshEcologyControls();saveGame();
+}
+function updateEcologyTelemetry(a){
+    const s=ecologySettings?.enabled&&ecologyEngine?.items.get(a.id);
+    text('telemetryThirst',s?Math.round(s.thirst)+'%':'—');
+    text('telemetryEnergy',s?Math.round(s.energy)+'%':'—');
+}
+function tickEcology(){
+    ecologySync();let changed=false;
+    const {effects,events}=Ecology.step(ecologyEngine,ecologyRecords(),parkSeconds,ecologySettings);
+    const byAnimal=new Map(animals.map(a=>[a.id,a]));
+    for(const e of effects){const a=byAnimal.get(e.id);if(!a)continue;
+        for(const k of ['health','hunger','stress'])if(e[k]){a[k]=clamp(a[k]+e[k],k==='health'?5:0,100);changed=true;}
+    }
+    if(ecologySettings.enabled&&ecologySettings.hydration&&ecologySettings.waterStress&&parkSeconds%DAY_SECONDS===0){
+        for(const a of animals){const s=ecologyEngine.items.get(a.id);if(s?.thirst>=80){a.stress=clamp(a.stress+3);a.health=clamp(a.health-2,5,100);changed=true;}}
+    }
+    const labels={stalk:'stalking',pursuit:'pursuing',contact:'encounter / prey escapes',display:'threat display at',drink:'drinking',graze:'foraging',feed:'feeding on supplied ration',rest:'settling to rest'};
+    for(const e of events.slice(0,12)){const a=byAnimal.get(e.id),b=byAnimal.get(e.target);if(a)logMessage(individualLabel(a)+' · '+labels[e.kind]+(b?' · '+individualLabel(b):'')+(e.injury?' · nonfatal injury':''));}
+    if(activeAnimal())updateEcologyTelemetry(activeAnimal());
+    return changed;
+}
 function updateNeeds(a) {
     const s=speciesFor(a.speciesId),risk=cohabitRisk(a);
     const compatible=suitable(s,a.zone),crowded=occupancy(a.zone,a.paddock)>capacity(a.zone);
     a.ageDays+=a.trait==='Avian Growth Accelerator' && a.ageDays<8?2:1;
     a.hunger=clamp(a.hunger+(s.diet==='Carnivore'?7:5));
-    const shift=(compatible?-4:10)+(crowded?8:0)+(risk.mixed?12:0)+(risk.territorial?7:0)+(risk.alone?2:-1)+(a.temperament==='Watchful'?1:0)-(a.trait==='Cuttlefish Camouflage'?2:0);
+    const opt=ecologySettings||Ecology.defaults;
+    const shift=(compatible||!opt.habitatStress?-4:10)+(crowded&&opt.crowdStress?8:0)+(risk.mixed&&opt.mixedStress?12:0)+(risk.territorial&&opt.territoryStress?7:0)+(risk.alone&&opt.isolationStress?2:-1)+(a.temperament==='Watchful'?1:0)-(a.trait==='Cuttlefish Camouflage'?2:0);
     a.stress=clamp(a.stress+shift);
-    const harm=(a.hunger>=80?5:0)+(a.stress>=75?4:0)+(!compatible?2:0);
+    const harm=(a.hunger>=80&&opt.hungerHarm?5:0)+(a.stress>=75&&opt.stressHarm?4:0)+(!compatible&&opt.habitatStress?2:0);
     // No irreversible animal death in this initial release; critical animals can be treated.
     a.health=clamp(a.health+(harm?-harm:(a.hunger<50&&a.stress<35?2:0))+(a.trait==='Amphibian Regeneration Matrix'?2:0),5,100);
 }
@@ -133,6 +185,7 @@ function tickBiosphere() {
         logMessage(`HATCH COMPLETE: ${individualLabel(a)} arrived in ${e.paddock}.`);
     }
     if(parkSeconds%DAY_SECONDS===0){animals.forEach(updateNeeds);changed=true;}
+    changed=tickEcology()||changed;
     text('parkDay',`Park day ${Math.floor(parkSeconds/DAY_SECONDS)+1}`);
     if(byId('hatchery').classList.contains('active')) {
         renderHatchery(); if(changed)updateHatcheryDestination();
@@ -151,7 +204,7 @@ function moveAnimal(a,zone,pad) {
     if(occupancy(zone,pad,a.id)>=capacity(zone)){logMessage('Destination paddock is full.');updateTelemetry(a);return false;}
     const s=speciesFor(a.speciesId);
     if(!suitable(s,zone)){logMessage('Transfer rejected: unsuitable habitat for this species.');updateTelemetry(a);return false;}
-    a.zone=zone;a.paddock=pad;
+    a.zone=zone;a.paddock=pad;ecologySync();
     updateTelemetry(a);renderSectorCensus(activeSectorFilter);renderBiosphereRegistry();
     logMessage(`${individualLabel(a)} transferred to ${zone}, ${pad}.`);saveGame();return true;
 }
@@ -161,6 +214,7 @@ function careForAnimal(a,action) {
         if(a.hunger===0){logMessage('Specimen is already fed.');return;}
         if(amber<3){logMessage('Feeding costs 3 amber.');return;}
         amber-=3;a.hunger=clamp(a.hunger-45);a.stress=clamp(a.stress-5);
+        ecologySync();if(ecologySettings.enabled)Ecology.requestRation(ecologyEngine,a.id);
     }else if(action==='treat'){
         if(a.health===100&&a.stress===0){logMessage('Treatment not needed.');return;}
         if(amber<8){logMessage('Treatment costs 8 amber.');return;}

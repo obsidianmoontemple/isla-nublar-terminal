@@ -94,13 +94,240 @@ const CreatureBehavior=(()=>{
     }
     // Rank visual activity only. The camera does not alter needs or gameplay.
     function actionScore(pose){
-        return pose.action==='display'?6.2:pose.action==='stalk'?4.8:pose.action==='run'?5+pose.runBlend:pose.action==='wade'?4.5:pose.action==='swim'?3.8:pose.action==='fly'?3.5:pose.action==='walk'?2+pose.moving:pose.action==='alert'?1.5:1;
+        return ({pursuit:10,flee:9,stalk:8,display:7,drink:6.6,feed:6.5,graze:6.4,rest:5.5}[pose.interaction]??0)|| (pose.action==='display'?6.2:pose.action==='stalk'?4.8:pose.action==='run'?5+pose.runBlend:pose.action==='wade'?4.5:pose.action==='swim'?3.8:pose.action==='fly'?3.5:pose.action==='walk'?2+pose.moving:pose.action==='alert'?1.5:1);
     }
     function actionTarget(candidates,currentId,seconds,lastSwitch){
         if(!candidates.length)return null;
         const current=candidates.find(c=>c.id===currentId);
-        if(current&&seconds>=lastSwitch&&seconds-lastSwitch<12)return current;
+        if(current&&seconds>=lastSwitch&&seconds-lastSwitch<12&&!candidates.some(c=>actionScore(c.pose)>=9&&actionScore(current.pose)<8))return current;
         return candidates.reduce((best,c)=>!best||actionScore(c.pose)>actionScore(best.pose)?c:best,null);
     }
     return {pose,coastalPose,waterline,reserve,routeClearance,actionScore,actionTarget};
+})();
+
+// v9.7 — authoritative, bounded ground ecosystem. This engine is independent
+// of the renderer; cameras only interpolate already-computed simulation poses.
+const Ecology=(()=>{
+    const clamp=(v,lo=0,hi=1)=>Math.max(lo,Math.min(hi,v));
+    const smooth=v=>{v=clamp(v);return v*v*(3-2*v);};
+    const tau=Math.PI*2, dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
+    const hash=value=>{let n=2166136261;for(const c of String(value))n=Math.imul(n^c.charCodeAt(0),16777619);return n>>>0;};
+    const defaults=Object.freeze({enabled:true,pursuit:true,injuries:false,forage:true,hydration:true,mixedStress:true,territoryStress:true,isolationStress:true,crowdStress:true,habitatStress:true,hungerHarm:true,stressHarm:true,waterStress:false});
+    const presets=Object.freeze({
+        sanctuary:Object.freeze({...defaults,pursuit:false,mixedStress:false,territoryStress:false,isolationStress:false,crowdStress:false,habitatStress:false,hungerHarm:false,stressHarm:false}),
+        wildlife:defaults,
+        survival:Object.freeze({...defaults,injuries:true,waterStress:true})
+    });
+    const keys=Object.keys(defaults),states=['roam','herd','water','drink','food','graze','ration','feed','shelter','rest','stalk','pursuit','flee','display','recover'];
+    function settings(value){
+        if(value==null)return {...defaults};
+        if(typeof value!=='object'||Array.isArray(value)||keys.some(k=>typeof value[k]!=='boolean'))throw Error('Invalid ecology settings.');
+        return Object.fromEntries(keys.map(k=>[k,value[k]]));
+    }
+    const groundAnimal=r=>r&&Number.isInteger(r.zone)&&r.zone>=0&&r.zone<8&&r.zone!==5&&r.zone!==6;
+    const extent=z=>CreatureBehavior.reserve(z).extent;
+    const radius=z=>extent(z)*.36;
+    const clearance=(zone,x,z)=>zone===5||zone===6?Infinity:Math.max(0,Math.hypot(x,z)-radius(zone));
+    const body=r=>clamp(r.size??1,.18,2.5);
+    // Reserved common wildlife meadow and managed care sites, all bounded
+    // inside the shared ground navigation disk. Trees/large rocks are kept
+    // outside this disk plus body clearance by the scene builder.
+    function sites(zone){
+        const e=extent(zone);
+        return {water:{x:e*.225,z:-e*.19},food:{x:-e*.20,z:-e*.175},ration:{x:e*.20,z:e*.17},shelter:{x:-e*.215,z:e*.20}};
+    }
+    function within(zone,p){
+        const r=radius(zone)-1,d=Math.hypot(p.x,p.z);
+        return d>r?{x:p.x*r/d,z:p.z*r/d}:{x:p.x,z:p.z};
+    }
+    function roamGoal(r,tick){
+        const n=hash(r.id+'|'+Math.floor(tick/32)),a=n%6283/1000,d=radius(r.zone)*(.30+(n>>>12)%45/100);
+        return {x:Math.cos(a)*d,z:Math.sin(a)*d};
+    }
+    const location=r=>r.zone+'|'+r.paddock;
+    function fresh(r,tick){
+        const seed=hash(r.id+'|'+location(r)),a=seed%6283/1000,d=radius(r.zone)*(.28+(seed>>>12)%44/100);
+        const x=Math.cos(a)*d,z=Math.sin(a)*d,yaw=-a;
+        return {id:r.id,key:location(r),x,z,yaw,px:x,pz:z,pyaw:yaw,stride:0,pstride:0,mode:'roam',since:tick,until:0,cooldown:0,targetId:0,related:0,thirst:20+seed%20,energy:80+seed%20,rest:0,prest:0,moving:0,pmoving:0,run:0,prun:0,ration:false,event:'',eventUntil:0};
+    }
+    const create=(tick=0)=>({time:tick,items:new Map()});
+    function sync(engine,records,tick){
+        const valid=new Set();
+        for(const r of records){if(!groundAnimal(r))continue;valid.add(r.id);const old=engine.items.get(r.id);if(!old||old.key!==location(r))engine.items.set(r.id,fresh(r,tick));}
+        for(const id of engine.items.keys())if(!valid.has(id))engine.items.delete(id);
+        return engine;
+    }
+    function requestRation(engine,id){const s=engine?.items.get(id);if(s)s.ration=true;}
+    function siteGoal(r,kind,slot=0){
+        const p=sites(r.zone)[kind],a=(hash(r.id)%6283)/1000+slot*.55;
+        // A distinct bay around each site prevents a whole herd occupying
+        // one identical position. Water and food serving geometry is local
+        // to the animal's visible muzzle rather than an invisible status.
+        const spread=kind==='shelter'?5.0:4.5;
+        return within(r.zone,{x:p.x+Math.cos(a)*spread,z:p.z+Math.sin(a)*spread});
+    }
+    const holding=new Set(['drink','graze','feed','rest','display','recover']);
+    const modeAction={roam:'walk',herd:'walk',water:'walk',drink:'drink',food:'walk',graze:'graze',ration:'walk',feed:'feed',shelter:'walk',rest:'rest',stalk:'stalk',pursuit:'run',flee:'run',display:'display',recover:'alert'};
+    const activity={roam:'ROAMING',herd:'FOLLOWING HERD',water:'SEEKING WATER',drink:'DRINKING AT WATER SITE',food:'SEEKING FORAGE',graze:'BROWSING / CHEWING',ration:'APPROACHING FEED STATION',feed:'FEEDING ON RATION',shelter:'SEEKING REST CLEARING',rest:'RESTING · BODY LOWERED',stalk:'STALKING PREY',pursuit:'PURSUING PREY',flee:'FLEEING PREDATOR',display:'TERRITORIAL / THREAT DISPLAY',recover:'WATCHFUL / RECOVERING'};
+    function step(engine,records,tick,prefs=defaults){
+        // A duplicate tick must never apply a meal or an injury twice.
+        if(tick<=engine.time)return {events:[],effects:[]};
+        sync(engine,records,tick);
+        if(!prefs.enabled){engine.time=tick;return {effects:[],events:[]};}
+        const effects=[],events=[],byId=new Map(records.filter(groundAnimal).map(r=>[r.id,r]));
+        const old=new Map([...engine.items].map(([id,s])=>[id,{...s}]));
+        const groups=new Map();
+        for(const r of byId.values()){const key=location(r);if(!groups.has(key))groups.set(key,[]);groups.get(key).push(r);}
+        // Build a single deterministic decision snapshot. All targets refer
+        // to OLD positions, not order-dependent already-moved neighbors.
+        const decisions=new Map(),hunters=new Map();
+        if(prefs.enabled&&prefs.pursuit){
+            for(const group of groups.values())for(const r of group){
+                const s=old.get(r.id);if(r.diet!=='Carnivore'||r.hunger<55||r.health<35||s.cooldown>tick||s.ration||s.thirst>78||holding.has(s.mode)&&s.until>tick)continue;
+                const prey=group.filter(p=>p.diet!=='Carnivore'&&p.health>10&&old.get(p.id).cooldown<=tick)
+                    .map(p=>({r:p,s:old.get(p.id)})).filter(p=>dist(s,p.s)<Math.min(30,radius(r.zone)*1.5))
+                    .sort((a,b)=>dist(s,a.s)-dist(s,b.s)||a.r.id-b.r.id)[0];
+                if(prey){hunters.set(r.id,prey.r.id);}
+            }
+        }
+        for(const group of groups.values())for(const r of group){
+            const s=old.get(r.id),site=sites(r.zone);
+            let mode='roam',target=roamGoal(r,tick),targetId=0,related=0,until=0;
+            const pick=(m,g,targetID=0,rel=0,hold=0)=>{mode=m;target=g;targetId=targetID;related=rel;until=hold;};
+            if(!prefs.enabled){decisions.set(r.id,{mode:'roam',target,related:0,targetId:0,until:0});continue;}
+            const threat=group.filter(p=>hunters.get(p.id)===r.id||prefs.pursuit&&r.diet!=='Carnivore'&&s.eventUntil>=tick&&s.event==='ESCAPING ENCOUNTER'&&s.related===p.id||p.diet==='Carnivore'&&hunters.has(p.id)&&r.diet!=='Carnivore'&&dist(s,old.get(p.id))<9)
+                .map(p=>({r:p,s:old.get(p.id)})).filter(p=>dist(s,p.s)<(old.get(p.r.id).mode==='pursuit'?26:16))
+                .sort((a,b)=>dist(s,a.s)-dist(s,b.s)||a.r.id-b.r.id)[0];
+            if(threat){
+                const dx=s.x-threat.s.x,dz=s.z-threat.s.z,len=Math.max(.001,Math.hypot(dx,dz)),raw={x:s.x+dx/len*10,z:s.z+dz/len*10};
+                let escape=within(r.zone,raw);
+                // At the fence-side edge turn tangentially instead of
+                // pinning the animal against a mathematical boundary.
+                if(dist(escape,s)<2){const a=Math.atan2(s.z,s.x)+(r.id%2?1:-1)*.52;escape=within(r.zone,{x:Math.cos(a)*(radius(r.zone)-2),z:Math.sin(a)*(radius(r.zone)-2)});}
+                pick('flee',escape,threat.r.id,threat.r.id);
+            }else if(holding.has(s.mode)&&s.until>tick&&!(s.mode==='display'&&!prefs.pursuit&&!prefs.territoryStress)&&!(s.mode==='drink'&&!prefs.hydration)&&!(s.mode==='graze'&&!prefs.forage)){
+                pick(s.mode,s,s.targetId,s.related,s.until);
+            }else if(s.ration){
+                const goal=siteGoal(r,'ration');
+                pick(dist(s,goal)<1.2?'feed':'ration',goal,0,0,dist(s,goal)<1.2?tick+7:0);
+            }else if(prefs.hydration&&s.thirst>=48){
+                const goal=siteGoal(r,'water');
+                pick(dist(s,goal)<1.2?'drink':'water',goal,0,0,dist(s,goal)<1.2?tick+6:0);
+            }else if(hunters.has(r.id)){
+                const p=byId.get(hunters.get(r.id)),q=old.get(p.id),d=dist(s,q),contact=Math.max(2.6,(body(r)+body(p))*3.2);
+                const timedOut=['stalk','pursuit'].includes(s.mode)&&s.related===p.id&&tick-s.since>35;
+                if(timedOut){pick('recover',s,p.id,p.id,tick+5);}
+                else if(d<=contact){pick('display',s,p.id,p.id,tick+4);}
+                else {const k=Math.max(0,(d-contact*.82)/d);pick(d<14?'pursuit':'stalk',{x:s.x+(q.x-s.x)*k,z:s.z+(q.z-s.z)*k},p.id,p.id);}
+            }else if(prefs.forage&&r.diet!=='Carnivore'&&r.hunger>=55&&s.cooldown<=tick){
+                const goal=siteGoal(r,'food');
+                pick(dist(s,goal)<1.2?'graze':'food',goal,0,0,dist(s,goal)<1.2?tick+9:0);
+            }else if(s.energy<36||r.health<35&&s.energy<65){
+                const goal=siteGoal(r,'shelter');
+                pick(dist(s,goal)<1.2?'rest':'shelter',goal,0,0,dist(s,goal)<1.2?tick+12:0);
+            }else {
+                const rival=prefs.territoryStress&&r.diet==='Carnivore'&&s.cooldown<=tick&&group.find(p=>p.id!==r.id&&p.diet==='Carnivore'&&p.speciesId!==r.speciesId&&dist(s,old.get(p.id))<7);
+                if(rival)pick('display',s,rival.id,rival.id,tick+4);
+                else if(r.herd&&r.diet!=='Carnivore'){
+                    const herd=group.filter(p=>p.speciesId===r.speciesId).sort((a,b)=>a.id-b.id),leader=herd[0];
+                    if(herd.length>1&&leader.id!==r.id){
+                        const lead=old.get(leader.id),rank=herd.findIndex(x=>x.id===r.id),gap=Math.max(3.4,(body(r)+body(leader))*3.6),side=(rank%2?1:-1)*gap*.7,back=gap*(1+Math.floor((rank-1)/2)*.75);
+                        const goal=within(r.zone,{x:lead.x-Math.cos(lead.yaw)*back+Math.sin(lead.yaw)*side,z:lead.z+Math.sin(lead.yaw)*back+Math.cos(lead.yaw)*side});
+                        pick('herd',goal,leader.id,leader.id);
+                    }
+                }
+            }
+            decisions.set(r.id,{mode,target,targetId,related,until});
+        }
+        for(const r of [...byId.values()].sort((a,b)=>a.id-b.id)){
+            const prev=old.get(r.id),s=engine.items.get(r.id),d=decisions.get(r.id);
+            s.px=prev.x;s.pz=prev.z;s.pyaw=prev.yaw;s.pstride=prev.stride;s.prest=prev.rest;s.pmoving=prev.moving;s.prun=prev.run;
+            const changed=d.mode!==prev.mode||d.related!==prev.related;
+            s.mode=d.mode;s.related=d.related;s.targetId=d.targetId;s.until=d.until;
+            if(changed){s.since=tick;if(['pursuit','stalk'].includes(d.mode)&&['pursuit','stalk'].includes(prev.mode)&&prev.related===d.related)s.since=prev.since;}
+            s.thirst=prefs.enabled&&prefs.hydration?clamp(prev.thirst+.38,0,100):prev.thirst;
+            s.energy=prefs.enabled?clamp(prev.energy-(d.mode==='pursuit'||d.mode==='flee'?1.2:.25),0,100):prev.energy;
+            s.moving=0;s.run=0;s.rest=0;
+            if(holding.has(d.mode)){
+                s.rest=smooth((tick-s.since+1)/2)*smooth((s.until-tick)/2);
+                if(d.targetId&&old.has(d.targetId)){const q=old.get(d.targetId);s.yaw=Math.atan2(-(q.z-s.z),q.x-s.x);}
+                else if(['drink','graze','feed'].includes(d.mode)){
+                    const kind=d.mode==='drink'?'water':d.mode==='graze'?'food':'ration',p=sites(r.zone)[kind];
+                    s.yaw=Math.atan2(-(p.z-s.z),p.x-s.x);
+                }
+                // Effects are awarded at the END of the visible stationary
+                // performance, once, during the simulation tick.
+                if(tick===s.until-1){
+                    if(d.mode==='drink'){s.thirst=8;effects.push({id:r.id,kind:'drink',stress:-3});}
+                    if(d.mode==='graze'){s.cooldown=tick+25;effects.push({id:r.id,kind:'forage',hunger:-14});}
+                    if(d.mode==='feed'){s.ration=false;effects.push({id:r.id,kind:'ration'});}
+                    if(d.mode==='rest')s.energy=94;
+                }
+                if(changed){
+                    if(d.mode==='drink'||d.mode==='graze'||d.mode==='feed'||d.mode==='rest')events.push({kind:d.mode,id:r.id,target:0});
+                    if(d.mode==='display'&&d.related){
+                        const target=byId.get(d.related),wasHunt=hunters.get(r.id)===d.related;
+                        s.cooldown=tick+40;s.event=wasHunt?'CONTACT / PREY RETREATS':'TERRITORIAL DISPLAY';s.eventUntil=tick+6;
+                        if(wasHunt&&target){
+                            effects.push({id:target.id,kind:'contact',stress:prefs.mixedStress?8:0,health:prefs.injuries?-8:0});
+                            events.push({kind:'contact',id:r.id,target:target.id,injury:prefs.injuries});
+                        }else events.push({kind:'display',id:r.id,target:d.related});
+                    }
+                    if(d.mode==='recover')s.cooldown=tick+35;
+                }
+            }else{
+                let target=within(r.zone,d.target),dx=target.x-s.x,dz=target.z-s.z,len=Math.hypot(dx,dz);
+                // A modest broad-phase separation force steers away from
+                // nearby bodies, not through them. Pursuit has contact range.
+                if(!['pursuit','stalk','flee'].includes(d.mode)){
+                    for(const q of groups.get(s.key)){if(q.id===r.id)continue;const other=old.get(q.id),near=dist(s,other),gap=Math.max(1.1,(body(r)+body(q))*2.4);
+                        if(near<gap&&near>.01){dx+=(s.x-other.x)/near*(gap-near)*1.2;dz+=(s.z-other.z)/near*(gap-near)*1.2;}}
+                }
+                len=Math.hypot(dx,dz);const speed=d.mode==='pursuit'?2.65:d.mode==='flee'?2.3:d.mode==='stalk'?.92:d.mode==='herd'?1.75:1.45;
+                if(len>.08){
+                    const m=Math.min(len,speed),next=within(r.zone,{x:s.x+dx/len*m,z:s.z+dz/len*m});
+                    const actual=dist(s,next);
+                    if(actual>.001){s.yaw=Math.atan2(-(next.z-s.z),next.x-s.x);s.x=next.x;s.z=next.z;s.stride+=actual*(body(r)<.5?4.7:body(r)>1.3?1.65:2.5);s.moving=clamp(actual/(speed*.90));s.run=['pursuit','flee'].includes(d.mode)?s.moving:0;}
+                }
+                if(changed&&d.mode==='stalk')events.push({kind:'stalk',id:r.id,target:d.related});
+                if(changed&&d.mode==='pursuit')events.push({kind:'pursuit',id:r.id,target:d.related});
+            }
+        }
+        // Prevent duplicate contacts by multiple hunters within the same
+        // tick; prey get a short escape window regardless of injury mode.
+        const contacts=new Set();
+        for(const e of effects.filter(e=>e.kind==='contact')){
+            const s=engine.items.get(e.id);if(contacts.has(e.id)){e.health=0;e.stress=0;}else {contacts.add(e.id);if(s){s.cooldown=Math.max(s.cooldown,tick+30);s.event='ESCAPING ENCOUNTER';s.eventUntil=tick+7;}}
+        }
+        engine.time=tick;
+        return {effects,events};
+    }
+    function pose(engine,r,seconds,ground){
+        if(!groundAnimal(r))return null;
+        const st=engine?.items.get(r.id),s=st&&st.key===location(r)?st:fresh(r,Math.floor(seconds));
+        const alpha=st?smooth(seconds-engine.time):1,lerp=(a,b)=>a+(b-a)*alpha;
+        const x=lerp(s.px,s.x),z=lerp(s.pz,s.z),yaw=s.pyaw+Math.atan2(Math.sin(s.yaw-s.pyaw),Math.cos(s.yaw-s.pyaw))*alpha;
+        const moving=lerp(s.pmoving,s.moving),rest=lerp(s.prest,s.rest),run=lerp(s.prun,s.run);
+        return {x,y:ground(r.zone,x,z)+.08,z,yaw,heading:Math.cos(yaw),airborne:false,aquatic:false,moving,runBlend:run,restBlend:rest,stride:lerp(s.pstride,s.stride),phase:hash(r.id)%6283/1000,
+            action:modeAction[s.mode],activity:activity[s.mode],postureBlend:s.mode==='stalk'?moving:0,terrainZone:r.zone,groundHeight:ground,interaction:s.mode,relatedId:s.related,thirst:Math.round(s.thirst),energy:Math.round(s.energy),site:['drink','graze','feed'].includes(s.mode)?s.mode:null,siteProgress:clamp(((engine?.time??seconds)-s.since)/Math.max(1,s.until-s.since))};
+    }
+    function exportState(engine){
+        return engine?{time:engine.time,items:[...engine.items.values()].sort((a,b)=>a.id-b.id).map(s=>({...s}))}:null;
+    }
+    function restore(value,records,tick){
+        const engine=create(tick);if(value==null)return sync(engine,records,tick);
+        if(!value||!Number.isSafeInteger(value.time)||value.time<0||value.time>tick||!Array.isArray(value.items)||value.items.length>240)throw Error('Invalid ecology state.');
+        const ids=new Set(),lookup=new Map(records.filter(groundAnimal).map(r=>[r.id,r]));
+        const numeric=['x','z','yaw','px','pz','pyaw','stride','pstride','since','until','cooldown','targetId','related','thirst','energy','rest','prest','moving','pmoving','run','prun','eventUntil'];
+        for(const s of value.items){
+            const r=lookup.get(s?.id);
+            if(!s||!Number.isSafeInteger(s.id)||ids.has(s.id)||!states.includes(s.mode)||numeric.some(k=>!Number.isFinite(s[k]))||typeof s.ration!=='boolean'||typeof s.key!=='string'||typeof s.event!=='string'||s.event.length>80||s.thirst<0||s.thirst>100||s.energy<0||s.energy>100||['rest','prest','moving','pmoving','run','prun'].some(k=>s[k]<0||s[k]>1)||s.stride<0||s.pstride<0||s.since<0||s.since>tick||s.until<0||s.until>tick+60||s.cooldown<0||s.cooldown>tick+60)throw Error('Invalid ecology individual.');
+            ids.add(s.id);
+            if(!r||s.key!==location(r))continue; // transfer or old archive
+            if(Math.hypot(s.x,s.z)>radius(r.zone)||Math.hypot(s.px,s.pz)>radius(r.zone)||Math.abs(s.yaw)>Math.PI*4||Math.abs(s.pyaw)>Math.PI*4)throw Error('Invalid ecology position.');
+            engine.items.set(s.id,Object.fromEntries(Object.keys(fresh(r,tick)).map(k=>[k,s[k]])));
+        }
+        return sync(engine,records,tick);
+    }
+    return {defaults,presets,settings,groundAnimal,clearance,sites,radius,create,sync,requestRation,step,pose,exportState,restore};
 })();

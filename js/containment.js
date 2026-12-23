@@ -105,7 +105,7 @@ const Containment=(()=>{
     function teamPose(state,z,p,seconds,tick,ground){
         const i=state?.incident,t=i?.team;
         if(!t||t.staged||i.zone!==z||t.pad!==p||!['loose','secured','return-depart'].includes(i.phase))return null;
-        let a=clamp(seconds-tick,0,1);a=a*a*(3-2*a);const x=t.px+(t.x-t.px)*a,zz=t.pz+(t.z-t.pz)*a;
+        const a=clamp(seconds-tick,0,1);const x=t.px+(t.x-t.px)*a,zz=t.pz+(t.z-t.pz)*a;
         return {x,y:ground(z,x,zz)+.05,z:zz,yaw:t.yaw,activity:i.phase==='loose'?(i.search?.visible?'FIELD TEAM · CONTACT':'FIELD TEAM · SEARCHING'):i.phase==='secured'?'FIELD TEAM · RECOVERY HOLD':'FIELD TEAM · ESCORT',progress:t.progress,mode:i.search?.mode||'auto',moving:dist(t,{x:t.px,z:t.pz})>.05,phase:seconds*7};
     }
     function change(i,phase,tick){i.phase=phase;i.phaseSince=tick;}

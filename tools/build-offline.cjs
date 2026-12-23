@@ -1,10 +1,10 @@
 // Build a portable review copy, with short object URLs for all embedded original assets.
-// Usage: node tools/build-offline.cjs /path/to/Business-Stability-v9.9.1.html
+// Usage: node tools/build-offline.cjs /path/to/Live-Camera-Continuity-v9.9.2.html
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const root=path.resolve(__dirname,'..');
 const read=p=>fs.readFileSync(path.join(root,p),'utf8');
-const out=path.resolve(process.argv[2]||'Business-Stability-v9.9.1.html');
+const out=path.resolve(process.argv[2]||'Live-Camera-Continuity-v9.9.2.html');
 const names=fs.readdirSync(path.join(root,'assets')).filter(n=>/\.(png|webp)$/.test(n));
 const assets=Object.fromEntries(names.map(n=>['assets/'+n,[n.endsWith('.png')?'image/png':'image/webp',fs.readFileSync(path.join(root,'assets',n)).toString('base64')]]));
 let html=read('index.html');

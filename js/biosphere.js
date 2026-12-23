@@ -4,6 +4,26 @@ let animals = [], eggs = [], nextAnimalId = 1, nextEggId = 1, parkSeconds = 0;
 let biosphereTimer = null;
 let parkTickAt = performance.now();
 function visualParkTime(now=performance.now()){return parkSeconds+Math.max(0,Math.min(1,(now-parkTickAt)/1000));}
+// A small, render-only jitter buffer absorbs normal timer variance without
+// changing the game clock. It never extrapolates outside checked segments.
+// Active incident/escort presentation stays on the current segment so the
+// animal and responder always use the same collision-checked fraction.
+function cameraPresentationTime(clock,now=performance.now()){
+    const buffered=!containmentState?.incident&&ecologyEngine?.previous?.time===parkSeconds-1;
+    const lower=Math.max(0,parkSeconds-(buffered?1:0)),upper=parkSeconds+1;
+    const ideal=Math.max(lower,visualParkTime(now)-(buffered?.15:0));
+    if(!Number.isFinite(clock.time)||!Number.isFinite(clock.at)||now<clock.at||now-clock.at>1500||clock.tick>parkSeconds){
+        clock.time=ideal;
+    }else{
+        const dt=Math.max(0,(now-clock.at)/1000),prediction=clock.time+dt;
+        // Gently reconcile timer jitter instead of resetting the visual
+        // clock at every tick. A delayed frame uses its true elapsed time.
+        const correction=Math.max(-dt*.08,Math.min(dt*.08,(ideal-prediction)*.10));
+        clock.time=Math.max(lower,Math.min(upper,Math.max(clock.time,prediction+correction)));
+    }
+    clock.at=now;clock.tick=parkSeconds;
+    return clock.time;
+}
 let ecologyEngine=null, ecologySettings=null, containmentState=null;
 const biomeProfiles = [
     {capacity:6, description:'Humid canopy, tall browse and shaded clearings'},
@@ -134,7 +154,7 @@ function ecologySync(){
     Ecology.sync(ecologyEngine,ecologyRecords(),parkSeconds);
 }
 function ecologyPose(a,s,seconds){
-    return Ecology.pose(ecologyEngine,Containment.effective(containmentState,ecologyRecord(a,s)),Math.max(parkSeconds,seconds),Habitat3D.groundHeight)
+    return Ecology.pose(ecologyEngine,Containment.effective(containmentState,ecologyRecord(a,s)),containmentState?.incident?Math.max(parkSeconds,seconds):seconds,Habitat3D.groundHeight,!containmentState?.incident)
         ||Habitat3D.specimenPose(a,s.type,sectorList.indexOf(a.zone),seconds,s.diet);
 }
 function refreshEcologyControls(){
@@ -160,7 +180,11 @@ function updateEcologyTelemetry(a){
     text('telemetryEnergy',s?Math.round(s.energy)+'%':'—');
 }
 function tickEcology(){
-    ecologySync();let changed=false;
+    // E.step already synchronizes residents and validates the swept paths.
+    // Only active recovery needs the earlier sync for evasion preparation.
+    if(!ecologyEngine||!containmentState||!ecologySettings||containmentState.incident)ecologySync();
+    const hadIncident=Boolean(containmentState.incident);
+    let changed=false;
     const {effects,events,securityEvents,changed:incidentChanged}=Containment.tick(containmentState,ecologyEngine,baseEcologyRecords(),securityPads(),parkSeconds,ecologySettings,zoneVoltages,baseVoltages);
     const byAnimal=new Map(animals.map(a=>[a.id,a])),dead=new Set();
     for(const e of effects){const a=byAnimal.get(e.id);if(!a||dead.has(a.id))continue;
@@ -181,7 +205,8 @@ function tickEcology(){
     const labels={stalk:'stalking',pursuit:'pursuing',contact:'encounter / prey escapes',display:'threat display at',drink:'drinking',graze:'foraging',feed:'feeding on supplied ration',rest:'settling to rest'};
     for(const e of events.slice(0,12)){const a=byAnimal.get(e.id),b=byAnimal.get(e.target);if(a)logMessage(individualLabel(a)+' · '+labels[e.kind]+(b?' · '+individualLabel(b):'')+(e.injury?' · injury':''));}
     if(activeAnimal()&&byId('parkView').classList.contains('active'))updateEcologyTelemetry(activeAnimal());
-    refreshContainment();return changed||incidentChanged;
+    if(hadIncident||containmentState.incident||securityEvents.length||byId('ops').classList.contains('active'))refreshContainment();
+    return changed||incidentChanged;
 }
 function updateNeeds(a) {
     const s=speciesFor(a.speciesId),risk=cohabitRisk(a);
@@ -238,7 +263,8 @@ function tickBiosphere() {
     // Keep critical transitions and completed business days durable immediately.
     // Routine movement/vitals checkpoints every 5 seconds avoid synchronously
     // serializing the full park every second during a long active breach.
-    if(rosterChanged||financialChanged||oldIncident!==incidentStamp()||parkSeconds%5===0)saveGame();
+    if(rosterChanged||financialChanged||oldIncident!==incidentStamp())saveGame();
+    else if(parkSeconds%5===0)queueRoutineSave();
 }
 function startBiosphereClock() {
     if(biosphereTimer!==null)clearInterval(biosphereTimer);

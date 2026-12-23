@@ -1,6 +1,13 @@
-# Prehistoric Park Control — v9.9.1 Business Stability
+# Prehistoric Park Control — v9.9.2 Live Camera Continuity
 
 Static browser park-management simulation. Open `index.html` through a static HTTP server or GitHub Pages; no build step or backend is required.
+
+## v9.9.2 — Live Camera Continuity (draft hotfix)
+
+- Linear movement and stride interpolation preserve collision-checked paths without easing to a halt each second. A short, render-only 150 ms timing buffer reuses the previous simulation segment to absorb ordinary timer variance; no extrapolation, save-format change or extra simulation ticks. Active containment uses the current segment for synchronized responders and wildlife.
+- Reuse the last valid camera distance and pitch as well as angle; recheck terrain, framing and all five visibility rays on every frame, with a full-search fallback.
+- Defer routine five-second camera saves to browser idle callbacks (800 ms deadline); commands, critical events, completed financial days and exit saves remain immediate. Avoid redundant state synchronization and hidden Operations UI work.
+- Retain original biome artwork, all quality presets, adaptive resolution, enclosure collision checks and existing gameplay. Regression tests cover irregular tick presentation, segment continuity, idle-save cancellation and cached camera obstruction recovery. Real browser/GPU acceptance remains required.
 
 ## v9.9.1 — Business Stability (draft hotfix)
 

@@ -262,7 +262,26 @@ function applyValidatedGame({data,pads,restored,individuals,pending,nextIndividu
     activeFeedIndex = 0; activeSectorFilter = sectorList[0];
     extractionTimer = 25 + drillLevel * 5; drillStability = 100;
 }
+let routineSaveHandle=null,routineSaveToken=0;
+function queueRoutineSave(){
+    // Routine writes are best-effort during camera idle time; critical events,
+    // player commands and pagehide still call saveGame synchronously.
+    if(!byId('parkView')?.classList.contains('active')||typeof window.requestIdleCallback!=='function')return saveGame();
+    if(routineSaveHandle===null){
+        const token=++routineSaveToken;
+        routineSaveHandle=window.requestIdleCallback(()=>{
+            if(token!==routineSaveToken)return;
+            routineSaveHandle=null;saveGame();
+        },{timeout:800});
+    }
+    return true;
+}
 function saveGame() {
+    if(routineSaveHandle!==null){
+        routineSaveToken++;
+        if(typeof window.cancelIdleCallback==='function')window.cancelIdleCallback(routineSaveHandle);
+        routineSaveHandle=null;
+    }
     try {
         localStorage.setItem(SAVE_KEY, JSON.stringify(snapshotGame()));
         text('saveStatus', 'Saved locally');

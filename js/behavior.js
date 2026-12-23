@@ -156,7 +156,7 @@ const Ecology=(()=>{
     }
     // Minimum distance between two centers moving along simultaneous linear
     // segments: exact analytic closest approach, not an endpoint or sampled
-    // test. Rendering shares the same eased alpha, so every inter-tick frame
+    // test. Rendering shares the same linear alpha, so every inter-tick frame
     // stays separated as well as the authoritative endpoints.
     function sweptDistance(a,b,c,d){
         const x=a.x-c.x,z=a.z-c.z,dx=(b.x-a.x)-(d.x-c.x),dz=(b.z-a.z)-(d.z-c.z),vv=dx*dx+dz*dz;
@@ -265,6 +265,8 @@ const Ecology=(()=>{
     }
     const create=(tick=0)=>({time:tick,items:new Map()});
     function sync(engine,records,tick){
+        // A transfer, re-seat or other explicit sync invalidates the presentation history.
+        engine.previous=null;
         const valid=new Set();
         for(const r of records){if(!groundAnimal(r))continue;valid.add(r.id);const old=engine.items.get(r.id);if(!old||old.key!==location(r))engine.items.set(r.id,fresh(r,tick));}
         for(const id of engine.items.keys())if(!valid.has(id))engine.items.delete(id);
@@ -428,17 +430,29 @@ const Ecology=(()=>{
         for(const e of effects.filter(e=>e.kind==='contact')){
             const s=engine.items.get(e.id);if(contacts.has(e.id)){e.health=0;e.stress=0;}else {contacts.add(e.id);if(s){s.cooldown=Math.max(s.cooldown,tick+30);s.event='ESCAPING ENCOUNTER';s.eventUntil=tick+7;}}
         }
+        // Re-use the existing immutable decision snapshot as one previous
+        // collision-checked movement segment. Never include it in a save.
+        engine.previous=engine.time===tick-1?{time:engine.time,items:old}:null;
         engine.time=tick;
         return {effects,events};
     }
-    function pose(engine,r,seconds,ground){
+    function pose(engine,r,seconds,ground,allowHistory=false){
         if(!groundAnimal(r))return null;
-        const st=engine?.items.get(r.id),s=st&&st.key===location(r)?st:fresh(r,Math.floor(seconds));
-        const alpha=st?smooth(seconds-engine.time):1,lerp=(a,b)=>a+(b-a)*alpha;
+        // The camera may run ~150 ms behind the latest simulation tick.
+        // Sample the retained previous segment rather than freezing at its
+        // end while waiting for the next tick. All residents use one time.
+        const history=allowHistory&&seconds<engine?.time&&engine.previous?.time===engine.time-1?engine.previous:null;
+        const source=history||engine;
+        const st=source?.items.get(r.id),s=st&&st.key===location(r)?st:fresh(r,Math.floor(seconds));
+        // Easing position/stride from rest to rest every second caused a
+        // rhythmic stop-start gait even when travel speed was unchanged.
+        // Linear position and stride retain the exact swept collision path.
+        // Posture and run/rest weights remain smoothly blended.
+        const alpha=st?clamp(seconds-source.time):1,blend=smooth(alpha),lerp=(a,b,t=alpha)=>a+(b-a)*t;
         const x=lerp(s.px,s.x),z=lerp(s.pz,s.z),yaw=s.pyaw+Math.atan2(Math.sin(s.yaw-s.pyaw),Math.cos(s.yaw-s.pyaw))*alpha;
-        const moving=lerp(s.pmoving,s.moving),rest=lerp(s.prest,s.rest),run=lerp(s.prun,s.run);
+        const moving=lerp(s.pmoving,s.moving,blend),rest=lerp(s.prest,s.rest,blend),run=lerp(s.prun,s.run,blend);
         return {x,y:ground(r.zone,x,z)+.08,z,yaw,heading:Math.cos(yaw),airborne:false,aquatic:false,moving,runBlend:run,restBlend:rest,stride:lerp(s.pstride,s.stride),phase:hash(r.id)%6283/1000,
-            action:moving<.03&&!holding.has(s.mode)?'alert':modeAction[s.mode],activity:moving<.03&&!holding.has(s.mode)?activity[s.mode]+' · WAITING FOR CLEAR PATH':activity[s.mode],postureBlend:s.mode==='stalk'?moving:0,terrainZone:r.zone,groundHeight:ground,interaction:s.mode,relatedId:s.related,thirst:Math.round(s.thirst),energy:Math.round(s.energy),site:['drink','graze','feed'].includes(s.mode)?s.mode:null,siteProgress:clamp(((engine?.time??seconds)-s.since)/Math.max(1,s.until-s.since)),collisionRadius:footprint(r)};
+            action:moving<.03&&!holding.has(s.mode)?'alert':modeAction[s.mode],activity:moving<.03&&!holding.has(s.mode)?activity[s.mode]+' · WAITING FOR CLEAR PATH':activity[s.mode],postureBlend:s.mode==='stalk'?moving:0,terrainZone:r.zone,groundHeight:ground,interaction:s.mode,relatedId:s.related,thirst:Math.round(s.thirst),energy:Math.round(s.energy),site:['drink','graze','feed'].includes(s.mode)?s.mode:null,siteProgress:clamp(((source?.time??seconds)-s.since)/Math.max(1,s.until-s.since)),collisionRadius:footprint(r)};
     }
     function exportState(engine){
         return engine?{time:engine.time,items:[...engine.items.values()].sort((a,b)=>a.id-b.id).map(s=>({...s}))}:null;

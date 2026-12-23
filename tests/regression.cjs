@@ -113,6 +113,51 @@ test('slow camera frames interpolate from logical tick, never accumulate drift',
     now=4500;f.run('tickBiosphere()');assert.equal(f.run('visualParkTime(4750)'),2.25);
     assert.equal(f.run('parkSeconds'),2);assert.equal(f.run('visualParkTime(4400)'),2);
 });
+test('buffered camera presentation stays continuous across irregular one-second ticks',()=>{
+    let now=0;const f=fixture(new Map(),{performance:{now:()=>now}});
+    f.run('const presentation={};applyEcologyPreset("sanctuary")');
+    const schedule=[1030,1980,3050,4025,4990,6060,7010,7990,9000];
+    let next=0,previous=0,buffered=0;
+    for(let frame=0;frame<=480;frame++){
+        now=frame*1000/60;
+        if(now>=schedule[next]){f.run('tickBiosphere()');next++;}
+        const current=f.run('cameraPresentationTime(presentation)');
+        const tick=f.run('parkSeconds');
+        assert.ok(current<=tick+1&&current>=Math.max(0,tick-1));
+        if(frame>150){assert.ok(current-previous>=.0152&&current-previous<=.0181, 'camera delta '+(current-previous));}
+        if(current<tick)buffered++;
+        previous=current;
+    }
+    assert.ok(buffered>0);
+    assert.equal(f.run('Object.hasOwn(snapshotGame().ecology.state,"previous")'),false);
+    f.run('ecologySync()');assert.equal(f.run('ecologyEngine.previous'),null);
+});
+test('movement and stride cross previous/current segment boundary without stop-start easing',()=>{
+    const f=fixture();f.run('applyEcologyPreset("sanctuary");tickBiosphere();tickBiosphere()');
+    f.run(`const rec=ecologyRecord(animals[0]),oldSegment=ecologyEngine.previous.items.get(rec.id),newSegment=ecologyEngine.items.get(rec.id);
+        Object.assign(oldSegment,{px:0,x:2,pz:0,z:0,pstride:0,stride:2});
+        Object.assign(newSegment,{px:2,x:4,pz:0,z:0,pstride:2,stride:4});
+        const sample=t=>Ecology.pose(ecologyEngine,rec,t,()=>0,true)`);
+    for(let n=0;n<=8;n++){
+        const t=1+n/4;
+        assert.equal(f.run('sample('+t+').x'),n/2);
+        assert.equal(f.run('sample('+t+').stride'),n/2);
+    }
+});
+test('routine camera saves coalesce at idle; immediate saves cancel queued work',()=>{
+    const pending=new Map();let seq=0;
+    const f=fixture(new Map(),{requestIdleCallback:(fn,opts)=>{assert.equal(opts.timeout,800);pending.set(++seq,fn);return seq;},cancelIdleCallback:id=>pending.delete(id)});
+    f.run('jumpToFeed(0);saveGame();for(let i=0;i<5;i++)tickBiosphere()');
+    const key=f.run('SAVE_KEY');assert.equal(pending.size,1);assert.equal(JSON.parse(f.storage.get(key)).parkSeconds,0);
+    f.run('queueRoutineSave()');assert.equal(pending.size,1);
+    const stale=[...pending.values()][0];
+    f.run('saveGame()');assert.equal(pending.size,0);assert.equal(JSON.parse(f.storage.get(key)).parkSeconds,5);
+    f.run('for(let i=0;i<5;i++)tickBiosphere()');assert.equal(pending.size,1);stale();
+    assert.equal(JSON.parse(f.storage.get(key)).parkSeconds,5);
+    const [id,fn]=[...pending.entries()][0];pending.delete(id);fn();
+    assert.equal(JSON.parse(f.storage.get(key)).parkSeconds,10);
+    assert.equal(f.run('routineSaveHandle'),null);
+});
 test('adaptive render scale responds to sustained slow frames without changing quality or state',()=>{
     const f=fixture();const saved=f.run('JSON.stringify(snapshotGame())');
     f.run("Habitat3D.setQuality('high');Habitat3D.resetFramePacing(true);for(let i=0;i<150;i++)Habitat3D.observeFrame(i*50)");
@@ -406,6 +451,19 @@ test('camera detects a direct obstruction and rejects a camera inside a solid ob
     assert.equal(result.score,5);assert.ok(result.adjusted);
     assert.equal(H.visibility(T,world,focus,result.position,result.aim),5);
     assert.ok(Math.abs(result.position.x)>1.5);
+});
+test('cached camera framing uses one validated candidate and abandons newly blocked positions',()=>{
+    const H=run('Habitat3D'),T=THREE,world={profile:0,obstacles:[]};
+    const focus={pose:{x:0,y:.2,z:0},width:4,height:4,anchor:.015};
+    const first=H.resolveSpecimenCamera(T,world,focus,0,1,'tracking',16/9);
+    assert.equal(first.score,5);
+    const repeat=H.resolveSpecimenCamera(T,world,focus,0,1,'tracking',16/9,first.angle,first.hint);
+    assert.equal(repeat.probes,1);assert.equal(repeat.score,5);
+    const p=repeat.position;
+    world.obstacles.push(new T.Box3(p.clone().addScalar(-1),p.clone().addScalar(1)));
+    const adjusted=H.resolveSpecimenCamera(T,world,focus,0,1,'tracking',16/9,repeat.angle,repeat.hint);
+    assert.equal(adjusted.score,5);assert.ok(adjusted.probes>1);
+    assert.equal(H.visibility(T,world,focus,adjusted.position,adjusted.aim),5);
 });
 test('6,144 seeded tracking/orbit combinations keep all five sight rays clear and the sprite framed',()=>{
     const H=run('Habitat3D'),T=THREE;

@@ -180,7 +180,7 @@ function initApp() {
     initMiningCanvas();
     refreshGameUI();
     switchTab('business');
-    logMessage(restored ? 'Saved park restored. Terminal v9.9.1 online.' : 'Terminal v9.9.1 online.');
+    logMessage(restored ? 'Saved park restored. Terminal v9.9.2 online.' : 'Terminal v9.9.2 online.');
     startBiosphereClock();
     document.addEventListener('visibilitychange', () => {
         if (document.hidden) stopMiningSession('Mining session ended while terminal was hidden.');
@@ -486,12 +486,13 @@ function loadOpticFeed(index) {
     // Interpolate against the actual simulation tick, not an accumulating frame clock.
     // Slow renders and tab throttling must not freeze or jump the motion phase.
     Habitat3D.resetFramePacing();
+    let presentationClock={};
     syncHabitatControls();
     function frame(now=performance.now()) {
         if(!byId('parkView').classList.contains('active'))return;
         const a=activeAnimal(),s=a&&speciesFor(a.speciesId);if(!a||!s)return;
-        if(document.hidden){Habitat3D.resetFramePacing();animationFrameId=requestAnimationFrame(frame);return;}
-        const clock=visualParkTime(now);
+        if(document.hidden){Habitat3D.resetFramePacing();presentationClock={};animationFrameId=requestAnimationFrame(frame);return;}
+        const clock=cameraPresentationTime(presentationClock,now);
         if(byId('opticRenderMode').value!=='artwork')Habitat3D.observeFrame(now);
         if(Habitat3D.draw(a,clock)){
             byId('habitatHUD').hidden=false;

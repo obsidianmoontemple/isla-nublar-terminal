@@ -447,7 +447,7 @@ const Habitat3D = (() => {
             return sum+(rayClear(world,position,point)?1:0);
         },0);
     }
-    function resolveSpecimenCamera(T,world,focus,preferred,zoom,mode,aspect=16/9,lastAngle=null){
+    function resolveSpecimenCamera(T,world,focus,preferred,zoom,mode,aspect=16/9,lastAngle=null,lastHint=null){
         const extent=reserve(world.profile).extent,aim=cameraAim(T,focus),water=world.profile===6&&!focus.pose.amphibious;
         const tan=Math.tan(trackingFov*radians/2);
         const wide=mode==='orbit'?1.14:1;
@@ -462,8 +462,9 @@ const Habitat3D = (() => {
         }
         const uniqueAngles=[...new Set(angles)];
         const preferredPitch=mode==='orbit'?.27:focus.flyer?.34:focus.pose.amphibious?.24:.16;
-        let best=null;
+        let best=null,probes=0;
         function candidate(angle,distance,pitch){
+            probes++;
             const h=distance*Math.cos(pitch),x=aim.x+Math.sin(angle)*h,z=aim.z+Math.cos(angle)*h;
             let y=Math.max(aim.y+distance*Math.sin(pitch),groundHeight(world.profile,x,z)+(focus.closeup?.20:.9));
             if(water)y=Math.min(6.5,y);
@@ -473,9 +474,18 @@ const Habitat3D = (() => {
             const bounds=screenFrame(T,focus,position,aim,aspect);
             if(bounds.left<-.95||bounds.right>.95||bounds.bottom<-.90||bounds.top>.90)return null;
             const score=visibility(T,world,focus,position,aim);
-            const result={position,aim,angle,score,adjusted:Math.abs(angle-preferred)>.01||distance<desired-.01||pitch!==preferredPitch};
+            const result={position,aim,angle,score,probes,hint:{angle,distance,pitch,desired,mode,zoom,aspect},adjusted:Math.abs(angle-preferred)>.01||distance<desired-.01||pitch!==preferredPitch};
             if(!best||score>best.score)best=result;
             return result;
+        }
+        // Reuse the previous clear distance and pitch as well as angle.
+        // Check the *new* subject bounds, terrain and all five sight rays
+        // every time; never trust the cached position or skip collision tests.
+        if(lastHint&&lastHint.mode===mode&&lastHint.zoom===zoom&&lastHint.aspect===aspect&&
+            [lastHint.angle,lastHint.distance,lastHint.pitch,lastHint.desired].every(Number.isFinite)){
+            const d=Math.max(fit,desired+(lastHint.distance-lastHint.desired));
+            const result=candidate(lastHint.angle,d,lastHint.pitch);
+            if(result?.score===5)return result;
         }
         // First choose a camera within the normal eye-level/pitch range; then
         // try an elevated angle. The closest clear candidate preserves control.
@@ -526,6 +536,32 @@ const Habitat3D = (() => {
         world.sun.shadow.camera.updateProjectionMatrix();
     }
     let view=null,unavailable=false, cameraMode='tracking',yaw=.72,zoom=1,night=false,qualityName=EnvironmentPBR.loadQuality();
+    // Resolution-only adaptive pacing. It never changes the physical scene,
+    // animal motion, shadow/quality preset, or collision/camera checks.
+    const pacing={scale:1,last:null,elapsed:0,count:0,healthy:0};
+    function resetFramePacing(resetScale=false){
+        pacing.last=null;pacing.elapsed=0;pacing.count=0;pacing.healthy=0;
+        if(resetScale)pacing.scale=1;
+    }
+    function observeFrame(now){
+        if(!Number.isFinite(now))return;
+        const previous=pacing.last;pacing.last=now;
+        if(previous===null||now<=previous)return;
+        // Cap one-off stalls (loading a scene or waking a suspended tab).
+        pacing.elapsed+=Math.min(250,now-previous);pacing.count++;
+        if(pacing.elapsed<1400||pacing.count<6)return;
+        const mean=pacing.elapsed/pacing.count;
+        if(mean>31){pacing.scale=Math.max(.60,Math.round((pacing.scale-.12)*100)/100);pacing.healthy=0;}
+        else if(mean<19){if(++pacing.healthy>=3){pacing.scale=Math.min(1,Math.round((pacing.scale+.08)*100)/100);pacing.healthy=0;}}
+        else pacing.healthy=0;
+        pacing.elapsed=0;pacing.count=0;
+    }
+    const renderScale=()=>pacing.scale;
+    function applyPixelRatio(renderer,q){
+        const dpr=Math.min(window.devicePixelRatio||1,q.dpr)*pacing.scale;
+        if(!view||view.pixelRatio!==dpr){renderer.setPixelRatio(dpr);if(view)view.pixelRatio=dpr;}
+    }
+
     function showFallback(message){
         unavailable=true;
         const canvas=document.getElementById('habitatCanvas'),old=document.getElementById('uniqueOpticCanvas');
@@ -540,26 +576,26 @@ const Habitat3D = (() => {
     function initialize(){
         const T=window.THREE,canvas=document.getElementById('habitatCanvas');
         if(!T||!canvas)throw new Error('3D engine unavailable');
-        const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'low-power'});
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,EnvironmentPBR.presets[qualityName].dpr));
+        const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'});
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,EnvironmentPBR.presets[qualityName].dpr)*pacing.scale);
         const select=document.getElementById('habitatGraphicsQuality');if(select)select.value=qualityName;
         renderer.outputColorSpace=T.SRGBColorSpace;
         renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;
-        view={T,renderer,canvas,camera:new T.PerspectiveCamera(48,1,.1,650),world:null,key:null,creatures:new Map(),artSources:new WeakMap(),width:0,height:0};
+        view={T,renderer,canvas,camera:new T.PerspectiveCamera(48,1,.1,650),world:null,key:null,creatures:new Map(),artSources:new WeakMap(),width:0,height:0,pixelRatio:Math.min(window.devicePixelRatio||1,EnvironmentPBR.presets[qualityName].dpr)*pacing.scale};
         canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();unloadHabitat();showFallback('3D context lost · artwork feed active. Reload to retry.');});
         canvas.addEventListener('pointerdown',e=>{
             if(cameraMode!=='orbit')return;
             canvas.setPointerCapture(e.pointerId);view.dragX=e.clientX;
         });
         canvas.addEventListener('pointermove',e=>{
-            if(cameraMode==='orbit'&&view.dragX!==undefined){yaw+=(view.dragX-e.clientX)*.008;view.dragX=e.clientX;view.lastAngle=null;}
+            if(cameraMode==='orbit'&&view.dragX!==undefined){yaw+=(view.dragX-e.clientX)*.008;view.dragX=e.clientX;view.lastAngle=null;view.cameraHint=null;}
         });
         for(const event of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(event,()=>{view.dragX=undefined;});
     }
     function unloadHabitat(){
         if(!view?.world)return;
         for(const entity of view.creatures.values())if(entity.rig){view.world.scene.remove(entity.rig.group);entity.rig.dispose();}
-        disposeScene(view.world.scene);view.world=null;view.key=null;view.creatures.clear();view.lastAngle=null;view.cameraKey=null;
+        disposeScene(view.world.scene);view.world=null;view.key=null;view.creatures.clear();view.lastAngle=null;view.cameraHint=null;view.cameraKey=null;
         view.renderer.renderLists.dispose();
     }
     function updateCoastalLighting(T,world,cameraY){
@@ -684,10 +720,11 @@ const Habitat3D = (() => {
             const key=index+'|'+pad+'|'+qualityName+'|'+textures.key+'|'+Number(gates.east)+Number(gates.west);
             if(view.key!==key){
                 unloadHabitat();
-                renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,q.dpr));
+                applyPixelRatio(renderer,q);
                 if(renderer.shadowMap){renderer.shadowMap.enabled=Boolean(q.shadow);renderer.shadowMap.type=T.PCFSoftShadowMap;}
                 view.world=createScene(T,index,pad,qualityName,gates);view.key=key;view.width=0;
             }
+            applyPixelRatio(renderer,q);
             const old=document.getElementById('uniqueOpticCanvas');canvas.hidden=false;old.hidden=true;
             const width=Math.max(1,Math.min(q.width,Math.round(canvas.clientWidth||600))),height=Math.max(1,Math.round(width*9/16));
             if(width!==view.width||height!==view.height){renderer.setSize(width,height,false);camera.aspect=width/height;camera.updateProjectionMatrix();view.width=width;view.height=height;}
@@ -756,15 +793,15 @@ const Habitat3D = (() => {
             view.subjectId=focus.id??target.id;
             const {pose}=focus,keyForCamera=key+'|'+(focus.id??target.id)+'|'+cameraMode,extent=view.world.extent;
             const sameCamera=view.cameraKey===keyForCamera;
-            if(!sameCamera){view.lastAngle=null;view.cameraKey=keyForCamera;}
+            if(!sameCamera){view.lastAngle=null;view.cameraHint=null;view.cameraKey=keyForCamera;}
             let cameraResult, cameraInfo='';
             if(cameraMode==='tracking'||cameraMode==='orbit'||cameraMode==='action'||cameraMode==='field'){
                 const preferred=focus.rigged&&cameraMode!=='orbit'?(focus.flyer?.91:.57)+pose.yaw:yaw;
                 let partner=cameraMode==='action'&&['pursuit','stalk','flee','display'].includes(pose.interaction)?candidates.find(c=>c.id===pose.relatedId):null;
                 if(cameraMode==='field'&&containmentState?.incident?.search?.visible&&teamFocus)partner=candidates.find(c=>c.id===containmentState.incident.animalId)||null;
                 if(!partner&&teamFocus&&focus.id===containmentState?.incident?.animalId&&cameraMode!=='orbit')partner=teamFocus;
-                cameraResult=encounterCamera(T,view.world,focus,partner,zoom,camera.aspect)||resolveSpecimenCamera(T,view.world,focus,preferred,zoom,cameraMode,camera.aspect,cameraMode==='action'?null:view.lastAngle);
-                view.lastAngle=cameraResult.angle;
+                cameraResult=encounterCamera(T,view.world,focus,partner,zoom,camera.aspect)||resolveSpecimenCamera(T,view.world,focus,preferred,zoom,cameraMode,camera.aspect,cameraMode==='action'?null:view.lastAngle,cameraMode==='action'?null:view.cameraHint);
+                view.lastAngle=cameraResult.angle;view.cameraHint=cameraResult.score===5&&!cameraResult.encounter?cameraResult.hint:null;
                 // Smooth camera motion only if the intermediate pose is also
                 // safe and fully framed. Never interpolate blindly through foliage.
                 if(sameCamera&&cameraResult.score===5&&!cameraResult.encounter){
@@ -778,7 +815,7 @@ const Habitat3D = (() => {
                 cameraInfo=cameraResult.encounter?' · ENCOUNTER VIEW':cameraResult.score<5?' · LIMITED VIEW':cameraResult.adjusted?' · ADJUSTED ANGLE':' · AUTO-FRAMED';
             }else {
                 cameraResult=wideCamera(T,view.world,cameraMode,zoom,focus);
-                view.lastAngle=null;
+                view.lastAngle=null;view.cameraHint=null;
             }
             camera.position.copy(cameraResult.position);
             updateCoastalLighting(T,view.world,camera.position.y);
@@ -807,7 +844,7 @@ const Habitat3D = (() => {
             EnvironmentPBR.animate(view.world,seconds,night);
             canvas.classList.toggle('night-optics',night);
             renderer.render(view.world.scene,camera);
-            setStatus('habitatRendererStatus',profiles[index].name+' · '+view.world.layout.width+' × '+view.world.layout.width+' units · '+(cameraMode==='field'?'FIELD: '+(focus.name||'Search')+' · ':cameraMode==='action'?'DIRECTOR: '+(focus.name||'Specimen')+' · ':'')+residents.length+' resident'+(residents.length===1?'':'s')+' · '+(night?'LOW-LIGHT SIM':'3D CAMERA')+' · '+textures.label+' / '+q.label.toUpperCase()+cameraInfo+' · '+(focus.artLabel||'FAMILY ART')+(isEscaped(target)?' · CONTAINMENT INCIDENT':''));
+            setStatus('habitatRendererStatus',profiles[index].name+' · '+view.world.layout.width+' × '+view.world.layout.width+' units · '+(cameraMode==='field'?'FIELD: '+(focus.name||'Search')+' · ':cameraMode==='action'?'DIRECTOR: '+(focus.name||'Specimen')+' · ':'')+residents.length+' resident'+(residents.length===1?'':'s')+' · '+(night?'LOW-LIGHT SIM':'3D CAMERA')+' · '+textures.label+' / '+q.label.toUpperCase()+(pacing.scale<1?' · AUTO RES '+Math.round(pacing.scale*100)+'%':'')+cameraInfo+' · '+(focus.artLabel||'FAMILY ART')+(isEscaped(target)?' · CONTAINMENT INCIDENT':''));
             setStatus('habitatActivity',pose.activity||'OBSERVING');
             return true;
         }catch(error){
@@ -816,15 +853,15 @@ const Habitat3D = (() => {
             return false;
         }
     }
-    function setCamera(mode){if(['tracking','fixed','orbit','overview','action','field'].includes(mode)){cameraMode=mode;if(view){view.lastAngle=null;view.actionKey=null;}}}
-    function rotate(step){yaw+=step;cameraMode='orbit';if(view)view.lastAngle=null;const select=document.getElementById('habitatCameraMode');if(select)select.value='orbit';}
-    function setZoom(value){const n=Number(value);if(Number.isFinite(n)){zoom=Math.max(.7,Math.min(1.65,n));if(view)view.lastAngle=null;}}
+    function setCamera(mode){if(['tracking','fixed','orbit','overview','action','field'].includes(mode)){cameraMode=mode;if(view){view.lastAngle=null;view.cameraHint=null;view.actionKey=null;}}}
+    function rotate(step){yaw+=step;cameraMode='orbit';if(view){view.lastAngle=null;view.cameraHint=null;}const select=document.getElementById('habitatCameraMode');if(select)select.value='orbit';}
+    function setZoom(value){const n=Number(value);if(Number.isFinite(n)){zoom=Math.max(.7,Math.min(1.65,n));if(view){view.lastAngle=null;view.cameraHint=null;}}}
     function setQuality(name){
-        qualityName=EnvironmentPBR.validQuality(name);
+        qualityName=EnvironmentPBR.validQuality(name);resetFramePacing(true);
         EnvironmentPBR.saveQuality(qualityName);
         const select=document.getElementById('habitatGraphicsQuality');if(select)select.value=qualityName;
     }
     function getQuality(){return qualityName;}
     function setNight(enabled){night=Boolean(enabled);}
-    return {currentSubject:()=>view?.subjectId,updateResponseVehicle,updateCollisionRing,removeCollisionRing,encounterCamera,updateCareProp,removeCareProp,profiles,seedOf,groundHeight,specimenPose,specimenFrame,frameForArt,createScene,disposeScene,resolveSpecimenCamera,visibility,rayClear,cameraAim,screenFrame,wideCamera,updateReserveLighting,updateCoastalLighting,createCoastalWake,updateCoastalWake,disposeCoastalWake,draw,unloadHabitat,setCamera,rotate,setZoom,setNight,setQuality,getQuality};
+    return {currentSubject:()=>view?.subjectId,updateResponseVehicle,updateCollisionRing,removeCollisionRing,encounterCamera,updateCareProp,removeCareProp,profiles,seedOf,groundHeight,specimenPose,specimenFrame,frameForArt,createScene,disposeScene,resolveSpecimenCamera,visibility,rayClear,cameraAim,screenFrame,wideCamera,updateReserveLighting,updateCoastalLighting,createCoastalWake,updateCoastalWake,disposeCoastalWake,draw,unloadHabitat,setCamera,rotate,setZoom,setNight,setQuality,getQuality,resetFramePacing,observeFrame,renderScale};
 })();

@@ -1,6 +1,33 @@
-# Isla Nublar Terminal — v9.8.1 Field Operations
+# Prehistoric Park Control — v9.9.2 Live Camera Continuity
 
 Static browser park-management simulation. Open `index.html` through a static HTTP server or GitHub Pages; no build step or backend is required.
+
+## v9.9.2 — Live Camera Continuity (draft hotfix)
+
+- Linear movement and stride interpolation preserve collision-checked paths without easing to a halt each second. A short, render-only 150 ms timing buffer reuses the previous simulation segment to absorb ordinary timer variance; no extrapolation, save-format change or extra simulation ticks. Active containment uses the current segment for synchronized responders and wildlife.
+- Reuse the last valid camera distance and pitch as well as angle; recheck terrain, framing and all five visibility rays on every frame, with a full-search fallback.
+- Defer routine five-second camera saves to browser idle callbacks (800 ms deadline); commands, critical events, completed financial days and exit saves remain immediate. Avoid redundant state synchronization and hidden Operations UI work.
+- Retain original biome artwork, all quality presets, adaptive resolution, enclosure collision checks and existing gameplay. Regression tests cover irregular tick presentation, segment continuity, idle-save cancellation and cached camera obstruction recovery. Real browser/GPU acceptance remains required.
+
+## v9.9.1 — Business Stability (draft hotfix)
+
+- Restore portable climate and species artwork without multi-megabyte CSS declarations: every embedded original asset is decoded once to a short, shared Blob URL. The offline build injects direct, short atlas background-image rules; all eight climate tile positions remain unchanged. Hosted artwork still uses local assets.
+- Camera motion uses the most recent simulation tick timestamp and bounded interpolation instead of accumulating capped frame deltas. Visual timing is independent of graphics performance; wildlife simulation and collision checks are unchanged.
+- Request a high-performance GPU for WebGL and adapt only device render resolution (60–100% of the chosen preset) after sustained slow frame times; restore resolution cautiously on faster frames. Quality selection resets the adaptive scale. No automatic simplification of collision or terrain.
+- Skip hidden registry/census/lab/finance rebuilds during live-camera ticks; refresh on navigation. Reuse unchanged select options, financial rows and text. Routine simulation checkpoints every five seconds, critical transitions and finances immediately, explicit actions and page exit still saved.
+- Remove decorative full-screen scanline overlays from 3D and executive screens. No changes to the four-currency rules, save format, original artwork or 68-specimen catalog.
+- Reproducible portable build: node tools/build-offline.cjs /path/to/review.html. node tests/offline.cjs verifies real Blob URLs, all 13 image files byte-for-byte, eight climate sprite positions, and the actual embedded application's boot/navigation/save under a DOM fixture. node tests/regression.cjs includes clock, adaptive scale and hidden-HUD tests. Real browser/GPU acceptance still required.
+
+## v9.9 — The Business of Survival (draft)
+
+- Executive desk is the landing screen; grouped Management / Park / Science navigation, persistent four-currency wallet, mobile screen selector, tabbed workspaces, progressive disclosure for Operations, and clean high-contrast management cards. Public-facing legacy character names and film dialogue were removed from the touched interface; the repository name and internal identifiers are unchanged.
+- **Cash** ($25,000 initial working capital for new and migrated local saves), **Amber** and **DNA** (unchanged existing balances and genetics/extraction mechanics), **Diamonds** (initial zero, 0.4% of successful rare-node extractions award one). Diamond purchases are not enabled; this browser-local balance is not safe for paid goods and must never be treated as an authoritative payment ledger.
+- Each 30 active seconds closes one simulated operating day: admissions/capacity, ticket demand, concessions, research contracts, payroll, utilities/upkeep, animal upkeep, marketing, guest satisfaction/reputation. Reports and bounded transaction ledger persist. Cash does not go negative; mandatory expenses accrue arrears, which can be repaid without double-expensing.
+- Five departments with paid recruitment/release, payroll and service/research impacts; ranger losses reduce department headcount and injuries temporarily reduce availability. Real breaches automatically suspend admissions; reopening requires the incident to clear. Safe drills never impose breach costs or human casualty penalties. AI rover remains available without a ranger.
+- Procurement: buy bulk rations/medical kits (consumed by manual specimen care) and timed marketing campaigns. Construction, feeding, treatment, fence boosts and repairs use Cash; science/genome/hatchery actions still use Amber/DNA. No inventory purchases with Diamonds yet.
+- Guest complaints arise from low satisfaction; responder claims/compensation arise from actual real-incident casualties with liability enabled. Optional insurance reduces future response/compensation/claim costs. Manage separate demand, expense, complaint and liability options independently of wildlife difficulty. These are fictional simplified systems, not real-world accounting/insurance/legal models.
+- Save schema v3 gains optional strictly validated business data including finance, staffing, cases, settings, inventories and mining finds; old saves retain original Amber, DNA, animals, eggs and research and receive a fresh business account. No real money, individual staff roster, physical visitor NPCs, court simulation, multiplayer or land expansion marketplace yet.
+- Tests: `node tests/business.cjs`; `node tests/regression.cjs`; existing containment, collision and ecology suites. Review before merging/deploying.
 
 ## v9.8.1 Field Operations
 

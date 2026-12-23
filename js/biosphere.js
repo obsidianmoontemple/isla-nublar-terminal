@@ -2,6 +2,28 @@
 const MAX_ANIMALS = 240, MAX_EGGS = 6, DAY_SECONDS = 30;
 let animals = [], eggs = [], nextAnimalId = 1, nextEggId = 1, parkSeconds = 0;
 let biosphereTimer = null;
+let parkTickAt = performance.now();
+function visualParkTime(now=performance.now()){return parkSeconds+Math.max(0,Math.min(1,(now-parkTickAt)/1000));}
+// A small, render-only jitter buffer absorbs normal timer variance without
+// changing the game clock. It never extrapolates outside checked segments.
+// Active incident/escort presentation stays on the current segment so the
+// animal and responder always use the same collision-checked fraction.
+function cameraPresentationTime(clock,now=performance.now()){
+    const buffered=!containmentState?.incident&&ecologyEngine?.previous?.time===parkSeconds-1;
+    const lower=Math.max(0,parkSeconds-(buffered?1:0)),upper=parkSeconds+1;
+    const ideal=Math.max(lower,visualParkTime(now)-(buffered?.15:0));
+    if(!Number.isFinite(clock.time)||!Number.isFinite(clock.at)||now<clock.at||now-clock.at>1500||clock.tick>parkSeconds){
+        clock.time=ideal;
+    }else{
+        const dt=Math.max(0,(now-clock.at)/1000),prediction=clock.time+dt;
+        // Gently reconcile timer jitter instead of resetting the visual
+        // clock at every tick. A delayed frame uses its true elapsed time.
+        const correction=Math.max(-dt*.08,Math.min(dt*.08,(ideal-prediction)*.10));
+        clock.time=Math.max(lower,Math.min(upper,Math.max(clock.time,prediction+correction)));
+    }
+    clock.at=now;clock.tick=parkSeconds;
+    return clock.time;
+}
 let ecologyEngine=null, ecologySettings=null, containmentState=null;
 const biomeProfiles = [
     {capacity:6, description:'Humid canopy, tall browse and shaded clearings'},
@@ -132,7 +154,7 @@ function ecologySync(){
     Ecology.sync(ecologyEngine,ecologyRecords(),parkSeconds);
 }
 function ecologyPose(a,s,seconds){
-    return Ecology.pose(ecologyEngine,Containment.effective(containmentState,ecologyRecord(a,s)),Math.max(parkSeconds,seconds),Habitat3D.groundHeight)
+    return Ecology.pose(ecologyEngine,Containment.effective(containmentState,ecologyRecord(a,s)),containmentState?.incident?Math.max(parkSeconds,seconds):seconds,Habitat3D.groundHeight,!containmentState?.incident)
         ||Habitat3D.specimenPose(a,s.type,sectorList.indexOf(a.zone),seconds,s.diet);
 }
 function refreshEcologyControls(){
@@ -158,7 +180,11 @@ function updateEcologyTelemetry(a){
     text('telemetryEnergy',s?Math.round(s.energy)+'%':'—');
 }
 function tickEcology(){
-    ecologySync();let changed=false;
+    // E.step already synchronizes residents and validates the swept paths.
+    // Only active recovery needs the earlier sync for evasion preparation.
+    if(!ecologyEngine||!containmentState||!ecologySettings||containmentState.incident)ecologySync();
+    const hadIncident=Boolean(containmentState.incident);
+    let changed=false;
     const {effects,events,securityEvents,changed:incidentChanged}=Containment.tick(containmentState,ecologyEngine,baseEcologyRecords(),securityPads(),parkSeconds,ecologySettings,zoneVoltages,baseVoltages);
     const byAnimal=new Map(animals.map(a=>[a.id,a])),dead=new Set();
     for(const e of effects){const a=byAnimal.get(e.id);if(!a||dead.has(a.id))continue;
@@ -178,8 +204,9 @@ function tickEcology(){
     }
     const labels={stalk:'stalking',pursuit:'pursuing',contact:'encounter / prey escapes',display:'threat display at',drink:'drinking',graze:'foraging',feed:'feeding on supplied ration',rest:'settling to rest'};
     for(const e of events.slice(0,12)){const a=byAnimal.get(e.id),b=byAnimal.get(e.target);if(a)logMessage(individualLabel(a)+' · '+labels[e.kind]+(b?' · '+individualLabel(b):'')+(e.injury?' · injury':''));}
-    if(activeAnimal())updateEcologyTelemetry(activeAnimal());
-    refreshContainment();return changed||incidentChanged;
+    if(activeAnimal()&&byId('parkView').classList.contains('active'))updateEcologyTelemetry(activeAnimal());
+    if(hadIncident||containmentState.incident||securityEvents.length||byId('ops').classList.contains('active'))refreshContainment();
+    return changed||incidentChanged;
 }
 function updateNeeds(a) {
     const s=speciesFor(a.speciesId),risk=cohabitRisk(a);
@@ -203,7 +230,10 @@ function animalMood(a) {
 }
 function tickBiosphere() {
     if(document.hidden)return;
-    parkSeconds++;
+    parkSeconds++;parkTickAt=performance.now();
+    const oldRoster=animals.map(a=>a.id).join(',');
+    const incidentStamp=()=>{const i=containmentState?.incident;return [i?.id,i?.phase,i?.pad,i?.team?.staged,containmentState?.humanInjuries,containmentState?.humanLosses,containmentState?.losses,containmentState?.recovered].join('|');};
+    const oldIncident=incidentStamp();
     let changed=false;
     for(const e of eggs)e.remaining--;
     const due=eggs.filter(e=>e.remaining<=0);
@@ -215,12 +245,26 @@ function tickBiosphere() {
     }
     if(parkSeconds%DAY_SECONDS===0){animals.forEach(updateNeeds);changed=true;}
     changed=tickEcology()||changed;
+    const rosterChanged=oldRoster!==animals.map(a=>a.id).join(',');
+    const financialChanged=businessTick();
     text('parkDay',`Park day ${Math.floor(parkSeconds/DAY_SECONDS)+1}`);
     if(byId('hatchery').classList.contains('active')) {
         renderHatchery(); if(changed)updateHatcheryDestination();
     }
-    if(changed){renderBiosphereRegistry();renderSectorCensus(activeSectorFilter);updateWuTargetSelect();updateFeedSelectors();if(activeAnimal())updateTelemetry(activeAnimal());}
-    if(changed||parkSeconds%10===0)saveGame();
+    // Rebuild only the screen being viewed. The simulation and saves continue
+    // independently; switchTab refreshes each deferred screen on entry.
+    if(changed){
+        if(byId('biosphere').classList.contains('active'))renderBiosphereRegistry();
+        if(byId('sectorDetailView').classList.contains('active'))renderSectorCensus(activeSectorFilter);
+        if(byId('genetics').classList.contains('active'))updateWuTargetSelect();
+        if(byId('parkView').classList.contains('active')&&activeAnimal())updateTelemetry(activeAnimal());
+    }
+    if(rosterChanged){updateFeedSelectors();updateWuTargetSelect();if(!byId('hatchery').classList.contains('active'))updateHatcherySelect();}
+    // Keep critical transitions and completed business days durable immediately.
+    // Routine movement/vitals checkpoints every 5 seconds avoid synchronously
+    // serializing the full park every second during a long active breach.
+    if(rosterChanged||financialChanged||oldIncident!==incidentStamp())saveGame();
+    else if(parkSeconds%5===0)queueRoutineSave();
 }
 function startBiosphereClock() {
     if(biosphereTimer!==null)clearInterval(biosphereTimer);
@@ -244,13 +288,13 @@ function careForAnimal(a,action) {
     if(isEscaped(a)){logMessage('Recover the escaped specimen before routine care.');return;}
     if(action==='feed'){
         if(a.hunger===0){logMessage('Specimen is already fed.');return;}
-        if(amber<3){logMessage('Feeding costs 3 amber.');return;}
-        amber-=3;a.hunger=clamp(a.hunger-45);a.stress=clamp(a.stress-5);
+        if(businessState.rations>0)businessState.rations--;else if(!operationalCharge(45,'Specimen feeding'))return;
+        a.hunger=clamp(a.hunger-45);a.stress=clamp(a.stress-5);
         ecologySync();if(ecologySettings.enabled)Ecology.requestRation(ecologyEngine,a.id);
     }else if(action==='treat'){
         if(a.health===100&&a.stress===0){logMessage('Treatment not needed.');return;}
-        if(amber<8){logMessage('Treatment costs 8 amber.');return;}
-        amber-=8;a.health=clamp(a.health+25);a.stress=clamp(a.stress-25);
+        if(businessState.medical>0)businessState.medical--;else if(!operationalCharge(120,'Veterinary treatment'))return;
+        a.health=clamp(a.health+25);a.stress=clamp(a.stress-25);
     }else if(action==='agitate')a.stress=clamp(a.stress+20);
     else return;
     updateResourceUI();updateTelemetry(a);renderBiosphereRegistry();renderSectorCensus(activeSectorFilter);
@@ -282,16 +326,17 @@ function refreshContainment(){
     text('securityStats','Recovered: '+c.recovered+' · Animal losses: '+c.losses+' · Injured responders: '+c.humanInjuries+' · Responder fatalities: '+c.humanLosses);
     text('securityHistory',c.history.slice(0,5).map(x=>'#'+x.id+' · '+(speciesFor(x.speciesId)?.name||'Specimen')+' · '+x.outcome.toUpperCase()+(x.drill?' (drill)':'')).join(' | ')||'No completed incidents');
     byId('securityFrequency').value=c.options.frequency;byId('securityMortality').checked=c.options.mortality;byId('securityHumanInjuries').checked=c.options.humanInjuries;byId('securityHumanMortality').checked=c.options.humanMortality;
-    byId('securityDrill').disabled=!!i||!a;byId('securityDispatch').disabled=!i||!!i.team;byId('securityManual').disabled=!i||!!i.team;byId('securityLocate').disabled=!asset;
+    byId('securityDrill').disabled=!!i||!a;byId('securityDispatch').disabled=!i||!!i.team;byId('securityManual').disabled=!i||!!i.team||(!i.drill&&availableRangers()===0);byId('securityLocate').disabled=!asset;
+    if(byId('securityFieldPanel'))byId('securityFieldPanel').hidden=!(i?.team&&i.search?.mode==='manual');
     refreshFieldControls();
-    byId('securityRepair').disabled=!a||condition===100||amber<5||!!(i&&i.zone===z&&[i.home,i.dest].includes(a.paddock));
+    byId('securityRepair').disabled=!a||condition===100||businessState?.cash<200||!!(i&&i.zone===z&&[i.home,i.dest].includes(a.paddock));
 }
 function setContainmentFrequency(value){if(!['off','low','normal','high'].includes(value))return;containmentState.options.frequency=value;refreshContainment();saveGame();}
 function setContainmentMortality(value){containmentState.options.mortality=value===true;refreshContainment();saveGame();}
 function startContainmentDrill(){const a=securitySelection();if(!a)return;const r=ecologyRecord(a);if(Containment.start(containmentState,r,securityPads()[r.zone],parkSeconds,true)){logMessage('SAFE RECOVERY DRILL · '+individualLabel(a));refreshGameUI();saveGame();}}
-function dispatchContainment(mode='auto'){if(Containment.dispatch(containmentState,mode)){logMessage(mode==='manual'?'Player-led ranger dispatched. Choose a search sector.':'AI rover dispatched to survey terrain.');refreshContainment();saveGame();}}
+function dispatchContainment(mode='auto'){if(mode==='manual'&&containmentState.incident&&!containmentState.incident.drill&&availableRangers()===0){logMessage('No available ranger. Hire a responder or dispatch the AI rover.');return;}if(Containment.dispatch(containmentState,mode)){logMessage(mode==='manual'?'Player-led ranger dispatched. Choose a search sector.':'AI rover dispatched to survey terrain.');refreshContainment();saveGame();}}
 function locateContainment(){const i=containmentState.incident;if(i){const index=animals.findIndex(a=>a.id===i.animalId);if(index>=0){Habitat3D.setCamera('field');byId('habitatCameraMode').value='field';jumpToFeed(index);}}}
-function repairContainment(){const a=securitySelection();if(!a||amber<5)return;const z=sectorList.indexOf(a.zone);if(Containment.integrity(containmentState,z,a.paddock)<100&&Containment.repair(containmentState,z,a.paddock)){amber-=5;updateResourceUI();logMessage('Perimeter repaired: '+a.paddock+' (5 Amber).');refreshContainment();saveGame();}}
+function repairContainment(){const a=securitySelection();if(!a||businessState.cash<200)return;const z=sectorList.indexOf(a.zone);if(Containment.integrity(containmentState,z,a.paddock)<100&&Containment.repair(containmentState,z,a.paddock)){operationalCharge(200,'Perimeter repair');logMessage('Perimeter repaired: '+a.paddock+' ($200).');refreshContainment();saveGame();}}
 
 function setRangerSafety(k,value){if(!['humanInjuries','humanMortality'].includes(k))return;containmentState.options[k]=value===true;refreshContainment();saveGame();}
 function refreshFieldControls(){

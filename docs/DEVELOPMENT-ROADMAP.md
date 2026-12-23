@@ -15,17 +15,20 @@ The player runs a wildlife enterprise from the control room, managing the busine
 - Implemented: actual land location separate from assigned paddock, open gate corridors, one active incident, manual safe drills, optional automatic wear/risk, physical response rover interception and guided return. Local save history and independent injury/mortality controls.
 - Further work: specialist staff, multi-incident dispatch, quarantine, species-specific combat and recovery animations, marine/aerial containment, construction and power failures, guest and financial consequences. No player park can suffer irreversible harm from another player without explicit consent.
 
-## v9.8.1 — Field Operations (current proposed update)
+## v9.8.1 — Field Operations
 - Player-led on-foot ranger or autonomous rover. Coarse clues, terrain search sectors, direct short movement orders, visual contact/loss, animal evasion/exertion, explicit manual authorization and interruptible recovery link.
 - Independent optional responder injury/fatality counters, medical withdrawal, safe drills, and persistence. Guest casualties, individual employees, liability costs, continuous between-reserve escort animation and multi-incident dispatch require later systems.
 
-## v9.9 and beyond — Economy and executive operations
-Three currencies:
-- Park Credits: operating income from admissions, businesses and contracts; pays staff, utilities, maintenance, services and ordinary construction.
-- Amber: earned through digs, research achievements and expeditions; funds specialist acquisitions and discovery items.
-- Cash: exclusively purchased with real money; no browser-side granting. Clearly priced packs, speed-ups, genome purchases, premium decor, optional expansions and memberships. DNA remains a genetic ingredient rather than a fourth general-purpose currency.
-- Never assume pricing or real-money launch dates; validate economics with a test-only environment first. Existing saves require an explicit migration/backup path.
+## v9.9 — The Business of Survival (current draft)
+Four currencies (owner-approved):
+- Cash / dollars: operating income from admissions, concessions and contracts; pays staff, utilities, maintenance, services and ordinary construction.
+- Amber: earned through digs and discoveries; funds research and specialist acquisitions.
+- DNA: separately tracked genetic currency from successful extractions; funds genome development, incubation and genetic modifications.
+- Diamonds: premium currency intended for real-money purchases and rare legitimate discoveries. Local prototype starts at zero; successful rare-node extractions have a 0.4% Diamond find chance. No real-money purchase or authoritative premium balance until secure backend fulfillment is implemented.
+- Existing resource balances stay intact. New business account begins with fictional $25,000; balance/prices and probabilities are provisional.
+- Implemented compact executive HUD, independent economic options, departmental staffing/payroll, admissions/concessions/contracts, reputation and guest satisfaction, procurement, ledger/arrears, incident-linked closure/compensation and simplified claims. Guest counts are aggregate, not simulated individual NPCs.
 
+## v10.0 and beyond — park construction, genetics, commerce and social gameplay
 Operations:
 - Acquisition, purchasing, finance, budgets, cash flow, staff scheduling, guest admissions and satisfaction, marketing, maintenance, power and security, veterinarians, genetics, incubation, expeditions and research.
 - Fictional complaints, refunds, incident reports, liability claims, settlements, insurance and reputation. Decisions have meaningful cross-department consequences.

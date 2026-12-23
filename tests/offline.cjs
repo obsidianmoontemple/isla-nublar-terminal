@@ -1,0 +1,46 @@
+// Verify the actual portable build: real Blob URLs, exact atlas bytes, two CSS
+// bindings and all eight sprite coordinates, plus a boot/navigation/save smoke test.
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),vm=require('node:vm'),{execFileSync}=require('node:child_process');
+const root=path.resolve(__dirname,'..'),tmp=fs.mkdtempSync(path.join(os.tmpdir(),'park-offline-')),file=path.join(tmp,'review.html');
+async function main(){
+    execFileSync(process.execPath,[path.join(root,'tools/build-offline.cjs'),file]);
+    const html=fs.readFileSync(file,'utf8'),scripts=[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m=>m[1]);
+    const cssNodes=[],doc={createElement:()=>({}),head:{appendChild:n=>cssNodes.push(n)}};
+    const context=vm.createContext({URL,Blob,atob,document:doc});
+    vm.runInContext(scripts[0],context);
+    const refs=vm.runInContext('OFFLINE_ASSETS',context),names=Object.keys(refs);
+    assert.equal(names.length,13);assert.equal(cssNodes.length,1);
+    for(const name of names){
+        const url=refs[name];assert.match(url,/^blob:/);assert.ok(url.length<150);
+        const bytes=Buffer.from(await (await fetch(url)).arrayBuffer());assert.deepEqual(bytes,fs.readFileSync(path.join(root,name)),name);
+    }
+    assert.ok(cssNodes[0].textContent.includes('.biome-preview{background-image:url("'+refs['assets/biome-atlas.png']+'")}'));
+    assert.ok(cssNodes[0].textContent.includes('.animal-portrait{background-image:url("'+refs['assets/prehistoric-atlas.png']+'")}'));
+    assert.ok(cssNodes[0].textContent.length<400);assert.doesNotMatch(html,/--offline-biome-atlas/);
+    const positions=[...html.matchAll(/class="sector-preview-screen biome-preview" style="background-position:([^"]+)"/g)].map(m=>m[1]);
+    assert.deepEqual(positions,['0% 0.0000%','100% 0.0000%','0% 33.3333%','100% 33.3333%','0% 66.6667%','100% 66.6667%','0% 100.0000%','100% 100.0000%']);
+    assert.match(html,/\.biome-preview\{[^}]*background-size:200% 400%/);
+    // Execute the exact portable HTML with the regression suite's DOM fixture.
+    let source=fs.readFileSync(path.join(__dirname,'regression.cjs'),'utf8');
+    source=source.slice(0,source.indexOf('const {run,ids,storage,frames,intervals}=fixture();'));
+    source=source.replace("const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');","const html = offlineHTML;");
+    source=source.replace('const document={getElementById:',"const document={head:{appendChild:noop},getElementById:");
+    const start=source.indexOf("    for (const p of ['js/business.js'");
+    const end=source.indexOf('    const run=',start);
+    assert.ok(start>=0&&end>start);
+    source=source.slice(0,start)+"    for(const script of inlineScripts)vm.runInContext(script,context);\n"+source.slice(end);
+    const fixture=new Function('require','__dirname','offlineHTML','inlineScripts',source+'\nreturn fixture;')(require,__dirname,html,scripts);
+    const f=fixture(new Map(),{URL,Blob,atob});
+    assert.equal(f.ids.walletCash.textContent,'$25,000');
+    f.run("switchTab('sectors');jumpToFeed(0);for(let i=0;i<30;i++)tickBiosphere();switchTab('business');saveGame()");
+    assert.equal(f.run('parkSeconds'),30);
+    assert.equal(f.frames.size,0);
+    assert.ok([...f.storage.keys()].every(k=>k.startsWith('park-control-offline')));
+    assert.match(f.run("OFFLINE_ASSETS['assets/biome-atlas.png']"),/^blob:/);
+    assert.match(f.run('SpecimenArt.sheets[0].file'),/^blob:/);
+    for(const url of Object.values(refs))URL.revokeObjectURL(url);
+    for(const url of Object.values(f.run('OFFLINE_ASSETS')))URL.revokeObjectURL(url);
+    console.log('PASS all 13 embedded assets byte-identical; 8 climate cells; short CSS/object URLs; exact portable game boot, camera and save.');
+}
+main().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>fs.rmSync(tmp,{recursive:true,force:true}));

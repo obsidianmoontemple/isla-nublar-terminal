@@ -140,6 +140,10 @@ function switchTab(tabId, event) {
         b.setAttribute('aria-current', active ? 'page' : 'false');
     });
     panel.classList.add('active');
+    document.body?.classList.toggle('clean-screen',tabId==='business'||tabId==='parkView');
+    if(byId('terminalScreen'))byId('terminalScreen').value=tabId==='sectorDetailView'?'sectors':tabId;
+    if(tabId==='business')refreshBusiness();
+    if(tabId==='ops')refreshContainment();
     if (tabId === 'parkView') {
         if (!activeAnimal()) activeFeedIndex=0;
         updateFeedSelectors();
@@ -175,8 +179,8 @@ function initApp() {
     });
     initMiningCanvas();
     refreshGameUI();
-    switchTab('sectors');
-    logMessage(restored ? 'Saved park restored. Terminal v9.8.1 online.' : 'Terminal v9.8.1 online.');
+    switchTab('business');
+    logMessage(restored ? 'Saved park restored. Terminal v9.9.2 online.' : 'Terminal v9.9.2 online.');
     startBiosphereClock();
     document.addEventListener('visibilitychange', () => {
         if (document.hidden) stopMiningSession('Mining session ended while terminal was hidden.');
@@ -189,7 +193,9 @@ function getUnlockedDinos() {
 
 function updateFeedSelectors() {
     const container=document.getElementById('feedSelectorButtons'); if(!container)return;
-    container.innerHTML='';
+    const key=animals.map(a=>a.id+':'+a.speciesId).join('|');
+    if(container.dataset.feedRoster===key)return;
+    container.dataset.feedRoster=key;container.innerHTML='';
     animals.forEach((a,i)=>{const btn=document.createElement('button');btn.className='sector-btn';btn.style.whiteSpace='nowrap';btn.textContent=individualLabel(a);btn.onclick=()=>jumpToFeed(i);container.appendChild(btn);});
 }
 
@@ -271,6 +277,7 @@ function mineAt(x, y) {
     record.count = Math.min(record.required, record.count + drillLevel);
     dna += (node.isRare ? 15 : 5) * drillLevel;
     amber += (node.isRare ? 20 : 5) * drillLevel;
+    businessDiscovery(node.isRare);
     const unlocked = before < record.required && record.count === record.required;
     if (unlocked) {
         logMessage(`Genome unlocked: ${node.dinoName}. Genome available in the hatchery.`);
@@ -413,10 +420,10 @@ function boostClimateVoltage(zoneNum) {
     const i = zoneNum - 1;
     if (!Number.isInteger(i) || i < 0 || i >= zoneVoltages.length) return;
     if (zoneVoltages[i] >= 60000) { logMessage('Fence already at maximum simulated voltage.'); return; }
-    if (amber < 10) { logMessage('Fence boost requires 10 amber.'); return; }
-    amber -= 10; zoneVoltages[i] = Math.min(60000, zoneVoltages[i] + 10000);
+    if (!operationalCharge(120,'Fence boost')) return;
+    zoneVoltages[i] = Math.min(60000, zoneVoltages[i] + 10000);
     updateResourceUI(); updatePowerUI();
-    logMessage(`Fence boost applied to ${sectorList[i]} (10 amber).`); saveGame();
+    logMessage(`Fence boost applied to ${sectorList[i]} ($120).`); saveGame();
 }
 
 function triggerDinoMood(action) {careForAnimal(activeAnimal(),action);}
@@ -476,18 +483,17 @@ function loadOpticFeed(index) {
     activeFeedIndex=index;updateTelemetry(initial);
     const canvas=byId('uniqueOpticCanvas'),ctx=canvas.getContext('2d');if(!ctx)return;
     if(animationFrameId!==null)cancelAnimationFrame(animationFrameId);
-    let prev=null,clock=parkSeconds;
+    // Interpolate against the actual simulation tick, not an accumulating frame clock.
+    // Slow renders and tab throttling must not freeze or jump the motion phase.
+    Habitat3D.resetFramePacing();
+    let presentationClock={};
     syncHabitatControls();
     function frame(now=performance.now()) {
         if(!byId('parkView').classList.contains('active'))return;
         const a=activeAnimal(),s=a&&speciesFor(a.speciesId);if(!a||!s)return;
-        const dt=Math.max(0,Math.min(.1,(now-(prev??now))/1000));prev=now;
-        if(!document.hidden){
-            clock+=dt;
-            // Realign after game-state reloads or tab throttling without accumulating time in hidden tabs.
-            if(Math.abs(clock-parkSeconds)>2)clock=parkSeconds;
-        }
-        if(document.hidden){animationFrameId=requestAnimationFrame(frame);return;}
+        if(document.hidden){Habitat3D.resetFramePacing();presentationClock={};animationFrameId=requestAnimationFrame(frame);return;}
+        const clock=cameraPresentationTime(presentationClock,now);
+        if(byId('opticRenderMode').value!=='artwork')Habitat3D.observeFrame(now);
         if(Habitat3D.draw(a,clock)){
             byId('habitatHUD').hidden=false;
             const subject=animals.find(x=>x.id===Habitat3D.currentSubject())||a;

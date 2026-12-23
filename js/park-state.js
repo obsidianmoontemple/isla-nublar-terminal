@@ -10,11 +10,12 @@ const MOODS = {
     agitate: { moodState: 'agitated', baseMood: '⚡ [AGITATED / THREATENING]', emoji: '⚡' }
 };
 const byId = id => document.getElementById(id);
-function text(id, value) { const el = byId(id); if (el) el.textContent = String(value); }
+function text(id, value) { const el=byId(id),next=String(value); if(el&&el.textContent!==next)el.textContent=next; }
 
 function updateResourceUI() {
-    ['amberCount', 'miningAmberCount', 'opsAmberCount'].forEach(id => text(id, amber));
-    ['dnaCount', 'miningDnaCount', 'opsDnaCount'].forEach(id => text(id, dna));
+    businessSync();text('walletCash',Business.money(businessState.cash));text('walletDiamonds',businessState.diamonds);
+    ['walletAmber','amberCount', 'miningAmberCount', 'opsAmberCount'].forEach(id => text(id, amber));
+    ['walletDNA','dnaCount', 'miningDnaCount', 'opsDnaCount'].forEach(id => text(id, dna));
 }
 function updateMiningUI() {
     text('drillLevelText', drillLevel);
@@ -54,7 +55,7 @@ function updatePowerUI() {
 }
 function refreshGameUI() {
     ecologySync();refreshEcologyControls();refreshContainment();
-    updateResourceUI(); updateMiningUI(); updatePowerUI(); updateLabUI();
+    updateResourceUI(); refreshBusiness(); updateMiningUI(); updatePowerUI(); updateLabUI();
     renderGenomeVault(); renderBiosphereRegistry(); renderSectorCensus(activeSectorFilter);
     if(!activeAnimal())activeFeedIndex=0;
     if(activeAnimal())updateTelemetry(activeAnimal());
@@ -62,7 +63,7 @@ function refreshGameUI() {
 }
 function updateTelemetry(a) {
     const s=speciesFor(a.speciesId),risk=cohabitRisk(a);
-    text('activeFeedTitle', `Isla Nublar Live Optics // ${a.zone} [${actualPaddock(a)}]`);
+    text('activeFeedTitle', `Park Live Optics // ${a.zone} [${actualPaddock(a)}]`);
     text('telemetryName',individualLabel(a)); text('telemetrySector',a.zone);text('telemetryPaddock',actualPaddock(a)+(isEscaped(a)?' · Home: '+a.paddock:''));
     text('telemetryDiet',s.diet);text('telemetryStatusTag',animalMood(a));text('telemetryType',s.type.toUpperCase()+' PHYSIOLOGY');
     text('telemetryThreat',s.threat);text('telemetryTrait',a.trait);
@@ -76,6 +77,7 @@ function updateTelemetry(a) {
 }
 function setOptions(id, values, chosen) {
     const select = byId(id);
+    if(Array.from(select.options).length===values.length&&Array.from(select.options).every((o,i)=>o.value===values[i])){if(values.includes(chosen)&&select.value!==chosen)select.value=chosen;return;}
     select.innerHTML = '';
     values.forEach(value => {
         const opt = document.createElement('option'); opt.value = value; opt.textContent = value; select.appendChild(opt);
@@ -136,6 +138,7 @@ function breedNamedHybrid() {
 function createPaddock() {
     const pads = paddocksBySector[activeSectorFilter];
     if (!pads || pads.length >= MAX_PADDOCKS) { logMessage('Paddock limit reached.'); return; }
+    if(!operationalCharge(1800,"Paddock construction"))return;
     const name = `Paddock ${pads.length + 1}`;
     pads.push(name);
     renderSectorCensus(activeSectorFilter);
@@ -159,7 +162,7 @@ function snapshotGame() {
         ...(d.hybrid ? {baseId: d.baseId, donor1: d.donor1, donor2: d.donor2} : {})}));
     return {version: 3, amber, dna, labLevel, drillLevel, splicedTotal, zoneVoltages: [...zoneVoltages],
         paddockCounts: sectorList.map(zone => paddocksBySector[zone].length),
-        shards: baseSpecies.map(d => genomeVault[d.name].count), specimens, animals: animals.map(a=>({...a})), eggs: eggs.map(e=>({...e})), nextAnimalId,nextEggId,parkSeconds,ecology:{settings:ecologySettings||Ecology.settings(null),state:Ecology.exportState(ecologyEngine)},containment:Containment.exportState(containmentState)};
+        shards: baseSpecies.map(d => genomeVault[d.name].count), specimens, animals: animals.map(a=>({...a})), eggs: eggs.map(e=>({...e})), nextAnimalId,nextEggId,parkSeconds,ecology:{settings:ecologySettings||Ecology.settings(null),state:Ecology.exportState(ecologyEngine)},containment:Containment.exportState(containmentState),business:JSON.parse(JSON.stringify(businessState||Business.create(parkSeconds,containmentState)))};
 }
 function validInt(value, min, max) { return Number.isSafeInteger(value) && value >= min && value <= max; }
 function validateCatalog(data) {
@@ -242,13 +245,15 @@ function validateGame(data) {
     if(data.ecology!=null&&(typeof data.ecology!=='object'||Array.isArray(data.ecology)||!data.ecology.settings))throw Error('Invalid ecology archive.');
     const lookup=id=>restored.find(s=>s.id===id);
     const security=Containment.restore(data.containment,baseEcologyRecords(individuals,lookup),securityPads(pads),data.parkSeconds,id=>Boolean(lookup(id)),data.nextAnimalId);
+    const business=Business.restore(data.business,data.parkSeconds,security);
     const options=Ecology.settings(data.ecology?.settings),engine=Ecology.restore(data.ecology?.state,ecologyRecords(individuals,lookup,security),data.parkSeconds);
-    return {...result,options,engine,security,individuals,pending,nextIndividualId:data.nextAnimalId,nextIncubatorId:data.nextEggId,parkTime:data.parkSeconds,migrated:data.version<3};
+    return {...result,options,engine,security,business,individuals,pending,nextIndividualId:data.nextAnimalId,nextIncubatorId:data.nextEggId,parkTime:data.parkSeconds,migrated:data.version<3};
 }
-function applyValidatedGame({data,pads,restored,individuals,pending,nextIndividualId,nextIncubatorId,parkTime,options,engine,security}) {
+function applyValidatedGame({data,pads,restored,individuals,pending,nextIndividualId,nextIncubatorId,parkTime,options,engine,security,business}) {
     containmentState=security||Containment.create();
+    businessState=business||Business.create(parkTime,containmentState);
     ecologySettings=options||Ecology.settings(null);ecologyEngine=engine||Ecology.create(parkTime);
-    animals=individuals;eggs=pending;nextAnimalId=nextIndividualId;nextEggId=nextIncubatorId;parkSeconds=parkTime;
+    animals=individuals;eggs=pending;nextAnimalId=nextIndividualId;nextEggId=nextIncubatorId;parkSeconds=parkTime;parkTickAt=performance.now();
     amber = data.amber; dna = data.dna; labLevel = data.labLevel; drillLevel = data.drillLevel; splicedTotal = data.splicedTotal;
     zoneVoltages = [...data.zoneVoltages]; Object.assign(paddocksBySector, pads);
     dinoDatabase.splice(0, dinoDatabase.length, ...restored);
@@ -257,7 +262,26 @@ function applyValidatedGame({data,pads,restored,individuals,pending,nextIndividu
     activeFeedIndex = 0; activeSectorFilter = sectorList[0];
     extractionTimer = 25 + drillLevel * 5; drillStability = 100;
 }
+let routineSaveHandle=null,routineSaveToken=0;
+function queueRoutineSave(){
+    // Routine writes are best-effort during camera idle time; critical events,
+    // player commands and pagehide still call saveGame synchronously.
+    if(!byId('parkView')?.classList.contains('active')||typeof window.requestIdleCallback!=='function')return saveGame();
+    if(routineSaveHandle===null){
+        const token=++routineSaveToken;
+        routineSaveHandle=window.requestIdleCallback(()=>{
+            if(token!==routineSaveToken)return;
+            routineSaveHandle=null;saveGame();
+        },{timeout:800});
+    }
+    return true;
+}
 function saveGame() {
+    if(routineSaveHandle!==null){
+        routineSaveToken++;
+        if(typeof window.cancelIdleCallback==='function')window.cancelIdleCallback(routineSaveHandle);
+        routineSaveHandle=null;
+    }
     try {
         localStorage.setItem(SAVE_KEY, JSON.stringify(snapshotGame()));
         text('saveStatus', 'Saved locally');

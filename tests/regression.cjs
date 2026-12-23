@@ -42,7 +42,7 @@ function fixture(storage = new Map(), extras = {}) {
     const context=vm.createContext({console,document,localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)},performance:{now:()=>0},setTimeout:noop,
         setInterval:()=>{intervals.add(++timer);return timer;},clearInterval:id=>intervals.delete(id),requestAnimationFrame:()=>{frames.add(++timer);return timer;},cancelAnimationFrame:id=>frames.delete(id),confirm:()=>true,...extras});
     context.window=context;
-    for (const p of ['js/park-state.js','js/biosphere.js','js/specimen-art.js','js/pbr-environment.js','js/behavior.js','js/containment.js','js/rig-catalog.js','js/refined-brachiosaurus.js','js/creature-rigs.js','js/habitat-3d.js','js/core.js']) vm.runInContext(read(p),context,{filename:p});
+    for (const p of ['js/business.js','js/park-state.js','js/biosphere.js','js/specimen-art.js','js/pbr-environment.js','js/behavior.js','js/containment.js','js/rig-catalog.js','js/refined-brachiosaurus.js','js/creature-rigs.js','js/habitat-3d.js','js/core.js']) vm.runInContext(read(p),context,{filename:p});
     const run=code=>vm.runInContext(code,context);
     ids.opticRenderMode.value='artwork';ids.habitatCreatureMode.value='artwork';
     run('initApp()');
@@ -54,14 +54,14 @@ test('release assets share the HTML version and resolve to local files',()=>{
     const version=html.match(/<title>[^<]*? v([0-9.]+) - /)?.[1];
     assert.ok(version);
     const refs=[...html.matchAll(/(?:<script src|<link rel="stylesheet" href)="([^"]+)"/g)].map(m=>new URL(m[1],'https://local.test/'));
-    assert.equal(refs.length,14);
+    assert.equal(refs.length,15);
     for(const ref of refs){
         assert.equal(ref.origin,'https://local.test');
         assert.equal(ref.searchParams.get('v'),version);
         assert.ok(fs.existsSync(path.join(root,ref.pathname.slice(1))));
     }
     assert.deepEqual(refs.filter(r=>r.pathname.endsWith('.js')).map(r=>r.pathname),[
-        '/js/park-state.js','/js/biosphere.js','/vendor/three.min.js','/js/specimen-art.js','/js/pbr-environment.js','/js/behavior.js','/js/containment.js','/js/rig-catalog.js','/js/refined-brachiosaurus.js','/js/creature-rigs.js','/js/habitat-3d.js','/js/core.js'
+        '/js/business.js','/js/park-state.js','/js/biosphere.js','/vendor/three.min.js','/js/specimen-art.js','/js/pbr-environment.js','/js/behavior.js','/js/containment.js','/js/rig-catalog.js','/js/refined-brachiosaurus.js','/js/creature-rigs.js','/js/habitat-3d.js','/js/core.js'
     ]);
 });
 test('initial balances and full 68-specimen catalog',()=>{
@@ -75,6 +75,105 @@ test('every HTML event handler parses; referenced function exists',()=>{
         const name=m[1].match(/^\s*(\w+)\(/)?.[1];
         if(name && name!=='if') assert.equal(run('typeof '+name),'function',name);
     }
+});
+test('executive HUD sections, balances, staffing, procurement and reports persist',()=>{
+    const f=fixture();
+    assert.ok(f.ids.business.classList.contains('active'));
+    assert.equal(f.ids.walletCash.textContent,'$25,000');
+    assert.equal(f.ids.walletDiamonds.textContent,'0');
+    f.run("businessSection('staff')");assert.equal(f.ids.business_staff.hidden,false);assert.equal(f.ids.business_finance.hidden,true);
+    f.ids.businessDepartment.value='ranger';f.run("businessAction('hire')");
+    assert.equal(f.run('businessState.staff.ranger'),4);assert.equal(f.ids.walletCash.textContent,'$24,400');
+    f.run("businessSection('acquisitions')");f.ids.businessSupply.value='ration';f.run("businessAction('purchase')");
+    assert.equal(f.run('businessState.rations'),12);
+    const before=f.run('businessState.cash');f.run("careForAnimal(animals[0],'feed')");
+    assert.equal(f.run('businessState.rations'),11);assert.equal(f.run('businessState.cash'),before);
+    f.run("businessSetting('ticket',40);businessSetting('expenses',false);for(let i=0;i<30;i++)tickBiosphere();saveGame()");
+    assert.equal(f.run('businessState.lastDay'),1);assert.ok(f.run('businessState.cash')>before);
+    assert.equal(f.run('businessState.lastReport.payroll'),0);
+    const g=fixture(f.storage);assert.equal(g.run('businessState.ticket'),40);assert.equal(g.run('businessState.staff.ranger'),4);assert.equal(g.run('businessState.rations'),11);assert.equal(g.run('businessState.cash'),f.run('businessState.cash'));
+    assert.equal(g.run("(()=>{const s=snapshotGame();delete s.business;return validateGame(s).business.cash})()"),25000);
+    assert.throws(()=>g.run("validateGame({...snapshotGame(),business:{...businessState,cash:-1}})"),/Invalid business archive/);
+});
+test('real incident closes admissions; drill and offline clock do not create emergency charges',()=>{
+    const f=fixture();f.run("businessSetting('expenses',false);startContainmentDrill();tickBiosphere()");
+    assert.equal(f.run('businessState.open'),true);assert.equal(f.run('businessState.cash'),25000);
+    const g=fixture();g.run("Containment.start(containmentState,ecologyRecord(animals[0]),securityPads()[0],parkSeconds,false);tickBiosphere()");
+    assert.equal(g.run('businessState.open'),false);assert.equal(g.run('businessState.cash'),24100);
+    g.run("businessAction('open')");assert.equal(g.run('businessState.open'),false);
+    g.run("businessState.staff.ranger=0;dispatchContainment('manual')");assert.equal(g.run('containmentState.incident.team'),null);
+    g.run("dispatchContainment('auto')");assert.ok(g.run('containmentState.incident.team'));
+    g.run("document.hidden=true;const previousParkTime=parkSeconds;tickBiosphere();if(parkSeconds!==previousParkTime)throw Error('hidden tick')");
+});
+test('slow camera frames interpolate from logical tick, never accumulate drift',()=>{
+    let now=0;const f=fixture(new Map(),{performance:{now:()=>now}});
+    assert.equal(f.run('visualParkTime(0)'),0);assert.equal(f.run('visualParkTime(400)'),.4);
+    now=1000;f.run('tickBiosphere()');assert.equal(f.run('visualParkTime(1500)'),1.5);
+    assert.equal(f.run('visualParkTime(4300)'),2); // paused/capped until next simulation tick
+    now=4500;f.run('tickBiosphere()');assert.equal(f.run('visualParkTime(4750)'),2.25);
+    assert.equal(f.run('parkSeconds'),2);assert.equal(f.run('visualParkTime(4400)'),2);
+});
+test('buffered camera presentation stays continuous across irregular one-second ticks',()=>{
+    let now=0;const f=fixture(new Map(),{performance:{now:()=>now}});
+    f.run('const presentation={};applyEcologyPreset("sanctuary")');
+    const schedule=[1030,1980,3050,4025,4990,6060,7010,7990,9000];
+    let next=0,previous=0,buffered=0;
+    for(let frame=0;frame<=480;frame++){
+        now=frame*1000/60;
+        if(now>=schedule[next]){f.run('tickBiosphere()');next++;}
+        const current=f.run('cameraPresentationTime(presentation)');
+        const tick=f.run('parkSeconds');
+        assert.ok(current<=tick+1&&current>=Math.max(0,tick-1));
+        if(frame>150){assert.ok(current-previous>=.0152&&current-previous<=.0181, 'camera delta '+(current-previous));}
+        if(current<tick)buffered++;
+        previous=current;
+    }
+    assert.ok(buffered>0);
+    assert.equal(f.run('Object.hasOwn(snapshotGame().ecology.state,"previous")'),false);
+    f.run('ecologySync()');assert.equal(f.run('ecologyEngine.previous'),null);
+});
+test('movement and stride cross previous/current segment boundary without stop-start easing',()=>{
+    const f=fixture();f.run('applyEcologyPreset("sanctuary");tickBiosphere();tickBiosphere()');
+    f.run(`const rec=ecologyRecord(animals[0]),oldSegment=ecologyEngine.previous.items.get(rec.id),newSegment=ecologyEngine.items.get(rec.id);
+        Object.assign(oldSegment,{px:0,x:2,pz:0,z:0,pstride:0,stride:2});
+        Object.assign(newSegment,{px:2,x:4,pz:0,z:0,pstride:2,stride:4});
+        const sample=t=>Ecology.pose(ecologyEngine,rec,t,()=>0,true)`);
+    for(let n=0;n<=8;n++){
+        const t=1+n/4;
+        assert.equal(f.run('sample('+t+').x'),n/2);
+        assert.equal(f.run('sample('+t+').stride'),n/2);
+    }
+});
+test('routine camera saves coalesce at idle; immediate saves cancel queued work',()=>{
+    const pending=new Map();let seq=0;
+    const f=fixture(new Map(),{requestIdleCallback:(fn,opts)=>{assert.equal(opts.timeout,800);pending.set(++seq,fn);return seq;},cancelIdleCallback:id=>pending.delete(id)});
+    f.run('jumpToFeed(0);saveGame();for(let i=0;i<5;i++)tickBiosphere()');
+    const key=f.run('SAVE_KEY');assert.equal(pending.size,1);assert.equal(JSON.parse(f.storage.get(key)).parkSeconds,0);
+    f.run('queueRoutineSave()');assert.equal(pending.size,1);
+    const stale=[...pending.values()][0];
+    f.run('saveGame()');assert.equal(pending.size,0);assert.equal(JSON.parse(f.storage.get(key)).parkSeconds,5);
+    f.run('for(let i=0;i<5;i++)tickBiosphere()');assert.equal(pending.size,1);stale();
+    assert.equal(JSON.parse(f.storage.get(key)).parkSeconds,5);
+    const [id,fn]=[...pending.entries()][0];pending.delete(id);fn();
+    assert.equal(JSON.parse(f.storage.get(key)).parkSeconds,10);
+    assert.equal(f.run('routineSaveHandle'),null);
+});
+test('adaptive render scale responds to sustained slow frames without changing quality or state',()=>{
+    const f=fixture();const saved=f.run('JSON.stringify(snapshotGame())');
+    f.run("Habitat3D.setQuality('high');Habitat3D.resetFramePacing(true);for(let i=0;i<150;i++)Habitat3D.observeFrame(i*50)");
+    assert.ok(f.run('Habitat3D.renderScale()')<=.76);assert.ok(f.run('Habitat3D.renderScale()')>=.60);
+    assert.equal(f.run('Habitat3D.getQuality()'),'high');assert.equal(f.run('JSON.stringify(snapshotGame())'),saved);
+    f.run("Habitat3D.resetFramePacing();for(let i=0;i<900;i++)Habitat3D.observeFrame(i*16)");
+    assert.ok(f.run('Habitat3D.renderScale()')>.60);assert.ok(f.run('Habitat3D.renderScale()')<=1);
+    f.run("Habitat3D.setQuality('low')");assert.equal(f.run('Habitat3D.renderScale()'),1);
+});
+test('live camera ticks leave hidden roster/census/finance DOM untouched and refresh on entry',()=>{
+    const f=fixture();const grid=f.ids.masterRosterGrid.children[0],pad=f.ids.paddocksContainer.children[0],row=f.ids.businessStaffRows.children[0];
+    f.run("jumpToFeed(0);for(let i=0;i<30;i++)tickBiosphere()");
+    assert.equal(f.ids.masterRosterGrid.children[0],grid);assert.equal(f.ids.paddocksContainer.children[0],pad);
+    assert.equal(f.ids.businessStaffRows.children[0],row);assert.equal(f.frames.size,1);
+    f.run("switchTab('biosphere')");assert.notEqual(f.ids.masterRosterGrid.children[0],grid);assert.equal(f.frames.size,0);
+    f.run("switchTab('business')");assert.match(f.ids.businessCash.textContent,/^\$/);
 });
 test('ecology options and state persist; legacy saves default safely and invalid settings are rejected',()=>{
     const f=fixture();f.run("applyEcologyPreset('sanctuary');tickBiosphere();tickBiosphere();saveGame()");
@@ -186,7 +285,7 @@ test('lab requires sufficient resources and level 3 gates hybrids',()=>{
     assert.equal(ids.vaultCount.textContent,'2');
 });
 test('fence boost and balancing update balance and power',()=>{
-    run('boostClimateVoltage(1)');assert.equal(run('zoneVoltages[0]'),20000);assert.equal(run('amber'),490);
+    const cashBefore=run('businessState.cash'),amberBefore=run('amber');run('boostClimateVoltage(1)');assert.equal(run('zoneVoltages[0]'),20000);assert.equal(run('amber'),amberBefore);assert.equal(run('businessState.cash'),cashBefore-120);
     assert.match(ids.zone1Voltage.textContent,/20,000/);run('balanceGrid()');assert.equal(run('zoneVoltages[0]'),10000);
 });
 test('hatchery unlocks genomes separately; reserves capacity and hatches individual eggs',()=>{
@@ -289,10 +388,10 @@ test('specimen routes are deterministic, respect stages of flight or swimming, a
     }
 });
 test('3D camera modes, zoom, paddock transfers, cohabitants and cleanup work with real Three.js scene objects',()=>{
-    let last, renders=0, disposals=0;
+    let last, renders=0, disposals=0;const ratios=[];
     class MockRenderer {
         constructor(){this.renderLists={dispose(){disposals++}};}
-        setPixelRatio(){} setSize(){} render(scene,camera){last={scene,camera,position:camera.position.clone(),quaternion:camera.quaternion.clone()};renders++;}
+        setPixelRatio(v){ratios.push(v);} setSize(){} render(scene,camera){last={scene,camera,position:camera.position.clone(),quaternion:camera.quaternion.clone()};renders++;}
     }
     function MockImage(){this.complete=true;this.naturalWidth=1448;this.naturalHeight=1086;}
     const f=fixture(new Map(),{THREE:{...THREE,WebGLRenderer:MockRenderer},Image:MockImage});
@@ -300,6 +399,8 @@ test('3D camera modes, zoom, paddock transfers, cohabitants and cleanup work wit
     assert.ok(renders>0);assert.equal(f.ids.habitatCanvas.hidden,false);assert.equal(f.ids.uniqueOpticCanvas.hidden,true);
     assert.equal(last.scene.children.filter(o=>o.isSprite).length,1);
     const first=last.scene;const pos=last.position;
+    const initialRatio=ratios.at(-1);f.run('for(let i=0;i<150;i++)Habitat3D.observeFrame(i*50);Habitat3D.draw(activeAnimal(),2)');
+    assert.equal(last.scene,first);assert.ok(ratios.at(-1)<initialRatio);assert.match(f.ids.habitatRendererStatus.textContent,/AUTO RES/);
     f.run('Habitat3D.setCamera("fixed");Habitat3D.draw(activeAnimal(),10)');
     assert.notDeepEqual(last.position,pos);
     const fixed=last.position;
@@ -350,6 +451,19 @@ test('camera detects a direct obstruction and rejects a camera inside a solid ob
     assert.equal(result.score,5);assert.ok(result.adjusted);
     assert.equal(H.visibility(T,world,focus,result.position,result.aim),5);
     assert.ok(Math.abs(result.position.x)>1.5);
+});
+test('cached camera framing uses one validated candidate and abandons newly blocked positions',()=>{
+    const H=run('Habitat3D'),T=THREE,world={profile:0,obstacles:[]};
+    const focus={pose:{x:0,y:.2,z:0},width:4,height:4,anchor:.015};
+    const first=H.resolveSpecimenCamera(T,world,focus,0,1,'tracking',16/9);
+    assert.equal(first.score,5);
+    const repeat=H.resolveSpecimenCamera(T,world,focus,0,1,'tracking',16/9,first.angle,first.hint);
+    assert.equal(repeat.probes,1);assert.equal(repeat.score,5);
+    const p=repeat.position;
+    world.obstacles.push(new T.Box3(p.clone().addScalar(-1),p.clone().addScalar(1)));
+    const adjusted=H.resolveSpecimenCamera(T,world,focus,0,1,'tracking',16/9,repeat.angle,repeat.hint);
+    assert.equal(adjusted.score,5);assert.ok(adjusted.probes>1);
+    assert.equal(H.visibility(T,world,focus,adjusted.position,adjusted.aim),5);
 });
 test('6,144 seeded tracking/orbit combinations keep all five sight rays clear and the sprite framed',()=>{
     const H=run('Habitat3D'),T=THREE;

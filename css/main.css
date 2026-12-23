@@ -223,3 +223,70 @@ progress{width:100%;height:10px;accent-color:var(--neon-green);}
 .ops-disclosure[open]>:not(summary){margin-top:10px}
 @media(max-width:900px){.terminal-header{padding:10px 15px}.terminal-header nav{gap:9px}.nav-group>span{display:none}.nav-group{gap:2px}.terminal-header nav button{padding:7px 6px}}
 @media(max-width:650px){.terminal-header{padding:9px 10px}.terminal-top{flex-direction:column;align-items:stretch;gap:8px;margin-bottom:8px}.terminal-wallet{min-width:0;grid-template-columns:repeat(4,minmax(0,1fr))}.terminal-wallet>div{padding:0 6px}.terminal-wallet strong{font-size:13px}.terminal-header nav{display:none}.mobile-nav{display:flex;align-items:center;gap:8px;font-size:12px;color:#a7bdb1}.mobile-nav select{margin:0;flex:1}.business-content{grid-template-columns:1fr}.business-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.business-metrics>div{padding:12px}.business-heading{align-items:flex-start}.business-heading button{font-size:12px}.business-tabs button{padding:8px 10px}#business{padding:12px;gap:12px}.business-card{padding:14px}}
+
+/* v10 genetic enterprise: readable scientific workspaces and accessible activity feed. */
+[hidden]{display:none!important}
+.gene-workspace{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:16px}
+.gene-designer label,.gene-workspace label{display:flex;flex-direction:column;gap:6px}
+.gene-fields{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.gene-fields label:first-child{grid-column:1/-1}
+.gene-preview{display:grid;grid-template-columns:100px minmax(0,1fr);gap:14px;align-items:start;padding:12px;background:#0b1510;border:1px solid #375246;border-radius:7px}
+.gene-swatch{height:85px;border-radius:6px;border:1px solid #a2b5a4}
+.gene-preview strong,.gene-value strong{color:#e0f1e5}
+.gene-preview p{margin:5px 0;overflow-wrap:anywhere}
+.gene-value{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;border-top:1px solid #314239;padding-top:12px}
+.gene-value small,.gene-value strong{display:block}
+.gene-value small{color:#a1b4aa;font-size:12px;margin-bottom:5px}
+#geneReadiness{display:block;margin-top:6px}
+.notice-button,.notice-link{font:600 13px system-ui;color:#dcece4;background:#18271f;border:1px solid #466052;border-radius:6px;padding:8px 12px;cursor:pointer;white-space:nowrap}
+.notice-button span{background:#c9e8c9;color:#132217;border-radius:9px;padding:2px 6px;margin-left:5px}
+.notice-strip{display:flex;align-items:center;gap:12px;min-height:42px;padding:8px 16px;background:#17271f;border-bottom:1px solid #354d3e;color:#f0f6ee;font:14px/1.4 system-ui;flex-shrink:0}
+.notice-strip strong{font-size:12px;color:#a6e0bf;text-transform:uppercase;letter-spacing:.04em}
+.notice-strip[data-category="Containment"]{background:#342621;border-color:#84533f}
+.notice-strip[data-category="Containment"] strong{color:#ffc490}
+#noticeLatest{flex:1;overflow-wrap:anywhere}
+.notice-link{padding:5px 9px}
+.notice-drawer{position:fixed;top:12px;right:12px;bottom:12px;width:min(480px,calc(100vw - 24px));z-index:300;background:#0e1c16;color:#e3f0e7;padding:18px;border:1px solid #587463;border-radius:9px;box-shadow:0 12px 48px #0009;display:flex;flex-direction:column;gap:12px;font:14px/1.5 system-ui}
+.notice-heading,.notice-tools{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.notice-heading h2{font-size:21px;margin:0}
+.notice-tools label{display:flex;gap:8px;align-items:center}
+.notice-tools select{background:#14251c;color:#dcece4;padding:8px;border:1px solid #466052;border-radius:5px;font:inherit}
+.notice-list{overflow-y:auto;display:flex;flex-direction:column;gap:8px;min-height:0}
+.notice-item{background:#17281f;border-left:3px solid #789d85;border-radius:5px;padding:10px;overflow-wrap:anywhere}
+.notice-item[data-category="Containment"]{border-color:#e1a170}
+.notice-item[data-category="Extraction"]{border-color:#e3ba68}
+.notice-item small{display:block;color:#bdd3c4;font-size:12px;margin-bottom:4px}
+.extraction-reward{padding:10px;background:#243322;color:#e7f0d6;border:1px solid #667d49;border-radius:5px;font:600 14px/1.4 system-ui;min-height:42px}
+.log-details summary{cursor:pointer;color:#a7bdb1;margin:4px 0;font:12px system-ui}
+@media(max-width:850px){.gene-workspace{grid-template-columns:1fr}.notice-strip{flex-wrap:wrap;gap:5px}.notice-strip .notice-link{margin-left:auto}.notice-button{align-self:flex-start}}
+@media(max-width:500px){.gene-fields{grid-template-columns:1fr}.gene-preview{grid-template-columns:1fr}.gene-swatch{height:48px}.notice-strip{padding:6px 10px;font-size:12px}}
+
+.extraction-total{font:13px/1.45 system-ui;color:#cad9cb;padding:4px 8px;margin:0;overflow-wrap:anywhere}
+.notice-strip #noticeLatest{max-height:2.8em;overflow:auto;scrollbar-width:thin}
+
+.park-map-heading{display:flex;justify-content:space-between;align-items:center;gap:14px;margin-bottom:14px;font-family:system-ui,sans-serif}
+.park-map-heading h1{font-size:25px;color:#e4f0e7;margin:0 0 5px}.park-map-heading p{font-size:14px;color:#b6c9bf;margin:0}
+.map-toggle{white-space:nowrap;color:#d6e7d9;font:13px system-ui}.map-toggle input{accent-color:#94d8a6}
+.park-map-stage{position:relative;overflow:hidden;border:1px solid #4b6758;border-radius:9px;background:#203e48;aspect-ratio:1672/941;width:100%}
+.park-map-stage img{width:100%;height:100%;display:block;object-fit:contain}
+.park-map-pins{position:absolute;inset:0}
+.map-pin{position:absolute;left:var(--x);top:var(--y);transform:translate(-50%,-50%);display:flex;flex-direction:column;gap:2px;align-items:center;text-align:center;padding:7px 10px;background:rgba(7,24,22,.90);border:1px solid #b5e3ca;border-radius:6px;font:13px/1.25 system-ui;color:#f0f7ef;box-shadow:0 3px 12px #0007;cursor:pointer;white-space:nowrap}
+.map-pin:hover,.map-pin:focus-visible{background:#416c50;outline:2px solid #d1f5cf;outline-offset:2px}
+.map-pin span{font-size:11px;color:#c0dfce}
+.park-map-summary{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;color:#bccfc4;font:13px/1.45 system-ui;padding:12px 0}
+.park-map-summary strong{color:#e1f0e5}
+.notice-critical{border-color:#d59162;background:#5a3328;color:#ffdebf}
+@media(max-width:760px){.park-map-heading{align-items:flex-start;flex-direction:column}.map-pin{font-size:10px;padding:4px 5px}.map-pin span{font-size:9px}.park-map-stage{overflow:auto}.park-map-stage img{object-fit:fill}}
+@media(max-width:460px){.map-pin{white-space:normal;max-width:24%;font-size:9px;line-height:1.1;padding:3px}.map-pin span{display:none}}
+
+.development-layout{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:16px}
+.development-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+.land-tile{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:4px;padding:8px 4px;min-height:88px;border:1px solid #324b3d;border-radius:6px;background:#162d22;color:#b3c9ba;cursor:pointer;font:12px/1.25 system-ui;text-align:center}
+.land-tile small{font-size:10px;color:#b4c8bb}.land-tile[data-state="available"]{background:#274637;border-color:#739d7d;color:#d9eedc}.land-tile[data-state="owned"]{background:#506347;color:#f1f8e7}.land-tile[data-state="built"]{background:#315b49;color:#f1f4dc;border-color:#9da97f}.land-tile.selected,.land-tile:focus-visible{outline:2px solid #e6c785;outline-offset:1px}.land-tile[data-state="locked"]{opacity:.66}.development-layout .business-card label{display:flex;flex-direction:column;gap:6px}
+@media(max-width:850px){.development-layout{grid-template-columns:1fr}.land-tile{min-height:65px;font-size:11px}}
+@media(max-width:450px){.development-tiles{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}.land-tile{font-size:10px;padding:4px 2px}.land-tile small{font-size:9px}}
+
+.visit-detail{margin-top:12px;display:grid;grid-template-columns:1fr 1fr;gap:14px}.visit-detail h2{margin:0 0 6px}.visit-detail p{margin:6px 0}.visit-detail strong{color:#e0eacb}.map-pin[aria-pressed="true"]{border:2px solid #e6c785;background:#284c37}
+@media(max-width:650px){.visit-detail{grid-template-columns:1fr}}
+
+.demo-welcome{border-color:#668677;background:#162b21;gap:8px}.demo-welcome h2{border:0;padding-bottom:3px;margin:0}

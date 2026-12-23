@@ -68,7 +68,7 @@ const SpecimenArt = (() => {
     function portraitStyle(species){
         const style=portraitCSS(resolve(species));
         // Values are generated solely from fixed local filenames and numeric cell coordinates.
-        return "background-image:"+style.backgroundImage.replace(/"/g,"'")+";background-size:"+style.backgroundSize+";background-position:"+style.backgroundPosition;
+        return "background-image:"+style.backgroundImage.replace(/"/g,"'")+";background-size:"+style.backgroundSize+";background-position:"+style.backgroundPosition+(species.genome?';filter:hue-rotate('+(species.genome.seed%90-45)+'deg) saturate(1.25)':'');
     }
     function portraitLabel(species,art=resolve(species)){
         return species.hybrid&&art.key.startsWith('species:')?species.name+' — base-species illustration':art.unique?species.name+' — original species illustration':species.name+(species.collection?' — temporary artwork placeholder':' — representative family illustration');
@@ -76,7 +76,7 @@ const SpecimenArt = (() => {
     function decorate(el,species){
         if(!el||!species)return;
         const art=resolve(species),style=portraitCSS(art);
-        Object.assign(el.style,style);
+        Object.assign(el.style,style);el.style.filter=species.genome?'hue-rotate('+(species.genome.seed%90-45)+'deg) saturate(1.25)':'';
         el.dataset.specimenArt=String(species.id);
         el.setAttribute('aria-label',portraitLabel(species,art));
     }

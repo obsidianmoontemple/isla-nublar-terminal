@@ -10,8 +10,12 @@ const CreatureBehavior=(()=>{
     const waterline=7.5;
     // Game-world units, not a claim about historical territory sizes.
     const layouts=Object.freeze([78,65,104,78,91,91,91,104].map((extent,zone)=>{
-        const pools=zone===6?[]:[[-.70*extent,-.65*extent,(zone===4?.20:zone===1||zone===3?.11:.16)*extent,(zone===4?.16:.12)*extent]];
-        if(zone===4)pools.push([.71*extent,.60*extent,.125*extent,.09*extent]);
+        // Broad deep lakes stay beyond the land navigation disk; a separate
+        // gently sloped, shallow natural watering basin is reachable on foot.
+        // [centerX, centerZ, radiusX, radiusZ, depth, waterLevel]
+        const pools=zone===6?[]:[[0,-.72*extent,(zone===0||zone===4?.34:.28)*extent,.19*extent,zone===0||zone===4?4.4:2.8,-.26]];
+        if(zone!==5&&zone!==6)pools.push([.225*extent,-.19*extent,.115*extent,.088*extent,.48,-.12]);
+        if(zone===4)pools.push([.71*extent,.60*extent,.15*extent,.115*extent,2.5,-.26]);
         return Object.freeze({extent,width:extent*2,scale:extent/26,roof:zone===5?40:null,pools:Object.freeze(pools.map(Object.freeze))});
     }));
     const reserve=zone=>layouts[zone]||layouts[0];
@@ -374,8 +378,8 @@ const Ecology=(()=>{
             const changed=d.mode!==prev.mode||d.related!==prev.related;
             s.mode=d.mode;s.related=d.related;s.targetId=d.targetId;s.until=d.until;
             if(changed){s.since=tick;if(['pursuit','stalk'].includes(d.mode)&&['pursuit','stalk'].includes(prev.mode)&&prev.related===d.related)s.since=prev.since;}
-            s.thirst=prefs.enabled&&prefs.hydration?clamp(prev.thirst+.38,0,100):prev.thirst;
-            s.energy=prefs.enabled?clamp(prev.energy-(d.mode==='pursuit'||d.mode==='flee'?1.2:.25),0,100):prev.energy;
+            s.thirst=prefs.enabled&&prefs.hydration?clamp(prev.thirst+.38*(1-(r.genetic?.hydration||0)*.45),0,100):prev.thirst;
+            s.energy=prefs.enabled?clamp(prev.energy-(d.mode==='pursuit'||d.mode==='flee'?1.2:.25)*(1-(r.genetic?.stamina||0)*.35),0,100):prev.energy;
             s.moving=0;s.run=0;s.rest=0;
             if(holding.has(d.mode)){
                 s.rest=smooth((tick-s.since+1)/2)*smooth((s.until-tick)/2);
@@ -402,9 +406,9 @@ const Ecology=(()=>{
                             // drills cannot initiate hunts. Classic mixed paddocks
                             // retain the earlier balance unless a breach is involved.
                             const impact=r.incident||target.incident?Math.round(clamp(18+9*body(r)/body(target),18,38)):8;
-                            effects.push({id:target.id,kind:'contact',stress:prefs.mixedStress?8:0,health:prefs.injuries?-impact:0,source:r.id});
+                            effects.push({id:target.id,kind:'contact',stress:prefs.mixedStress?8:0,health:prefs.injuries?-Math.max(1,Math.round(impact*(1-(target.genetic?.armor||0)*.35)*(r.trait==='Viper Toxic Gland'?1.2:1))):0,source:r.id});
                             if(prefs.injuries&&(r.incident||target.incident)&&target.herd&&body(target)>.8)
-                                effects.push({id:r.id,kind:'counter',health:-Math.round(clamp(5+4*body(target)/body(r),5,14)),stress:prefs.mixedStress?3:0,source:target.id});
+                                effects.push({id:r.id,kind:'counter',health:-Math.max(1,Math.round(clamp(5+4*body(target)/body(r),5,14)*(1-(r.genetic?.armor||0)*.35))),stress:prefs.mixedStress?3:0,source:target.id});
                             events.push({kind:'contact',id:r.id,target:target.id,injury:prefs.injuries});
                         }else events.push({kind:'display',id:r.id,target:d.related});
                     }

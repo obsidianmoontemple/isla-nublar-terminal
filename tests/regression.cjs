@@ -11,7 +11,7 @@ function fixture(storage = new Map(), extras = {}) {
     function element(tag='div', attrs='') {
         let content='', value='', classes = new Set((attrs.match(/class="([^"]*)"/)?.[1] || '').split(' '));
         let children=[];
-        const e={tagName:tag.toUpperCase(),style:{},dataset:{tab:attrs.match(/data-tab="([^"]+)"/)?.[1]},disabled:false,
+        const e={tagName:tag.toUpperCase(),style:{},hidden:/\bhidden\b/.test(attrs),dataset:{tab:attrs.match(/data-tab="([^"]+)"/)?.[1]},disabled:false,
             setAttribute:noop,get children(){return children},get options(){return children},
             get textContent(){return content},set textContent(v){content=String(v)},get innerText(){return content},set innerText(v){content=String(v)},
             get innerHTML(){return content},set innerHTML(v){content=String(v);children=[];value=''},
@@ -42,7 +42,7 @@ function fixture(storage = new Map(), extras = {}) {
     const context=vm.createContext({console,document,localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)},performance:{now:()=>0},setTimeout:noop,
         setInterval:()=>{intervals.add(++timer);return timer;},clearInterval:id=>intervals.delete(id),requestAnimationFrame:()=>{frames.add(++timer);return timer;},cancelAnimationFrame:id=>frames.delete(id),confirm:()=>true,...extras});
     context.window=context;
-    for (const p of ['js/business.js','js/park-state.js','js/biosphere.js','js/specimen-art.js','js/pbr-environment.js','js/behavior.js','js/containment.js','js/rig-catalog.js','js/refined-brachiosaurus.js','js/creature-rigs.js','js/habitat-3d.js','js/core.js']) vm.runInContext(read(p),context,{filename:p});
+    for (const p of ['js/business.js','js/genetic-enterprise.js','js/park-development.js','js/park-state.js','js/biosphere.js','js/specimen-art.js','js/pbr-environment.js','js/behavior.js','js/containment.js','js/rig-catalog.js','js/refined-brachiosaurus.js','js/creature-rigs.js','js/habitat-3d.js','js/core.js']) vm.runInContext(read(p),context,{filename:p});
     const run=code=>vm.runInContext(code,context);
     ids.opticRenderMode.value='artwork';ids.habitatCreatureMode.value='artwork';
     run('initApp()');
@@ -54,14 +54,14 @@ test('release assets share the HTML version and resolve to local files',()=>{
     const version=html.match(/<title>[^<]*? v([0-9.]+) - /)?.[1];
     assert.ok(version);
     const refs=[...html.matchAll(/(?:<script src|<link rel="stylesheet" href)="([^"]+)"/g)].map(m=>new URL(m[1],'https://local.test/'));
-    assert.equal(refs.length,15);
+    assert.equal(refs.length,17);
     for(const ref of refs){
         assert.equal(ref.origin,'https://local.test');
         assert.equal(ref.searchParams.get('v'),version);
         assert.ok(fs.existsSync(path.join(root,ref.pathname.slice(1))));
     }
     assert.deepEqual(refs.filter(r=>r.pathname.endsWith('.js')).map(r=>r.pathname),[
-        '/js/business.js','/js/park-state.js','/js/biosphere.js','/vendor/three.min.js','/js/specimen-art.js','/js/pbr-environment.js','/js/behavior.js','/js/containment.js','/js/rig-catalog.js','/js/refined-brachiosaurus.js','/js/creature-rigs.js','/js/habitat-3d.js','/js/core.js'
+        '/js/business.js','/js/genetic-enterprise.js','/js/park-development.js','/js/park-state.js','/js/biosphere.js','/vendor/three.min.js','/js/specimen-art.js','/js/pbr-environment.js','/js/behavior.js','/js/containment.js','/js/rig-catalog.js','/js/refined-brachiosaurus.js','/js/creature-rigs.js','/js/habitat-3d.js','/js/core.js'
     ]);
 });
 test('initial balances and full 68-specimen catalog',()=>{
@@ -1051,7 +1051,7 @@ test('Wild Reserves dimensions, sustained travel, pools and action director are 
         assert.equal(layout.width,widths[zone]);assert.equal(w.extent,widths[zone]/2);
         assert.ok(w.scene.getObjectByName('PBR terrain').geometry.parameters.width>layout.width);
         const water=w.scene.children.filter(o=>o.name==='PBR water');
-        assert.equal(water.length,zone===4?2:1);
+        assert.equal(water.length,zone===6?1:layout.pools.length);
         for(const pool of layout.pools)assert.ok(H.groundHeight(zone,pool[0],pool[1])<-.26);
         const type=zone===5?'pterosaur':zone===6?'aquatic':'raptor';
         const samples=Array.from({length:2400},(_,t)=>H.specimenPose({id:19,health:100},type,zone,t));

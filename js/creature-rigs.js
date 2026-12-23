@@ -1258,9 +1258,9 @@ const CreatureRigs=(()=>{
             rig.setTrait=trait=>{rig.mesh.material.emissive.set(trait==='Bioluminescent Chromatophores'?0x126f55:0x000000);rig.mesh.material.emissiveIntensity=.45;};
             const release=addArtworkDetail(c,rig.mesh.material),dispose=rig.dispose;
             rig.dispose=()=>{release();dispose();};
-            return rig;
+            return typeof GeneticEnterprise==='undefined'?rig:GeneticEnterprise.wrapRig(T,rig,species);
         }
-        return builder(T,c);
+        const rig=builder(T,c);return typeof GeneticEnterprise==='undefined'?rig:GeneticEnterprise.wrapRig(T,rig,species);
     }
     return {supports,create,scaleFor:maturity,catalog:RigCatalog.profiles,artDetail};
 })();

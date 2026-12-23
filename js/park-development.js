@@ -1,0 +1,128 @@
+// Player-owned development parcels. Existing animal reserves remain operational.
+// The board is an editable planning view, not a stitched live 3D island.
+const ParkDevelopment=(()=>{
+    const width=4,tiles=16,entry=5;
+    const catalog=Object.freeze({
+        trail:{name:'Stone pathway',cost:80,appeal:1,capacity:0,upkeep:1,icon:'▧'},
+        garden:{name:'Botanical garden',cost:200,appeal:3,capacity:0,upkeep:3,icon:'🌿'},
+        fossil:{name:'Fossil monument',cost:350,appeal:5,capacity:0,upkeep:2,icon:'🦴'},
+        fountain:{name:'Water garden',cost:650,appeal:7,capacity:0,upkeep:5,icon:'💧'},
+        lodge:{name:'Viewing lodge',cost:1250,appeal:8,capacity:6,upkeep:12,icon:'🏛'},
+        conservatory:{name:'Glass conservatory',cost:2200,appeal:12,capacity:8,upkeep:18,icon:'🌴'}
+    });
+    const create=()=>({districts:Array.from({length:8},(_,z)=>Array.from({length:tiles},(_,i)=>z===0&&i===entry?'':null)),inventory:Object.fromEntries(Object.keys(catalog).map(k=>[k,k==='trail'?2:k==='garden'?1:0])),finds:0});
+    const valid=(z,i)=>Number.isInteger(z)&&z>=0&&z<8&&Number.isInteger(i)&&i>=0&&i<tiles;
+    const neighbors=i=>[i%width>0?i-1:-1,i%width<width-1?i+1:-1,i>=width?i-width:-1,i<tiles-width?i+width:-1].filter(i=>i>=0);
+    const owned=(s,z)=>s.districts[z].filter(x=>x!==null).length;
+    const canBuy=(s,z,i)=>valid(z,i)&&s.districts[z][i]===null&&(owned(s,z)===0?i===entry:neighbors(i).some(n=>s.districts[z][n]!==null));
+    const landCost=(s,z)=>1800+owned(s,z)*360+z*90;
+    function acquire(s,z,i){if(!canBuy(s,z,i))return false;s.districts[z][i]='';return true;}
+    function addItem(s,k){if(!Object.hasOwn(catalog,k)||s.inventory[k]>=128)return false;s.inventory[k]++;return true;}
+    function place(s,z,i,k){if(!valid(z,i)||!Object.hasOwn(catalog,k)||s.districts[z][i]!==''||s.inventory[k]<=0)return false;s.inventory[k]--;s.districts[z][i]=k;return true;}
+    function remove(s,z,i){if(!valid(z,i))return false;const k=s.districts[z][i];if(!Object.hasOwn(catalog,k)||!addItem(s,k))return false;s.districts[z][i]='';return true;}
+    function stats(s){
+        let land=0,built=0,appeal=0,capacity=0,upkeep=0;
+        for(const district of s.districts)for(const k of district){if(k!==null)land++;if(Object.hasOwn(catalog,k)){built++;appeal+=catalog[k].appeal;capacity+=catalog[k].capacity;upkeep+=catalog[k].upkeep;}}
+        return {land,built,appeal:Math.min(appeal,120),capacity:Math.min(capacity,120),upkeep};
+    }
+    function discover(s,rare,rng=Math.random){if(!rare||rng()>=.12||!addItem(s,'fossil'))return false;s.finds=Math.min(1000000000,s.finds+1);return true;}
+    function restore(v){
+        if(v==null)return create();const invalid=()=>{throw Error('Invalid park development archive.');};
+        if(!v||!Array.isArray(v.districts)||v.districts.length!==8||!v.inventory||!Number.isSafeInteger(v.finds)||v.finds<0||v.finds>1000000000)invalid();
+        const districts=v.districts.map((d,z)=>{
+            if(!Array.isArray(d)||d.length!==tiles||d.some(k=>k!==null&&k!==''&&!Object.hasOwn(catalog,k)))invalid();
+            const all=d.map((k,i)=>k!==null?i:-1).filter(i=>i>=0);
+            if(!all.length){if(z===0)invalid();return d.slice();}
+            if(d[entry]===null)invalid();
+            const seen=new Set([entry]),queue=[entry];while(queue.length){for(const n of neighbors(queue.shift()))if(d[n]!==null&&!seen.has(n)){seen.add(n);queue.push(n);}}
+            if(seen.size!==all.length)invalid();return d.slice();
+        });
+        const inventory={};for(const k of Object.keys(catalog)){if(!Number.isSafeInteger(v.inventory[k])||v.inventory[k]<0||v.inventory[k]>128)invalid();inventory[k]=v.inventory[k];}
+        return {districts,inventory,finds:v.finds};
+    }
+    return {catalog,create,restore,canBuy,landCost,acquire,addItem,place,remove,stats,discover,owned,tiles,entry};
+})();
+let parkDevelopment=ParkDevelopment.create(),developmentZone=0,developmentTile=5,parkMapMode='build';
+function developmentMode(mode){
+    if(!['build','masterplan'].includes(mode))return;parkMapMode=mode;
+    byId('parkBuildView').hidden=mode!=='build';byId('parkConceptView').hidden=mode!=='masterplan';
+    for(const k of ['build','masterplan']){const b=byId('mapMode_'+k);b.classList.toggle('active',mode===k);b.setAttribute('aria-pressed',String(mode===k));}
+    if(mode==='build')refreshDevelopment();else refreshParkMap();
+}
+function developmentSelectZone(){
+    const z=Number(byId('developmentZone').value);if(Number.isInteger(z)&&z>=0&&z<8){developmentZone=z;developmentTile=ParkDevelopment.entry;refreshDevelopment();}
+}
+function developmentSelectTile(i){if(!Number.isInteger(i)||i<0||i>=ParkDevelopment.tiles)return;developmentTile=i;refreshDevelopment();}
+function refreshDevelopment(){
+    if(!byId('developmentTiles'))return;
+    businessOptions('developmentZone',sectorList.map((z,i)=>[String(i),z]));
+    byId('developmentZone').value=String(developmentZone);
+    businessOptions('developmentItem',Object.entries(ParkDevelopment.catalog).map(([k,o])=>[k,o.name+' · '+Business.money(o.cost)+' · '+parkDevelopment.inventory[k]+' in inventory']));
+    const tiles=byId('developmentTiles');tiles.innerHTML='';
+    const district=parkDevelopment.districts[developmentZone],n=ParkDevelopment.owned(parkDevelopment,developmentZone),stats=ParkDevelopment.stats(parkDevelopment);
+    district.forEach((v,i)=>{
+        const b=document.createElement('button');b.className='land-tile';b.dataset.state=v===null?(ParkDevelopment.canBuy(parkDevelopment,developmentZone,i)?'available':'locked'):v===''?'owned':'built';b.classList.toggle('selected',i===developmentTile);b.setAttribute('aria-pressed',String(i===developmentTile));
+        const name=document.createElement('strong'),sub=document.createElement('small');
+        name.textContent=Object.hasOwn(ParkDevelopment.catalog,v)?ParkDevelopment.catalog[v].icon+' '+ParkDevelopment.catalog[v].name:v===''?'Open land':b.dataset.state==='available'?'Expand land':'Undeveloped';
+        sub.textContent='Parcel '+(i+1)+(v===null?(b.dataset.state==='available'?' · '+Business.money(ParkDevelopment.landCost(parkDevelopment,developmentZone)):' · adjacent land required'):' · owned');
+        b.appendChild(name);b.appendChild(sub);b.onclick=()=>developmentSelectTile(i);tiles.appendChild(b);
+    });
+    text('developmentSummary',stats.land+' owned parcels · '+stats.built+' improvements · '+stats.appeal+' appeal · '+stats.capacity+' extra visitor capacity');
+    text('developmentDistrict',n+' / '+ParkDevelopment.tiles+' visitor parcels owned');developmentPreview();
+}
+function developmentPreview(){
+    const v=parkDevelopment.districts[developmentZone][developmentTile],k=byId('developmentItem').value,item=ParkDevelopment.catalog[k],cost=ParkDevelopment.landCost(parkDevelopment,developmentZone),canBuy=ParkDevelopment.canBuy(parkDevelopment,developmentZone,developmentTile);
+    text('developmentSelected','Parcel '+(developmentTile+1)+' · '+(v===null?'Unowned':v===''?'Open owned land':ParkDevelopment.catalog[v].name));
+    text('developmentItemInfo',item?item.name+' · '+parkDevelopment.inventory[k]+' available · +'+item.appeal+' appeal'+(item.capacity?' · +'+item.capacity+' visitor capacity':'')+' · '+Business.money(item.upkeep)+' daily upkeep':'Select an item');
+    text('developmentBuyLand','Acquire land · '+Business.money(cost));byId('developmentBuyLand').disabled=!canBuy||businessState.cash<cost;
+    text('developmentBuyItem',item?'Buy item · '+Business.money(item.cost):'Buy item');byId('developmentBuyItem').disabled=!item||parkDevelopment.inventory[k]>=128||businessState.cash<item.cost;
+    byId('developmentPlace').disabled=v!==''||!item||parkDevelopment.inventory[k]<=0;
+    byId('developmentRemove').disabled=!Object.hasOwn(ParkDevelopment.catalog,v);
+}
+function developmentAction(action){
+    const z=developmentZone,i=developmentTile,k=byId('developmentItem').value,item=ParkDevelopment.catalog[k],v=parkDevelopment.districts[z][i];let msg='';
+    if(action==='land'&&ParkDevelopment.canBuy(parkDevelopment,z,i)){
+        const price=ParkDevelopment.landCost(parkDevelopment,z);if(!operationalCharge(price,'Visitor district land'))return false;ParkDevelopment.acquire(parkDevelopment,z,i);msg='LAND ACQUIRED · '+sectorList[z]+' parcel '+(i+1)+' · '+Business.money(price);
+    }else if(action==='item'&&item&&parkDevelopment.inventory[k]<128){
+        if(!operationalCharge(item.cost,'Park decor · '+item.name))return false;ParkDevelopment.addItem(parkDevelopment,k);msg='DECOR PURCHASED · '+item.name;
+    }else if(action==='place'&&ParkDevelopment.place(parkDevelopment,z,i,k))msg='PARK IMPROVED · '+item.name+' placed in '+sectorList[z];
+    else if(action==='remove'&&ParkDevelopment.remove(parkDevelopment,z,i))msg='DECOR STORED · '+ParkDevelopment.catalog[v].name+' returned to inventory';
+    else return false;
+    logMessage(msg,'Business');refreshDevelopment();refreshBusiness();saveGame();return true;
+}
+
+// Fictional example parks, not accounts or networked player data.
+const partnerIslands={
+    emerald:{name:'Emerald Canopy',art:'assets/island-emerald.webp',description:'A lush botanical sanctuary with curved pathways, canopy bridges, lagoons and luxury visitor gardens.',features:[
+        [35,51,'Glass conservatory','A pale-stone glass conservatory anchors a botanical and scientific visitor district.'],
+        [44,71,'Terraced gardens','Flower beds and a fountain create an inviting pedestrian plaza.'],
+        [62,50,'Canopy bridges','Elevated walkways connect forest observation points without clearing the jungle.'],
+        [78,14,'Coastal aviary','A mesh-roofed flight reserve preserves panoramic water and cliff views.'],
+        [18,59,'Fossil garden','A decorative excavation display turns scientific discoveries into visitor attractions.'],
+        [60,34,'Great lagoon','A large central waterbody separates visitor paths and marine wildlife.']
+    ]},
+    amber:{name:'Amber Canyon',art:'assets/island-amber.webp',description:'A golden canyon research island with museums, fossil displays, ornamental plazas and broad oasis lakes.',features:[
+        [77,25,'Research conservatory','Glass and bronze research galleries overlook the mesas.'],
+        [80,47,'Fossil exhibition plaza','Skeleton displays and paved paths celebrate expedition discoveries.'],
+        [67,53,'Sculpture terrace','A bronze monument marks the promenade overlooking the river.'],
+        [49,69,'Stone bridges','Decorative bridges connect canyon districts and guest viewing areas.'],
+        [20,31,'Highland paddocks','Large grass terraces support a sheltered herd reserve.'],
+        [34,56,'River oasis','Wide watering areas, palms and connected lagoons create a natural sanctuary.']
+    ]}
+};
+let activePartnerIsland='emerald';
+function visitFeature(index){
+    const s=partnerIslands[activePartnerIsland],f=s.features[index];if(!f)return;
+    text('visitFeature',f[2]);text('visitFeatureDescription',f[3]);
+    Array.from(byId('visitPins').children).forEach((b,i)=>b.setAttribute('aria-pressed',String(i===index)));
+}
+function visitIsland(key){
+    if(!Object.hasOwn(partnerIslands,key))return;activePartnerIsland=key;const p=partnerIslands[key],art=byId('visitArt');
+    if(art.getAttribute?art.getAttribute('src')!==p.art:art.src!==p.art)art.src=p.art;
+    art.alt=p.name+' — '+p.description;text('visitTitle',p.name);text('visitDescription',p.description);
+    for(const k of Object.keys(partnerIslands)){const b=byId('visit_'+k);b.classList.toggle('active',k===key);b.setAttribute('aria-pressed',String(k===key));}
+    const pins=byId('visitPins');pins.innerHTML='';
+    p.features.forEach(([x,y,name],i)=>{
+        const b=document.createElement('button');b.className='map-pin';b.style.left=x+'%';b.style.top=y+'%';b.textContent=name;b.onclick=()=>visitFeature(i);pins.appendChild(b);
+    });visitFeature(0);
+}

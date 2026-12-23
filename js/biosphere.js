@@ -2,6 +2,8 @@
 const MAX_ANIMALS = 240, MAX_EGGS = 6, DAY_SECONDS = 30;
 let animals = [], eggs = [], nextAnimalId = 1, nextEggId = 1, parkSeconds = 0;
 let biosphereTimer = null;
+let parkTickAt = performance.now();
+function visualParkTime(now=performance.now()){return parkSeconds+Math.max(0,Math.min(1,(now-parkTickAt)/1000));}
 let ecologyEngine=null, ecologySettings=null, containmentState=null;
 const biomeProfiles = [
     {capacity:6, description:'Humid canopy, tall browse and shaded clearings'},
@@ -178,7 +180,7 @@ function tickEcology(){
     }
     const labels={stalk:'stalking',pursuit:'pursuing',contact:'encounter / prey escapes',display:'threat display at',drink:'drinking',graze:'foraging',feed:'feeding on supplied ration',rest:'settling to rest'};
     for(const e of events.slice(0,12)){const a=byAnimal.get(e.id),b=byAnimal.get(e.target);if(a)logMessage(individualLabel(a)+' · '+labels[e.kind]+(b?' · '+individualLabel(b):'')+(e.injury?' · injury':''));}
-    if(activeAnimal())updateEcologyTelemetry(activeAnimal());
+    if(activeAnimal()&&byId('parkView').classList.contains('active'))updateEcologyTelemetry(activeAnimal());
     refreshContainment();return changed||incidentChanged;
 }
 function updateNeeds(a) {
@@ -203,7 +205,10 @@ function animalMood(a) {
 }
 function tickBiosphere() {
     if(document.hidden)return;
-    parkSeconds++;
+    parkSeconds++;parkTickAt=performance.now();
+    const oldRoster=animals.map(a=>a.id).join(',');
+    const incidentStamp=()=>{const i=containmentState?.incident;return [i?.id,i?.phase,i?.pad,i?.team?.staged,containmentState?.humanInjuries,containmentState?.humanLosses,containmentState?.losses,containmentState?.recovered].join('|');};
+    const oldIncident=incidentStamp();
     let changed=false;
     for(const e of eggs)e.remaining--;
     const due=eggs.filter(e=>e.remaining<=0);
@@ -215,13 +220,25 @@ function tickBiosphere() {
     }
     if(parkSeconds%DAY_SECONDS===0){animals.forEach(updateNeeds);changed=true;}
     changed=tickEcology()||changed;
-    changed=businessTick()||changed;
+    const rosterChanged=oldRoster!==animals.map(a=>a.id).join(',');
+    const financialChanged=businessTick();
     text('parkDay',`Park day ${Math.floor(parkSeconds/DAY_SECONDS)+1}`);
     if(byId('hatchery').classList.contains('active')) {
         renderHatchery(); if(changed)updateHatcheryDestination();
     }
-    if(changed){renderBiosphereRegistry();renderSectorCensus(activeSectorFilter);updateWuTargetSelect();updateFeedSelectors();if(activeAnimal())updateTelemetry(activeAnimal());}
-    if(changed||parkSeconds%10===0)saveGame();
+    // Rebuild only the screen being viewed. The simulation and saves continue
+    // independently; switchTab refreshes each deferred screen on entry.
+    if(changed){
+        if(byId('biosphere').classList.contains('active'))renderBiosphereRegistry();
+        if(byId('sectorDetailView').classList.contains('active'))renderSectorCensus(activeSectorFilter);
+        if(byId('genetics').classList.contains('active'))updateWuTargetSelect();
+        if(byId('parkView').classList.contains('active')&&activeAnimal())updateTelemetry(activeAnimal());
+    }
+    if(rosterChanged){updateFeedSelectors();updateWuTargetSelect();if(!byId('hatchery').classList.contains('active'))updateHatcherySelect();}
+    // Keep critical transitions and completed business days durable immediately.
+    // Routine movement/vitals checkpoints every 5 seconds avoid synchronously
+    // serializing the full park every second during a long active breach.
+    if(rosterChanged||financialChanged||oldIncident!==incidentStamp()||parkSeconds%5===0)saveGame();
 }
 function startBiosphereClock() {
     if(biosphereTimer!==null)clearInterval(biosphereTimer);

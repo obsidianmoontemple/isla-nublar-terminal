@@ -21,14 +21,8 @@ body::after {
     pointer-events: none;
 }
 
-/* Preserve the terminal aesthetic, but don't bury the optics in scanlines. */
-body:has(#parkView.active)::before {
-    background:linear-gradient(rgba(18,16,16,0) 50%,rgba(0,0,0,.09) 50%),linear-gradient(90deg,rgba(255,0,0,.015),rgba(0,255,0,.005),rgba(0,0,255,.015));
-    background-size:100% 3px,3px 100%;
-}
-body:has(#parkView.active)::after {background:radial-gradient(circle at 50% 50%,transparent 0%,rgba(0,0,0,.16) 95%);}
-
-/* Readability first: executive workspaces and the refreshed header are clean LCD UI. */
-body:has(#business.active)::before,body:has(#business.active)::after{display:none}
-body:not(:has(#business.active))::before{opacity:.45}
-body:not(:has(#business.active))::after{opacity:.55}
+/* Keep decorative overlays off the moving camera and executive desk.
+   Avoid relational selectors that invalidate the entire document on each HUD update. */
+body::before{opacity:.45}
+body::after{opacity:.55}
+body.clean-screen::before,body.clean-screen::after{display:none}

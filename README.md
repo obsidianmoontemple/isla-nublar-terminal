@@ -1,6 +1,15 @@
-# Prehistoric Park Control — v9.9 The Business of Survival
+# Prehistoric Park Control — v9.9.1 Business Stability
 
 Static browser park-management simulation. Open `index.html` through a static HTTP server or GitHub Pages; no build step or backend is required.
+
+## v9.9.1 — Business Stability (draft hotfix)
+
+- Restore portable climate and species artwork without multi-megabyte CSS declarations: every embedded original asset is decoded once to a short, shared Blob URL. The offline build injects direct, short atlas background-image rules; all eight climate tile positions remain unchanged. Hosted artwork still uses local assets.
+- Camera motion uses the most recent simulation tick timestamp and bounded interpolation instead of accumulating capped frame deltas. Visual timing is independent of graphics performance; wildlife simulation and collision checks are unchanged.
+- Request a high-performance GPU for WebGL and adapt only device render resolution (60–100% of the chosen preset) after sustained slow frame times; restore resolution cautiously on faster frames. Quality selection resets the adaptive scale. No automatic simplification of collision or terrain.
+- Skip hidden registry/census/lab/finance rebuilds during live-camera ticks; refresh on navigation. Reuse unchanged select options, financial rows and text. Routine simulation checkpoints every five seconds, critical transitions and finances immediately, explicit actions and page exit still saved.
+- Remove decorative full-screen scanline overlays from 3D and executive screens. No changes to the four-currency rules, save format, original artwork or 68-specimen catalog.
+- Reproducible portable build: node tools/build-offline.cjs /path/to/review.html. node tests/offline.cjs verifies real Blob URLs, all 13 image files byte-for-byte, eight climate sprite positions, and the actual embedded application's boot/navigation/save under a DOM fixture. node tests/regression.cjs includes clock, adaptive scale and hidden-HUD tests. Real browser/GPU acceptance still required.
 
 ## v9.9 — The Business of Survival (draft)
 

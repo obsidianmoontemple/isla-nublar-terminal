@@ -105,6 +105,31 @@ test('real incident closes admissions; drill and offline clock do not create eme
     g.run("dispatchContainment('auto')");assert.ok(g.run('containmentState.incident.team'));
     g.run("document.hidden=true;const previousParkTime=parkSeconds;tickBiosphere();if(parkSeconds!==previousParkTime)throw Error('hidden tick')");
 });
+test('slow camera frames interpolate from logical tick, never accumulate drift',()=>{
+    let now=0;const f=fixture(new Map(),{performance:{now:()=>now}});
+    assert.equal(f.run('visualParkTime(0)'),0);assert.equal(f.run('visualParkTime(400)'),.4);
+    now=1000;f.run('tickBiosphere()');assert.equal(f.run('visualParkTime(1500)'),1.5);
+    assert.equal(f.run('visualParkTime(4300)'),2); // paused/capped until next simulation tick
+    now=4500;f.run('tickBiosphere()');assert.equal(f.run('visualParkTime(4750)'),2.25);
+    assert.equal(f.run('parkSeconds'),2);assert.equal(f.run('visualParkTime(4400)'),2);
+});
+test('adaptive render scale responds to sustained slow frames without changing quality or state',()=>{
+    const f=fixture();const saved=f.run('JSON.stringify(snapshotGame())');
+    f.run("Habitat3D.setQuality('high');Habitat3D.resetFramePacing(true);for(let i=0;i<150;i++)Habitat3D.observeFrame(i*50)");
+    assert.ok(f.run('Habitat3D.renderScale()')<=.76);assert.ok(f.run('Habitat3D.renderScale()')>=.60);
+    assert.equal(f.run('Habitat3D.getQuality()'),'high');assert.equal(f.run('JSON.stringify(snapshotGame())'),saved);
+    f.run("Habitat3D.resetFramePacing();for(let i=0;i<900;i++)Habitat3D.observeFrame(i*16)");
+    assert.ok(f.run('Habitat3D.renderScale()')>.60);assert.ok(f.run('Habitat3D.renderScale()')<=1);
+    f.run("Habitat3D.setQuality('low')");assert.equal(f.run('Habitat3D.renderScale()'),1);
+});
+test('live camera ticks leave hidden roster/census/finance DOM untouched and refresh on entry',()=>{
+    const f=fixture();const grid=f.ids.masterRosterGrid.children[0],pad=f.ids.paddocksContainer.children[0],row=f.ids.businessStaffRows.children[0];
+    f.run("jumpToFeed(0);for(let i=0;i<30;i++)tickBiosphere()");
+    assert.equal(f.ids.masterRosterGrid.children[0],grid);assert.equal(f.ids.paddocksContainer.children[0],pad);
+    assert.equal(f.ids.businessStaffRows.children[0],row);assert.equal(f.frames.size,1);
+    f.run("switchTab('biosphere')");assert.notEqual(f.ids.masterRosterGrid.children[0],grid);assert.equal(f.frames.size,0);
+    f.run("switchTab('business')");assert.match(f.ids.businessCash.textContent,/^\$/);
+});
 test('ecology options and state persist; legacy saves default safely and invalid settings are rejected',()=>{
     const f=fixture();f.run("applyEcologyPreset('sanctuary');tickBiosphere();tickBiosphere();saveGame()");
     assert.equal(f.run('ecologySettings.pursuit'),false);assert.equal(f.ids.ecologyPreset.value,'sanctuary');
@@ -318,10 +343,10 @@ test('specimen routes are deterministic, respect stages of flight or swimming, a
     }
 });
 test('3D camera modes, zoom, paddock transfers, cohabitants and cleanup work with real Three.js scene objects',()=>{
-    let last, renders=0, disposals=0;
+    let last, renders=0, disposals=0;const ratios=[];
     class MockRenderer {
         constructor(){this.renderLists={dispose(){disposals++}};}
-        setPixelRatio(){} setSize(){} render(scene,camera){last={scene,camera,position:camera.position.clone(),quaternion:camera.quaternion.clone()};renders++;}
+        setPixelRatio(v){ratios.push(v);} setSize(){} render(scene,camera){last={scene,camera,position:camera.position.clone(),quaternion:camera.quaternion.clone()};renders++;}
     }
     function MockImage(){this.complete=true;this.naturalWidth=1448;this.naturalHeight=1086;}
     const f=fixture(new Map(),{THREE:{...THREE,WebGLRenderer:MockRenderer},Image:MockImage});
@@ -329,6 +354,8 @@ test('3D camera modes, zoom, paddock transfers, cohabitants and cleanup work wit
     assert.ok(renders>0);assert.equal(f.ids.habitatCanvas.hidden,false);assert.equal(f.ids.uniqueOpticCanvas.hidden,true);
     assert.equal(last.scene.children.filter(o=>o.isSprite).length,1);
     const first=last.scene;const pos=last.position;
+    const initialRatio=ratios.at(-1);f.run('for(let i=0;i<150;i++)Habitat3D.observeFrame(i*50);Habitat3D.draw(activeAnimal(),2)');
+    assert.equal(last.scene,first);assert.ok(ratios.at(-1)<initialRatio);assert.match(f.ids.habitatRendererStatus.textContent,/AUTO RES/);
     f.run('Habitat3D.setCamera("fixed");Habitat3D.draw(activeAnimal(),10)');
     assert.notDeepEqual(last.position,pos);
     const fixed=last.position;

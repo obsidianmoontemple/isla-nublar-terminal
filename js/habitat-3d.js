@@ -526,6 +526,32 @@ const Habitat3D = (() => {
         world.sun.shadow.camera.updateProjectionMatrix();
     }
     let view=null,unavailable=false, cameraMode='tracking',yaw=.72,zoom=1,night=false,qualityName=EnvironmentPBR.loadQuality();
+    // Resolution-only adaptive pacing. It never changes the physical scene,
+    // animal motion, shadow/quality preset, or collision/camera checks.
+    const pacing={scale:1,last:null,elapsed:0,count:0,healthy:0};
+    function resetFramePacing(resetScale=false){
+        pacing.last=null;pacing.elapsed=0;pacing.count=0;pacing.healthy=0;
+        if(resetScale)pacing.scale=1;
+    }
+    function observeFrame(now){
+        if(!Number.isFinite(now))return;
+        const previous=pacing.last;pacing.last=now;
+        if(previous===null||now<=previous)return;
+        // Cap one-off stalls (loading a scene or waking a suspended tab).
+        pacing.elapsed+=Math.min(250,now-previous);pacing.count++;
+        if(pacing.elapsed<1400||pacing.count<6)return;
+        const mean=pacing.elapsed/pacing.count;
+        if(mean>31){pacing.scale=Math.max(.60,Math.round((pacing.scale-.12)*100)/100);pacing.healthy=0;}
+        else if(mean<19){if(++pacing.healthy>=3){pacing.scale=Math.min(1,Math.round((pacing.scale+.08)*100)/100);pacing.healthy=0;}}
+        else pacing.healthy=0;
+        pacing.elapsed=0;pacing.count=0;
+    }
+    const renderScale=()=>pacing.scale;
+    function applyPixelRatio(renderer,q){
+        const dpr=Math.min(window.devicePixelRatio||1,q.dpr)*pacing.scale;
+        if(!view||view.pixelRatio!==dpr){renderer.setPixelRatio(dpr);if(view)view.pixelRatio=dpr;}
+    }
+
     function showFallback(message){
         unavailable=true;
         const canvas=document.getElementById('habitatCanvas'),old=document.getElementById('uniqueOpticCanvas');
@@ -540,12 +566,12 @@ const Habitat3D = (() => {
     function initialize(){
         const T=window.THREE,canvas=document.getElementById('habitatCanvas');
         if(!T||!canvas)throw new Error('3D engine unavailable');
-        const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'low-power'});
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,EnvironmentPBR.presets[qualityName].dpr));
+        const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'});
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,EnvironmentPBR.presets[qualityName].dpr)*pacing.scale);
         const select=document.getElementById('habitatGraphicsQuality');if(select)select.value=qualityName;
         renderer.outputColorSpace=T.SRGBColorSpace;
         renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;
-        view={T,renderer,canvas,camera:new T.PerspectiveCamera(48,1,.1,650),world:null,key:null,creatures:new Map(),artSources:new WeakMap(),width:0,height:0};
+        view={T,renderer,canvas,camera:new T.PerspectiveCamera(48,1,.1,650),world:null,key:null,creatures:new Map(),artSources:new WeakMap(),width:0,height:0,pixelRatio:Math.min(window.devicePixelRatio||1,EnvironmentPBR.presets[qualityName].dpr)*pacing.scale};
         canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();unloadHabitat();showFallback('3D context lost · artwork feed active. Reload to retry.');});
         canvas.addEventListener('pointerdown',e=>{
             if(cameraMode!=='orbit')return;
@@ -684,10 +710,11 @@ const Habitat3D = (() => {
             const key=index+'|'+pad+'|'+qualityName+'|'+textures.key+'|'+Number(gates.east)+Number(gates.west);
             if(view.key!==key){
                 unloadHabitat();
-                renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,q.dpr));
+                applyPixelRatio(renderer,q);
                 if(renderer.shadowMap){renderer.shadowMap.enabled=Boolean(q.shadow);renderer.shadowMap.type=T.PCFSoftShadowMap;}
                 view.world=createScene(T,index,pad,qualityName,gates);view.key=key;view.width=0;
             }
+            applyPixelRatio(renderer,q);
             const old=document.getElementById('uniqueOpticCanvas');canvas.hidden=false;old.hidden=true;
             const width=Math.max(1,Math.min(q.width,Math.round(canvas.clientWidth||600))),height=Math.max(1,Math.round(width*9/16));
             if(width!==view.width||height!==view.height){renderer.setSize(width,height,false);camera.aspect=width/height;camera.updateProjectionMatrix();view.width=width;view.height=height;}
@@ -807,7 +834,7 @@ const Habitat3D = (() => {
             EnvironmentPBR.animate(view.world,seconds,night);
             canvas.classList.toggle('night-optics',night);
             renderer.render(view.world.scene,camera);
-            setStatus('habitatRendererStatus',profiles[index].name+' · '+view.world.layout.width+' × '+view.world.layout.width+' units · '+(cameraMode==='field'?'FIELD: '+(focus.name||'Search')+' · ':cameraMode==='action'?'DIRECTOR: '+(focus.name||'Specimen')+' · ':'')+residents.length+' resident'+(residents.length===1?'':'s')+' · '+(night?'LOW-LIGHT SIM':'3D CAMERA')+' · '+textures.label+' / '+q.label.toUpperCase()+cameraInfo+' · '+(focus.artLabel||'FAMILY ART')+(isEscaped(target)?' · CONTAINMENT INCIDENT':''));
+            setStatus('habitatRendererStatus',profiles[index].name+' · '+view.world.layout.width+' × '+view.world.layout.width+' units · '+(cameraMode==='field'?'FIELD: '+(focus.name||'Search')+' · ':cameraMode==='action'?'DIRECTOR: '+(focus.name||'Specimen')+' · ':'')+residents.length+' resident'+(residents.length===1?'':'s')+' · '+(night?'LOW-LIGHT SIM':'3D CAMERA')+' · '+textures.label+' / '+q.label.toUpperCase()+(pacing.scale<1?' · AUTO RES '+Math.round(pacing.scale*100)+'%':'')+cameraInfo+' · '+(focus.artLabel||'FAMILY ART')+(isEscaped(target)?' · CONTAINMENT INCIDENT':''));
             setStatus('habitatActivity',pose.activity||'OBSERVING');
             return true;
         }catch(error){
@@ -820,11 +847,11 @@ const Habitat3D = (() => {
     function rotate(step){yaw+=step;cameraMode='orbit';if(view)view.lastAngle=null;const select=document.getElementById('habitatCameraMode');if(select)select.value='orbit';}
     function setZoom(value){const n=Number(value);if(Number.isFinite(n)){zoom=Math.max(.7,Math.min(1.65,n));if(view)view.lastAngle=null;}}
     function setQuality(name){
-        qualityName=EnvironmentPBR.validQuality(name);
+        qualityName=EnvironmentPBR.validQuality(name);resetFramePacing(true);
         EnvironmentPBR.saveQuality(qualityName);
         const select=document.getElementById('habitatGraphicsQuality');if(select)select.value=qualityName;
     }
     function getQuality(){return qualityName;}
     function setNight(enabled){night=Boolean(enabled);}
-    return {currentSubject:()=>view?.subjectId,updateResponseVehicle,updateCollisionRing,removeCollisionRing,encounterCamera,updateCareProp,removeCareProp,profiles,seedOf,groundHeight,specimenPose,specimenFrame,frameForArt,createScene,disposeScene,resolveSpecimenCamera,visibility,rayClear,cameraAim,screenFrame,wideCamera,updateReserveLighting,updateCoastalLighting,createCoastalWake,updateCoastalWake,disposeCoastalWake,draw,unloadHabitat,setCamera,rotate,setZoom,setNight,setQuality,getQuality};
+    return {currentSubject:()=>view?.subjectId,updateResponseVehicle,updateCollisionRing,removeCollisionRing,encounterCamera,updateCareProp,removeCareProp,profiles,seedOf,groundHeight,specimenPose,specimenFrame,frameForArt,createScene,disposeScene,resolveSpecimenCamera,visibility,rayClear,cameraAim,screenFrame,wideCamera,updateReserveLighting,updateCoastalLighting,createCoastalWake,updateCoastalWake,disposeCoastalWake,draw,unloadHabitat,setCamera,rotate,setZoom,setNight,setQuality,getQuality,resetFramePacing,observeFrame,renderScale};
 })();

@@ -10,7 +10,7 @@ const MOODS = {
     agitate: { moodState: 'agitated', baseMood: '⚡ [AGITATED / THREATENING]', emoji: '⚡' }
 };
 const byId = id => document.getElementById(id);
-function text(id, value) { const el = byId(id); if (el) el.textContent = String(value); }
+function text(id, value) { const el=byId(id),next=String(value); if(el&&el.textContent!==next)el.textContent=next; }
 
 function updateResourceUI() {
     businessSync();text('walletCash',Business.money(businessState.cash));text('walletDiamonds',businessState.diamonds);
@@ -77,6 +77,7 @@ function updateTelemetry(a) {
 }
 function setOptions(id, values, chosen) {
     const select = byId(id);
+    if(Array.from(select.options).length===values.length&&Array.from(select.options).every((o,i)=>o.value===values[i])){if(values.includes(chosen)&&select.value!==chosen)select.value=chosen;return;}
     select.innerHTML = '';
     values.forEach(value => {
         const opt = document.createElement('option'); opt.value = value; opt.textContent = value; select.appendChild(opt);
@@ -252,7 +253,7 @@ function applyValidatedGame({data,pads,restored,individuals,pending,nextIndividu
     containmentState=security||Containment.create();
     businessState=business||Business.create(parkTime,containmentState);
     ecologySettings=options||Ecology.settings(null);ecologyEngine=engine||Ecology.create(parkTime);
-    animals=individuals;eggs=pending;nextAnimalId=nextIndividualId;nextEggId=nextIncubatorId;parkSeconds=parkTime;
+    animals=individuals;eggs=pending;nextAnimalId=nextIndividualId;nextEggId=nextIncubatorId;parkSeconds=parkTime;parkTickAt=performance.now();
     amber = data.amber; dna = data.dna; labLevel = data.labLevel; drillLevel = data.drillLevel; splicedTotal = data.splicedTotal;
     zoneVoltages = [...data.zoneVoltages]; Object.assign(paddocksBySector, pads);
     dinoDatabase.splice(0, dinoDatabase.length, ...restored);

@@ -18,7 +18,8 @@ const Business = (() => {
             arrears:0,reputation:80,guests:0,satisfaction:85,lastDay:Math.floor(time/30),ledger:[],cases:[],nextCase:1,
             income:0,outgo:0,lastReport:null,seenInjuries:security.humanInjuries||0,seenLosses:security.humanLosses||0,lastBreach:security.incident?.id||0,injuredUntil:0};
     }
-    const money=n=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0}).format(n);
+    const formatter=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0});
+    const money=n=>formatter.format(n);
     function entry(s,day,label,amount){
         s.ledger.unshift({day,label,amount});s.ledger=s.ledger.slice(0,40);
         if(amount>0)s.income=limit(s.income+amount);else s.outgo=limit(s.outgo-amount);
@@ -118,7 +119,7 @@ function businessTick(){
     let changed=Business.observe(s,containmentState,day);
     if(wasOpen&&!s.open)logMessage('EXECUTIVE ALERT · Admissions suspended during real containment breach.');
     if(day>s.lastDay){Business.closeDay(s,day,{animals,paddocks:Object.values(paddocksBySector).reduce((n,p)=>n+p.length,0),boosts:zoneVoltages.filter((v,i)=>v>baseVoltages[i]).length,breach:Boolean(containmentState.incident&&!containmentState.incident.drill)});changed=true;}
-    if(changed){updateResourceUI();refreshBusiness();refreshContainment();}
+    if(changed){updateResourceUI();if(byId('business').classList.contains('active'))refreshBusiness();refreshContainment();}
     return changed;
 }
 function businessDiscovery(rare){businessSync();if(Business.discover(businessState,rare))logMessage('Exceptional discovery · +1 Diamond!');}
@@ -150,10 +151,10 @@ function businessSection(value){
 function businessOptions(id,entries){
     const el=byId(id);if(!el)return;const selected=el.value;
     if(Array.from(el.options).map(o=>o.value).join('|')!==entries.map(e=>e[0]).join('|')){setOptions(id,entries.map(e=>e[0]),selected);}
-    Array.from(el.options).forEach((o,i)=>{o.textContent=entries[i][1];});
+    Array.from(el.options).forEach((o,i)=>{if(o.textContent!==entries[i][1])o.textContent=entries[i][1];});
 }
 function businessRows(id,rows){
-    const el=byId(id);if(!el)return;el.innerHTML='';
+    const el=byId(id);if(!el)return;const key=JSON.stringify(rows);if(el.dataset.rowKey===key)return;el.dataset.rowKey=key;el.innerHTML='';
     for(const [label,value] of rows){const row=document.createElement('div');row.className='business-row';const a=document.createElement('span'),b=document.createElement('strong');a.textContent=label;b.textContent=value;row.appendChild(a);row.appendChild(b);el.appendChild(row);}
 }
 function refreshBusiness(){

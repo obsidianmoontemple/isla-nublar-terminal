@@ -27,3 +27,8 @@ body:has(#parkView.active)::before {
     background-size:100% 3px,3px 100%;
 }
 body:has(#parkView.active)::after {background:radial-gradient(circle at 50% 50%,transparent 0%,rgba(0,0,0,.16) 95%);}
+
+/* Readability first: executive workspaces and the refreshed header are clean LCD UI. */
+body:has(#business.active)::before,body:has(#business.active)::after{display:none}
+body:not(:has(#business.active))::before{opacity:.45}
+body:not(:has(#business.active))::after{opacity:.55}

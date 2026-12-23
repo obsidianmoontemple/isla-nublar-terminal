@@ -13,8 +13,9 @@ const byId = id => document.getElementById(id);
 function text(id, value) { const el = byId(id); if (el) el.textContent = String(value); }
 
 function updateResourceUI() {
-    ['amberCount', 'miningAmberCount', 'opsAmberCount'].forEach(id => text(id, amber));
-    ['dnaCount', 'miningDnaCount', 'opsDnaCount'].forEach(id => text(id, dna));
+    businessSync();text('walletCash',Business.money(businessState.cash));text('walletDiamonds',businessState.diamonds);
+    ['walletAmber','amberCount', 'miningAmberCount', 'opsAmberCount'].forEach(id => text(id, amber));
+    ['walletDNA','dnaCount', 'miningDnaCount', 'opsDnaCount'].forEach(id => text(id, dna));
 }
 function updateMiningUI() {
     text('drillLevelText', drillLevel);
@@ -54,7 +55,7 @@ function updatePowerUI() {
 }
 function refreshGameUI() {
     ecologySync();refreshEcologyControls();refreshContainment();
-    updateResourceUI(); updateMiningUI(); updatePowerUI(); updateLabUI();
+    updateResourceUI(); refreshBusiness(); updateMiningUI(); updatePowerUI(); updateLabUI();
     renderGenomeVault(); renderBiosphereRegistry(); renderSectorCensus(activeSectorFilter);
     if(!activeAnimal())activeFeedIndex=0;
     if(activeAnimal())updateTelemetry(activeAnimal());
@@ -62,7 +63,7 @@ function refreshGameUI() {
 }
 function updateTelemetry(a) {
     const s=speciesFor(a.speciesId),risk=cohabitRisk(a);
-    text('activeFeedTitle', `Isla Nublar Live Optics // ${a.zone} [${actualPaddock(a)}]`);
+    text('activeFeedTitle', `Park Live Optics // ${a.zone} [${actualPaddock(a)}]`);
     text('telemetryName',individualLabel(a)); text('telemetrySector',a.zone);text('telemetryPaddock',actualPaddock(a)+(isEscaped(a)?' · Home: '+a.paddock:''));
     text('telemetryDiet',s.diet);text('telemetryStatusTag',animalMood(a));text('telemetryType',s.type.toUpperCase()+' PHYSIOLOGY');
     text('telemetryThreat',s.threat);text('telemetryTrait',a.trait);
@@ -136,6 +137,7 @@ function breedNamedHybrid() {
 function createPaddock() {
     const pads = paddocksBySector[activeSectorFilter];
     if (!pads || pads.length >= MAX_PADDOCKS) { logMessage('Paddock limit reached.'); return; }
+    if(!operationalCharge(1800,"Paddock construction"))return;
     const name = `Paddock ${pads.length + 1}`;
     pads.push(name);
     renderSectorCensus(activeSectorFilter);
@@ -159,7 +161,7 @@ function snapshotGame() {
         ...(d.hybrid ? {baseId: d.baseId, donor1: d.donor1, donor2: d.donor2} : {})}));
     return {version: 3, amber, dna, labLevel, drillLevel, splicedTotal, zoneVoltages: [...zoneVoltages],
         paddockCounts: sectorList.map(zone => paddocksBySector[zone].length),
-        shards: baseSpecies.map(d => genomeVault[d.name].count), specimens, animals: animals.map(a=>({...a})), eggs: eggs.map(e=>({...e})), nextAnimalId,nextEggId,parkSeconds,ecology:{settings:ecologySettings||Ecology.settings(null),state:Ecology.exportState(ecologyEngine)},containment:Containment.exportState(containmentState)};
+        shards: baseSpecies.map(d => genomeVault[d.name].count), specimens, animals: animals.map(a=>({...a})), eggs: eggs.map(e=>({...e})), nextAnimalId,nextEggId,parkSeconds,ecology:{settings:ecologySettings||Ecology.settings(null),state:Ecology.exportState(ecologyEngine)},containment:Containment.exportState(containmentState),business:JSON.parse(JSON.stringify(businessState||Business.create(parkSeconds,containmentState)))};
 }
 function validInt(value, min, max) { return Number.isSafeInteger(value) && value >= min && value <= max; }
 function validateCatalog(data) {
@@ -242,11 +244,13 @@ function validateGame(data) {
     if(data.ecology!=null&&(typeof data.ecology!=='object'||Array.isArray(data.ecology)||!data.ecology.settings))throw Error('Invalid ecology archive.');
     const lookup=id=>restored.find(s=>s.id===id);
     const security=Containment.restore(data.containment,baseEcologyRecords(individuals,lookup),securityPads(pads),data.parkSeconds,id=>Boolean(lookup(id)),data.nextAnimalId);
+    const business=Business.restore(data.business,data.parkSeconds,security);
     const options=Ecology.settings(data.ecology?.settings),engine=Ecology.restore(data.ecology?.state,ecologyRecords(individuals,lookup,security),data.parkSeconds);
-    return {...result,options,engine,security,individuals,pending,nextIndividualId:data.nextAnimalId,nextIncubatorId:data.nextEggId,parkTime:data.parkSeconds,migrated:data.version<3};
+    return {...result,options,engine,security,business,individuals,pending,nextIndividualId:data.nextAnimalId,nextIncubatorId:data.nextEggId,parkTime:data.parkSeconds,migrated:data.version<3};
 }
-function applyValidatedGame({data,pads,restored,individuals,pending,nextIndividualId,nextIncubatorId,parkTime,options,engine,security}) {
+function applyValidatedGame({data,pads,restored,individuals,pending,nextIndividualId,nextIncubatorId,parkTime,options,engine,security,business}) {
     containmentState=security||Containment.create();
+    businessState=business||Business.create(parkTime,containmentState);
     ecologySettings=options||Ecology.settings(null);ecologyEngine=engine||Ecology.create(parkTime);
     animals=individuals;eggs=pending;nextAnimalId=nextIndividualId;nextEggId=nextIncubatorId;parkSeconds=parkTime;
     amber = data.amber; dna = data.dna; labLevel = data.labLevel; drillLevel = data.drillLevel; splicedTotal = data.splicedTotal;

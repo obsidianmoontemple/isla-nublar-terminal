@@ -215,6 +215,7 @@ function tickBiosphere() {
     }
     if(parkSeconds%DAY_SECONDS===0){animals.forEach(updateNeeds);changed=true;}
     changed=tickEcology()||changed;
+    changed=businessTick()||changed;
     text('parkDay',`Park day ${Math.floor(parkSeconds/DAY_SECONDS)+1}`);
     if(byId('hatchery').classList.contains('active')) {
         renderHatchery(); if(changed)updateHatcheryDestination();
@@ -244,13 +245,13 @@ function careForAnimal(a,action) {
     if(isEscaped(a)){logMessage('Recover the escaped specimen before routine care.');return;}
     if(action==='feed'){
         if(a.hunger===0){logMessage('Specimen is already fed.');return;}
-        if(amber<3){logMessage('Feeding costs 3 amber.');return;}
-        amber-=3;a.hunger=clamp(a.hunger-45);a.stress=clamp(a.stress-5);
+        if(businessState.rations>0)businessState.rations--;else if(!operationalCharge(45,'Specimen feeding'))return;
+        a.hunger=clamp(a.hunger-45);a.stress=clamp(a.stress-5);
         ecologySync();if(ecologySettings.enabled)Ecology.requestRation(ecologyEngine,a.id);
     }else if(action==='treat'){
         if(a.health===100&&a.stress===0){logMessage('Treatment not needed.');return;}
-        if(amber<8){logMessage('Treatment costs 8 amber.');return;}
-        amber-=8;a.health=clamp(a.health+25);a.stress=clamp(a.stress-25);
+        if(businessState.medical>0)businessState.medical--;else if(!operationalCharge(120,'Veterinary treatment'))return;
+        a.health=clamp(a.health+25);a.stress=clamp(a.stress-25);
     }else if(action==='agitate')a.stress=clamp(a.stress+20);
     else return;
     updateResourceUI();updateTelemetry(a);renderBiosphereRegistry();renderSectorCensus(activeSectorFilter);
@@ -282,16 +283,17 @@ function refreshContainment(){
     text('securityStats','Recovered: '+c.recovered+' · Animal losses: '+c.losses+' · Injured responders: '+c.humanInjuries+' · Responder fatalities: '+c.humanLosses);
     text('securityHistory',c.history.slice(0,5).map(x=>'#'+x.id+' · '+(speciesFor(x.speciesId)?.name||'Specimen')+' · '+x.outcome.toUpperCase()+(x.drill?' (drill)':'')).join(' | ')||'No completed incidents');
     byId('securityFrequency').value=c.options.frequency;byId('securityMortality').checked=c.options.mortality;byId('securityHumanInjuries').checked=c.options.humanInjuries;byId('securityHumanMortality').checked=c.options.humanMortality;
-    byId('securityDrill').disabled=!!i||!a;byId('securityDispatch').disabled=!i||!!i.team;byId('securityManual').disabled=!i||!!i.team;byId('securityLocate').disabled=!asset;
+    byId('securityDrill').disabled=!!i||!a;byId('securityDispatch').disabled=!i||!!i.team;byId('securityManual').disabled=!i||!!i.team||(!i.drill&&availableRangers()===0);byId('securityLocate').disabled=!asset;
+    if(byId('securityFieldPanel'))byId('securityFieldPanel').hidden=!(i?.team&&i.search?.mode==='manual');
     refreshFieldControls();
-    byId('securityRepair').disabled=!a||condition===100||amber<5||!!(i&&i.zone===z&&[i.home,i.dest].includes(a.paddock));
+    byId('securityRepair').disabled=!a||condition===100||businessState?.cash<200||!!(i&&i.zone===z&&[i.home,i.dest].includes(a.paddock));
 }
 function setContainmentFrequency(value){if(!['off','low','normal','high'].includes(value))return;containmentState.options.frequency=value;refreshContainment();saveGame();}
 function setContainmentMortality(value){containmentState.options.mortality=value===true;refreshContainment();saveGame();}
 function startContainmentDrill(){const a=securitySelection();if(!a)return;const r=ecologyRecord(a);if(Containment.start(containmentState,r,securityPads()[r.zone],parkSeconds,true)){logMessage('SAFE RECOVERY DRILL · '+individualLabel(a));refreshGameUI();saveGame();}}
-function dispatchContainment(mode='auto'){if(Containment.dispatch(containmentState,mode)){logMessage(mode==='manual'?'Player-led ranger dispatched. Choose a search sector.':'AI rover dispatched to survey terrain.');refreshContainment();saveGame();}}
+function dispatchContainment(mode='auto'){if(mode==='manual'&&containmentState.incident&&!containmentState.incident.drill&&availableRangers()===0){logMessage('No available ranger. Hire a responder or dispatch the AI rover.');return;}if(Containment.dispatch(containmentState,mode)){logMessage(mode==='manual'?'Player-led ranger dispatched. Choose a search sector.':'AI rover dispatched to survey terrain.');refreshContainment();saveGame();}}
 function locateContainment(){const i=containmentState.incident;if(i){const index=animals.findIndex(a=>a.id===i.animalId);if(index>=0){Habitat3D.setCamera('field');byId('habitatCameraMode').value='field';jumpToFeed(index);}}}
-function repairContainment(){const a=securitySelection();if(!a||amber<5)return;const z=sectorList.indexOf(a.zone);if(Containment.integrity(containmentState,z,a.paddock)<100&&Containment.repair(containmentState,z,a.paddock)){amber-=5;updateResourceUI();logMessage('Perimeter repaired: '+a.paddock+' (5 Amber).');refreshContainment();saveGame();}}
+function repairContainment(){const a=securitySelection();if(!a||businessState.cash<200)return;const z=sectorList.indexOf(a.zone);if(Containment.integrity(containmentState,z,a.paddock)<100&&Containment.repair(containmentState,z,a.paddock)){operationalCharge(200,'Perimeter repair');logMessage('Perimeter repaired: '+a.paddock+' ($200).');refreshContainment();saveGame();}}
 
 function setRangerSafety(k,value){if(!['humanInjuries','humanMortality'].includes(k))return;containmentState.options[k]=value===true;refreshContainment();saveGame();}
 function refreshFieldControls(){

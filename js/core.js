@@ -140,6 +140,8 @@ function switchTab(tabId, event) {
         b.setAttribute('aria-current', active ? 'page' : 'false');
     });
     panel.classList.add('active');
+    if(byId('terminalScreen'))byId('terminalScreen').value=tabId==='sectorDetailView'?'sectors':tabId;
+    if(tabId==='business')refreshBusiness();
     if (tabId === 'parkView') {
         if (!activeAnimal()) activeFeedIndex=0;
         updateFeedSelectors();
@@ -175,8 +177,8 @@ function initApp() {
     });
     initMiningCanvas();
     refreshGameUI();
-    switchTab('sectors');
-    logMessage(restored ? 'Saved park restored. Terminal v9.8.1 online.' : 'Terminal v9.8.1 online.');
+    switchTab('business');
+    logMessage(restored ? 'Saved park restored. Terminal v9.9 online.' : 'Terminal v9.9 online.');
     startBiosphereClock();
     document.addEventListener('visibilitychange', () => {
         if (document.hidden) stopMiningSession('Mining session ended while terminal was hidden.');
@@ -271,6 +273,7 @@ function mineAt(x, y) {
     record.count = Math.min(record.required, record.count + drillLevel);
     dna += (node.isRare ? 15 : 5) * drillLevel;
     amber += (node.isRare ? 20 : 5) * drillLevel;
+    businessDiscovery(node.isRare);
     const unlocked = before < record.required && record.count === record.required;
     if (unlocked) {
         logMessage(`Genome unlocked: ${node.dinoName}. Genome available in the hatchery.`);
@@ -413,10 +416,10 @@ function boostClimateVoltage(zoneNum) {
     const i = zoneNum - 1;
     if (!Number.isInteger(i) || i < 0 || i >= zoneVoltages.length) return;
     if (zoneVoltages[i] >= 60000) { logMessage('Fence already at maximum simulated voltage.'); return; }
-    if (amber < 10) { logMessage('Fence boost requires 10 amber.'); return; }
-    amber -= 10; zoneVoltages[i] = Math.min(60000, zoneVoltages[i] + 10000);
+    if (!operationalCharge(120,'Fence boost')) return;
+    zoneVoltages[i] = Math.min(60000, zoneVoltages[i] + 10000);
     updateResourceUI(); updatePowerUI();
-    logMessage(`Fence boost applied to ${sectorList[i]} (10 amber).`); saveGame();
+    logMessage(`Fence boost applied to ${sectorList[i]} ($120).`); saveGame();
 }
 
 function triggerDinoMood(action) {careForAnimal(activeAnimal(),action);}

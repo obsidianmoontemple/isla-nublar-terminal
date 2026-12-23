@@ -267,8 +267,8 @@ progress{width:100%;height:10px;accent-color:var(--neon-green);}
 .park-map-heading{display:flex;justify-content:space-between;align-items:center;gap:14px;margin-bottom:14px;font-family:system-ui,sans-serif}
 .park-map-heading h1{font-size:25px;color:#e4f0e7;margin:0 0 5px}.park-map-heading p{font-size:14px;color:#b6c9bf;margin:0}
 .map-toggle{white-space:nowrap;color:#d6e7d9;font:13px system-ui}.map-toggle input{accent-color:#94d8a6}
-.park-map-stage{position:relative;overflow:hidden;border:1px solid #4b6758;border-radius:9px;background:#203e48;aspect-ratio:1672/941;width:100%}
-.park-map-stage img{width:100%;height:100%;display:block;object-fit:contain}
+.park-map-stage{flex:0 0 auto;position:relative;overflow:hidden;border:1px solid #4b6758;border-radius:9px;background:#203e48;aspect-ratio:1672/941;width:100%}
+.park-map-stage img{width:100%;height:auto;aspect-ratio:1672/941;display:block;object-fit:contain}
 .park-map-pins{position:absolute;inset:0}
 .map-pin{position:absolute;left:var(--x);top:var(--y);transform:translate(-50%,-50%);display:flex;flex-direction:column;gap:2px;align-items:center;text-align:center;padding:7px 10px;background:rgba(7,24,22,.90);border:1px solid #b5e3ca;border-radius:6px;font:13px/1.25 system-ui;color:#f0f7ef;box-shadow:0 3px 12px #0007;cursor:pointer;white-space:nowrap}
 .map-pin:hover,.map-pin:focus-visible{background:#416c50;outline:2px solid #d1f5cf;outline-offset:2px}
@@ -276,7 +276,7 @@ progress{width:100%;height:10px;accent-color:var(--neon-green);}
 .park-map-summary{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;color:#bccfc4;font:13px/1.45 system-ui;padding:12px 0}
 .park-map-summary strong{color:#e1f0e5}
 .notice-critical{border-color:#d59162;background:#5a3328;color:#ffdebf}
-@media(max-width:760px){.park-map-heading{align-items:flex-start;flex-direction:column}.map-pin{font-size:10px;padding:4px 5px}.map-pin span{font-size:9px}.park-map-stage{overflow:auto}.park-map-stage img{object-fit:fill}}
+@media(max-width:760px){.park-map-heading{align-items:flex-start;flex-direction:column}.map-pin{font-size:10px;padding:4px 5px}.map-pin span{font-size:9px}}
 @media(max-width:460px){.map-pin{white-space:normal;max-width:24%;font-size:9px;line-height:1.1;padding:3px}.map-pin span{display:none}}
 
 .development-layout{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:16px}
@@ -290,3 +290,7 @@ progress{width:100%;height:10px;accent-color:var(--neon-green);}
 @media(max-width:650px){.visit-detail{grid-template-columns:1fr}}
 
 .demo-welcome{border-color:#668677;background:#162b21;gap:8px}.demo-welcome h2{border:0;padding-bottom:3px;margin:0}
+
+/* Keep the map's intrinsic height in the scrollable flex-column island panel. */
+#islandVisits > *{flex-shrink:0}
+.map-art-error{padding:10px 14px;border:1px solid #d59162;color:#ffdebf;background:#342621;border-radius:6px;font:14px/1.4 system-ui}

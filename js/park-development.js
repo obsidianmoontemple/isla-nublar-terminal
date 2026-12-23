@@ -111,6 +111,7 @@ const partnerIslands={
     ]}
 };
 let activePartnerIsland='emerald';
+function toggleVisitLabels(show){byId('visitPins').hidden=!show;}
 function visitFeature(index){
     const s=partnerIslands[activePartnerIsland],f=s.features[index];if(!f)return;
     text('visitFeature',f[2]);text('visitFeatureDescription',f[3]);
@@ -118,7 +119,7 @@ function visitFeature(index){
 }
 function visitIsland(key){
     if(!Object.hasOwn(partnerIslands,key))return;activePartnerIsland=key;const p=partnerIslands[key],art=byId('visitArt');
-    if(art.getAttribute?art.getAttribute('src')!==p.art:art.src!==p.art)art.src=p.art;
+    if(art.getAttribute?art.getAttribute('src')!==p.art:art.src!==p.art){byId('visitArtError').hidden=true;art.src=p.art;}
     art.alt=p.name+' — '+p.description;text('visitTitle',p.name);text('visitDescription',p.description);
     for(const k of Object.keys(partnerIslands)){const b=byId('visit_'+k);b.classList.toggle('active',k===key);b.setAttribute('aria-pressed',String(k===key));}
     const pins=byId('visitPins');pins.innerHTML='';

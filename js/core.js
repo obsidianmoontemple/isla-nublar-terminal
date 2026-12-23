@@ -140,7 +140,7 @@ function switchTab(tabId, event) {
         b.setAttribute('aria-current', active ? 'page' : 'false');
     });
     panel.classList.add('active');
-    document.body?.classList.toggle('clean-screen',tabId==='business'||tabId==='parkView');
+    document.body?.classList.toggle('clean-screen',['business','parkView','parkMap','islandVisits'].includes(tabId));
     if(byId('terminalScreen'))byId('terminalScreen').value=tabId==='sectorDetailView'?'sectors':tabId;
     if(tabId==='business')refreshBusiness();
     if(tabId==='ops')refreshContainment();

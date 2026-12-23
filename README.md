@@ -1,6 +1,11 @@
-# Prehistoric Park Control — v10.0.0 Genetic Enterprise & Island Development
+# Prehistoric Park Control — v10.0.1 Genetic Enterprise & Island Development
 
 Static browser park-management simulation. Open `index.html` through a static HTTP server or GitHub Pages; no build step or backend is required.
+
+## v10.0.1 — Visible Island Maps
+- Prevent the sample-island map from collapsing inside a scrollable flex-column screen; use the actual image dimensions and responsive height. Both map views bypass decorative CRT overlays. Visitors can hide landmarks to view the complete original artwork.
+- Portable review uses embedded data-image sources for the three map illustrations (no dependency on Blob image loading), with the remaining efficient short Blob URLs preserved. Art load failures in island tours are reported explicitly.
+- No changes to game balance, camera loops or save format. Rebuild with `node tools/build-offline.cjs /path/to/Prehistoric-Park-Demo-v10.0.1.html --demo`.
 
 ## v10.0.0 — Genetic Enterprise & Island Development (demo review draft)
 

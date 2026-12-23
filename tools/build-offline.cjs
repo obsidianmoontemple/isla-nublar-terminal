@@ -1,10 +1,10 @@
 // Build a portable review copy, with short object URLs for all embedded original assets.
-// Usage: node tools/build-offline.cjs /path/to/Genetic-Enterprise-v10.0.0.html
+// Usage: node tools/build-offline.cjs /path/to/Genetic-Enterprise-v10.0.1.html
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const root=path.resolve(__dirname,'..');
 const read=p=>fs.readFileSync(path.join(root,p),'utf8');
-const out=path.resolve(process.argv[2]||'Genetic-Enterprise-v10.0.0.html');
+const out=path.resolve(process.argv[2]||'Genetic-Enterprise-v10.0.1.html');
 const demo=process.argv.includes('--demo');
 const names=fs.readdirSync(path.join(root,'assets')).filter(n=>/\.(png|webp)$/.test(n));
 const assets=Object.fromEntries(names.map(n=>['assets/'+n,[n.endsWith('.png')?'image/png':'image/webp',fs.readFileSync(path.join(root,'assets',n)).toString('base64')]]));
@@ -25,6 +25,7 @@ const mapScript=`const OFFLINE_ASSETS=(()=>{
     const refs={};
     // URLs are created once per document, shared by CSS, canvas and Three.js.
     for(const [name,[mime,base64]] of Object.entries(encoded)){
+        if(['assets/park-masterplan.webp','assets/island-emerald.webp','assets/island-amber.webp'].includes(name)){refs[name]='data:'+mime+';base64,'+base64;continue;}
         if(typeof URL!=='undefined'&&typeof URL.createObjectURL==='function'&&typeof Blob!=='undefined'&&typeof atob==='function'){
             const raw=atob(base64),bytes=new Uint8Array(raw.length);
             for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);

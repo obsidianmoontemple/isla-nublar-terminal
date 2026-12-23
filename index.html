@@ -3,14 +3,14 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>PREHISTORIC PARK // CONTROL TERMINAL v10.0.0 - GENETIC ENTERPRISE</title>
-    <link rel="stylesheet" href="css/main.css?v=10.0.0">
-    <link rel="stylesheet" href="css/crt.css?v=10.0.0">
+    <title>PREHISTORIC PARK // CONTROL TERMINAL v10.0.1 - GENETIC ENTERPRISE</title>
+    <link rel="stylesheet" href="css/main.css?v=10.0.1">
+    <link rel="stylesheet" href="css/crt.css?v=10.0.1">
 </head>
 <body>
     <header class="terminal-header">
         <div class="terminal-top">
-            <div class="logo" onclick="switchTab('business', event)">PARK CONTROL <span class="terminal-version">v10.0.0</span></div>
+            <div class="logo" onclick="switchTab('business', event)">PARK CONTROL <span class="terminal-version">v10.0.1</span></div>
             <button class="notice-button" id="noticeToggle" onclick="toggleNotifications()" aria-expanded="false" aria-controls="noticeDrawer">Activity <span id="noticeCount">0</span></button>
             <div class="terminal-wallet" aria-label="Park currencies">
                 <div><span>Cash</span><strong id="walletCash">$25,000</strong></div>
@@ -114,7 +114,7 @@
         <div id="parkConceptView" hidden>
         <div class="park-map-heading"><div><h1>Inspiration masterplan</h1><p>A vision of what a fully developed island could become. Select a district to inspect your current wildlife reserve.</p></div><label class="map-toggle"><input id="parkMapLabels" type="checkbox" checked onchange="toggleMapLabels(this.checked)"> Show district labels</label></div>
         <div class="park-map-stage">
-            <img id="parkMapArt" alt="Original illustrated aerial masterplan of a vast prehistoric island with rainforest and deep lake, grassland, volcano, glacier, predator enclosure, wetland, aviary cliffs and marine lagoon.">
+            <img id="parkMapArt" width="1672" height="941" alt="Original illustrated aerial masterplan of a vast prehistoric island with rainforest and deep lake, grassland, volcano, glacier, predator enclosure, wetland, aviary cliffs and marine lagoon.">
             <div id="parkMapPins" class="park-map-pins">
                 <button class="map-pin" style="--x:17%;--y:27%" onclick="openSectorDetail(sectorList[0])"><strong>A · Canopy jungle</strong><span id="mapCount0">—</span></button>
                 <button class="map-pin" style="--x:13%;--y:64%" onclick="openSectorDetail(sectorList[1])"><strong>B · Security reserve</strong><span id="mapCount1">—</span></button>
@@ -132,7 +132,9 @@
 <div id="islandVisits" class="view-panel">
     <div class="park-map-heading"><div><h1>Island visits</h1><p>Explore two illustrated, simulated partner parks. Inspect their landmarks and discover different ways to develop your own island.</p></div><button class="business-secondary" onclick="switchTab('parkMap')">Return to my park</button></div>
     <div class="business-tabs" aria-label="Partner island selector"><button id="visit_emerald" class="active" onclick="visitIsland('emerald')" aria-pressed="true">Emerald Canopy</button><button id="visit_amber" onclick="visitIsland('amber')" aria-pressed="false">Amber Canyon</button></div>
-    <div class="park-map-stage"><img id="visitArt" alt="Illustrated example island"><div id="visitPins" class="park-map-pins"></div></div>
+    <label class="map-toggle"><input id="visitMapLabels" type="checkbox" checked onchange="toggleVisitLabels(this.checked)"> Show landmarks</label>
+    <div class="park-map-stage"><img id="visitArt" width="1672" height="941" alt="Illustrated example island" onload="document.getElementById('visitArtError').hidden=true" onerror="document.getElementById('visitArtError').hidden=false"><div id="visitPins" class="park-map-pins"></div></div>
+    <p id="visitArtError" class="map-art-error" role="status" hidden>Island artwork could not load. Try switching islands, or reopen the standalone demo in a desktop browser.</p>
     <div class="visit-detail business-card"><div><h2 id="visitTitle">Emerald Canopy</h2><p id="visitDescription">—</p></div><div><strong id="visitFeature">Choose a landmark on the map</strong><p id="visitFeatureDescription">—</p></div></div>
     <p class="park-map-summary">Concept park tours are read-only. Other real players, custom island rendering, gifting and sabotage require online infrastructure and are not enabled in this demo.</p>
 </div>
@@ -695,24 +697,24 @@
     <!-- SYSTEM LOG -->
     <div class="log-container">
         <small style="color: var(--neon-cyan);">SYSTEM EVENT LOG: <span id="parkDay" style="color:var(--neon-cyan);margin-left:10px;">Park day 1</span><span id="saveStatus" role="status" style="color:var(--neon-green);margin-left:10px;">Loading save…</span></small>
-        <details class="log-details"><summary>Technical event log</summary><div id="logOutput" class="log-box" role="log">[SYS_INIT] Terminal v10.0.0 online. Optic feeds dynamically sync with sector assignments.</div></details>
+        <details class="log-details"><summary>Technical event log</summary><div id="logOutput" class="log-box" role="log">[SYS_INIT] Terminal v10.0.1 online. Optic feeds dynamically sync with sector assignments.</div></details>
     </div>
 
-    <script src="js/business.js?v=10.0.0"></script>
-    <script src="js/genetic-enterprise.js?v=10.0.0"></script>
-    <script src="js/park-development.js?v=10.0.0"></script>
-    <script src="js/park-state.js?v=10.0.0"></script>
-    <script src="js/biosphere.js?v=10.0.0"></script>
-    <script src="vendor/three.min.js?v=10.0.0"></script>
-    <script src="js/specimen-art.js?v=10.0.0"></script>
-    <script src="js/pbr-environment.js?v=10.0.0"></script>
-    <script src="js/behavior.js?v=10.0.0"></script>
-    <script src="js/containment.js?v=10.0.0"></script>
-    <script src="js/rig-catalog.js?v=10.0.0"></script>
-    <script src="js/refined-brachiosaurus.js?v=10.0.0"></script>
-    <script src="js/creature-rigs.js?v=10.0.0"></script>
-    <script src="js/habitat-3d.js?v=10.0.0"></script>
-    <script src="js/core.js?v=10.0.0"></script>
+    <script src="js/business.js?v=10.0.1"></script>
+    <script src="js/genetic-enterprise.js?v=10.0.1"></script>
+    <script src="js/park-development.js?v=10.0.1"></script>
+    <script src="js/park-state.js?v=10.0.1"></script>
+    <script src="js/biosphere.js?v=10.0.1"></script>
+    <script src="vendor/three.min.js?v=10.0.1"></script>
+    <script src="js/specimen-art.js?v=10.0.1"></script>
+    <script src="js/pbr-environment.js?v=10.0.1"></script>
+    <script src="js/behavior.js?v=10.0.1"></script>
+    <script src="js/containment.js?v=10.0.1"></script>
+    <script src="js/rig-catalog.js?v=10.0.1"></script>
+    <script src="js/refined-brachiosaurus.js?v=10.0.1"></script>
+    <script src="js/creature-rigs.js?v=10.0.1"></script>
+    <script src="js/habitat-3d.js?v=10.0.1"></script>
+    <script src="js/core.js?v=10.0.1"></script>
 </body>
 </html>
 

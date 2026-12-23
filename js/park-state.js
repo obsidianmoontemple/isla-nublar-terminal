@@ -42,7 +42,7 @@ function updateLabUI() {
     byId('hybridCard').classList.toggle('locked-feature', labLevel < 3);
     text('hybridLockText', labLevel < 3 ? `🔒 LOCKED: Requires Lab Level 3 (Current: Level ${labLevel})` : 'HYBRIDIZATION UNLOCKED');
     ['hybridBase','hybridDonor1','hybridDonor2','hybridButton'].forEach(id => { byId(id).disabled = labLevel < 3; });
-    updateWuTargetSelect();
+    updateWuTargetSelect();geneLabRefresh();
 }
 function updatePowerUI() {
     zoneVoltages.forEach((value, i) => {
@@ -66,7 +66,7 @@ function updateTelemetry(a) {
     text('activeFeedTitle', `Park Live Optics // ${a.zone} [${actualPaddock(a)}]`);
     text('telemetryName',individualLabel(a)); text('telemetrySector',a.zone);text('telemetryPaddock',actualPaddock(a)+(isEscaped(a)?' · Home: '+a.paddock:''));
     text('telemetryDiet',s.diet);text('telemetryStatusTag',animalMood(a));text('telemetryType',s.type.toUpperCase()+' PHYSIOLOGY');
-    text('telemetryThreat',s.threat);text('telemetryTrait',a.trait);
+    text('telemetryThreat',s.threat);text('telemetryTrait',a.trait+(s.hybrid?' · G'+GeneticEnterprise.generation(s)+' '+s.genome.pattern:''));
     text('telemetryAge',`${stage(a)} · ${a.ageDays} days`); text('telemetryTemperament',a.temperament);
     updateEcologyTelemetry(a);
     text('telemetryHealth',a.health+'%');text('telemetryHunger',a.hunger+'%');text('telemetryStress',a.stress+'%');
@@ -122,7 +122,7 @@ function updateHybridNamePreview() {
 }
 function makeHybrid(base, p, s, id) {
     return {...base, id, name: hybridName(base, p, s, id), hybrid: true, rarity: 'Hybrid',
-        baseId: base.id, donor1: p, donor2: s, trait: 'Standard DNA'};
+        baseId: base.id, donor1: p, donor2: s, trait: 'Standard DNA',genome:GeneticEnterprise.legacy(base,p,s)};
 }
 function breedNamedHybrid() {
     if (labLevel < 3 || hybridTotal >= MAX_HYBRIDS) { logMessage('Hybridization unavailable: level 3 required or registry capacity reached.'); return; }
@@ -159,10 +159,10 @@ function scanPerimeters() {
 function snapshotGame() {
     const specimens = dinoDatabase.map(d => ({id: d.id, zone: d.zone, paddock: d.paddock, trait: d.trait,
         mood: d.baseMood === MOODS.feed.baseMood ? 'feed' : d.baseMood === MOODS.agitate.baseMood ? 'agitate' : 'default',
-        ...(d.hybrid ? {baseId: d.baseId, donor1: d.donor1, donor2: d.donor2} : {})}));
+        ...(d.hybrid ? {baseId: d.baseId, donor1: d.donor1, donor2: d.donor2,...(d.lineage?{lineage:d.lineage}: {})} : {})}));
     return {version: 3, amber, dna, labLevel, drillLevel, splicedTotal, zoneVoltages: [...zoneVoltages],
         paddockCounts: sectorList.map(zone => paddocksBySector[zone].length),
-        shards: baseSpecies.map(d => genomeVault[d.name].count), specimens, animals: animals.map(a=>({...a})), eggs: eggs.map(e=>({...e})), nextAnimalId,nextEggId,parkSeconds,ecology:{settings:ecologySettings||Ecology.settings(null),state:Ecology.exportState(ecologyEngine)},containment:Containment.exportState(containmentState),business:JSON.parse(JSON.stringify(businessState||Business.create(parkSeconds,containmentState)))};
+        shards: baseSpecies.map(d => genomeVault[d.name].count), specimens, animals: animals.map(a=>({...a})), eggs: eggs.map(e=>({...e})), nextAnimalId,nextEggId,parkSeconds,ecology:{settings:ecologySettings||Ecology.settings(null),state:Ecology.exportState(ecologyEngine)},containment:Containment.exportState(containmentState),business:JSON.parse(JSON.stringify(businessState||Business.create(parkSeconds,containmentState))),geneticsMarket:JSON.parse(JSON.stringify(geneticsMarket)),parkDevelopment:JSON.parse(JSON.stringify(parkDevelopment))};
 }
 function validInt(value, min, max) { return Number.isSafeInteger(value) && value >= min && value <= max; }
 function validateCatalog(data) {
@@ -182,12 +182,21 @@ function validateCatalog(data) {
     }
     const pads = Object.fromEntries(sectorList.map((zone,i) => [zone, [...availablePaddocks,
         ...Array.from({length: data.paddockCounts[i]-4}, (_,j) => `Paddock ${j+5}`)]]));
-    const restored = data.specimens.map((entry,i) => {
+    const restored = [];
+    for(const [i,entry] of data.specimens.entries()) {
         const expectedId = i < count ? baseSpecies[i].id : FIRST_HYBRID_ID + i - count;
         if (!entry || entry.id !== expectedId || !sectorList.includes(entry.zone) || !pads[entry.zone].includes(entry.paddock)
             || !TRAITS.includes(entry.trait) || !['default','feed','agitate'].includes(entry.mood)) throw Error('Invalid specimen record.');
         let dino;
-        if (i < count) dino = {...baseSpecies[i]};
+        if (i < count) {if(entry.lineage!==undefined)throw Error('Invalid base lineage.');dino = {...baseSpecies[i]};}
+        else if(entry.lineage!==undefined){
+            const line=entry.lineage,unlocked=id=>restored.find(s=>s.id===id&&(s.hybrid||data.shards[baseSpecies.findIndex(b=>b.id===id)]===s.requiredShards));
+            if(old||!line||!Number.isSafeInteger(line.host))throw Error('Invalid hybrid lineage.');
+            const host=unlocked(line.host),q=GeneticEnterprise.quote(host,line.donors,unlocked);
+            if(!q||restored.some(s=>s.genome?.signature===q.genome.signature))throw Error('Invalid hybrid lineage.');
+            dino=GeneticEnterprise.create(host,q,entry.id,unlocked);
+            if(!dino||entry.baseId!==dino.baseId||entry.donor1!==dino.donor1||entry.donor2!==dino.donor2)throw Error('Invalid hybrid lineage.');
+        }
         else {
             const baseIndex = baseSpecies.slice(0,count).findIndex(d => d.id === entry.baseId);
             const base = baseSpecies[baseIndex];
@@ -196,8 +205,8 @@ function validateCatalog(data) {
             dino = makeHybrid(base, entry.donor1, entry.donor2, entry.id);
         }
         Object.assign(dino, {zone: entry.zone, paddock: entry.paddock, trait: entry.trait}, MOODS[entry.mood] || {});
-        return dino;
-    });
+        restored.push(dino);
+    }
     // Keep old hybrid IDs, animals, eggs, traits and resources unchanged.
     if(old){
         const additions=baseSpecies.slice(count).map(s=>({...s}));
@@ -246,12 +255,16 @@ function validateGame(data) {
     const lookup=id=>restored.find(s=>s.id===id);
     const security=Containment.restore(data.containment,baseEcologyRecords(individuals,lookup),securityPads(pads),data.parkSeconds,id=>Boolean(lookup(id)),data.nextAnimalId);
     const business=Business.restore(data.business,data.parkSeconds,security);
+    const market=GeneticEnterprise.restoreMarket(data.geneticsMarket,Math.floor(data.parkSeconds/DAY_SECONDS),individuals,lookup,data.nextAnimalId);
+    const development=ParkDevelopment.restore(data.parkDevelopment);
     const options=Ecology.settings(data.ecology?.settings),engine=Ecology.restore(data.ecology?.state,ecologyRecords(individuals,lookup,security),data.parkSeconds);
-    return {...result,options,engine,security,business,individuals,pending,nextIndividualId:data.nextAnimalId,nextIncubatorId:data.nextEggId,parkTime:data.parkSeconds,migrated:data.version<3};
+    return {...result,options,engine,security,business,market,development,individuals,pending,nextIndividualId:data.nextAnimalId,nextIncubatorId:data.nextEggId,parkTime:data.parkSeconds,migrated:data.version<3};
 }
-function applyValidatedGame({data,pads,restored,individuals,pending,nextIndividualId,nextIncubatorId,parkTime,options,engine,security,business}) {
+function applyValidatedGame({data,pads,restored,individuals,pending,nextIndividualId,nextIncubatorId,parkTime,options,engine,security,business,market,development}) {
     containmentState=security||Containment.create();
     businessState=business||Business.create(parkTime,containmentState);
+    geneticsMarket=market||GeneticEnterprise.createMarket();
+    parkDevelopment=development||ParkDevelopment.create();
     ecologySettings=options||Ecology.settings(null);ecologyEngine=engine||Ecology.create(parkTime);
     animals=individuals;eggs=pending;nextAnimalId=nextIndividualId;nextEggId=nextIncubatorId;parkSeconds=parkTime;parkTickAt=performance.now();
     amber = data.amber; dna = data.dna; labLevel = data.labLevel; drillLevel = data.drillLevel; splicedTotal = data.splicedTotal;

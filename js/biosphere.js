@@ -139,7 +139,7 @@ function renderHatchery() {
 // Ecology state is owned by the park clock, independent of any open camera.
 function ecologyRecord(a,s=speciesFor(a.speciesId)){
     return {...a,zone:sectorList.indexOf(a.zone),diet:s.diet,type:s.type,herd:isHerdSpecies(s),
-        baseId:s.hybrid?s.baseId:s.id,maturity:stage(a)==='Adult'?1:stage(a)==='Adolescent'?.73:.47,
+        genetic:s.genome?.stats,baseId:s.hybrid?s.baseId:s.id,maturity:stage(a)==='Adult'?1:stage(a)==='Adolescent'?.73:.47,
         size:(RigCatalog.resolve(s)?.size??1)*(stage(a)==='Adult'?1:stage(a)==='Adolescent'?.73:.47)};
 }
 function securityPads(pads=paddocksBySector){return sectorList.map(z=>pads[z]);}
@@ -211,14 +211,15 @@ function tickEcology(){
 function updateNeeds(a) {
     const s=speciesFor(a.speciesId),risk=cohabitRisk(a);
     const compatible=suitable(s,a.zone),crowded=occupancy(a.zone,actualPaddock(a))>capacity(a.zone);
-    a.ageDays+=a.trait==='Avian Growth Accelerator' && a.ageDays<8?2:1;
-    a.hunger=clamp(a.hunger+(s.diet==='Carnivore'?7:5));
+    const genes=s.genome?.stats||{};
+    a.ageDays+=(a.trait==='Avian Growth Accelerator'||(genes.growth||0)>=.42&&a.ageDays%2===0)&&a.ageDays<8?2:1;
+    a.hunger=clamp(a.hunger+Math.max(2,Math.round((s.diet==='Carnivore'?7:5)*(1-(genes.metabolism||0)*.35))));
     const opt=ecologySettings||Ecology.defaults;
-    const shift=(compatible||!opt.habitatStress?-4:10)+(crowded&&opt.crowdStress?8:0)+(risk.mixed&&opt.mixedStress?12:0)+(risk.territorial&&opt.territoryStress?7:0)+(risk.alone&&opt.isolationStress?2:-1)+(a.temperament==='Watchful'?1:0)-(a.trait==='Cuttlefish Camouflage'?2:0);
+    const shift=(compatible||!opt.habitatStress?-4:10)+(crowded&&opt.crowdStress?8:0)+(risk.mixed&&opt.mixedStress?12:0)+(risk.territorial&&opt.territoryStress?7:0)+(risk.alone&&opt.isolationStress?2:-1)+(a.temperament==='Watchful'?1:0)-(a.trait==='Cuttlefish Camouflage'?2:0)-Math.round((genes.calm||0)*4);
     a.stress=clamp(a.stress+shift);
     const harm=(a.hunger>=80&&opt.hungerHarm?5:0)+(a.stress>=75&&opt.stressHarm?4:0)+(!compatible&&opt.habitatStress?2:0);
     // Routine needs remain nonfatal; only optional encounter mortality can remove a specimen.
-    a.health=clamp(a.health+(harm?-harm:(a.hunger<50&&a.stress<35?2:0))+(a.trait==='Amphibian Regeneration Matrix'?2:0),5,100);
+    a.health=clamp(a.health+(harm?-harm:(a.hunger<50&&a.stress<35?2:0))+(a.trait==='Amphibian Regeneration Matrix'?2:0)+Math.round((genes.recovery||0)*3),5,100);
 }
 function animalMood(a) {
     if(isEscaped(a))return Containment.labels[containmentState.incident.phase];
@@ -254,12 +255,14 @@ function tickBiosphere() {
     // Rebuild only the screen being viewed. The simulation and saves continue
     // independently; switchTab refreshes each deferred screen on entry.
     if(changed){
+        if(byId('parkMap').classList.contains('active'))refreshParkMap();
+        if(byId('genetics').classList.contains('active'))geneMarketPreview();
         if(byId('biosphere').classList.contains('active'))renderBiosphereRegistry();
         if(byId('sectorDetailView').classList.contains('active'))renderSectorCensus(activeSectorFilter);
         if(byId('genetics').classList.contains('active'))updateWuTargetSelect();
         if(byId('parkView').classList.contains('active')&&activeAnimal())updateTelemetry(activeAnimal());
     }
-    if(rosterChanged){updateFeedSelectors();updateWuTargetSelect();if(!byId('hatchery').classList.contains('active'))updateHatcherySelect();}
+    if(rosterChanged){updateFeedSelectors();updateWuTargetSelect();if(byId('genetics').classList.contains('active'))geneLabRefresh();if(!byId('hatchery').classList.contains('active'))updateHatcherySelect();}
     // Keep critical transitions and completed business days durable immediately.
     // Routine movement/vitals checkpoints every 5 seconds avoid synchronously
     // serializing the full park every second during a long active breach.

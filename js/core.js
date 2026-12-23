@@ -140,10 +140,12 @@ function switchTab(tabId, event) {
         b.setAttribute('aria-current', active ? 'page' : 'false');
     });
     panel.classList.add('active');
-    document.body?.classList.toggle('clean-screen',tabId==='business'||tabId==='parkView');
+    document.body?.classList.toggle('clean-screen',['business','parkView','parkMap','islandVisits'].includes(tabId));
     if(byId('terminalScreen'))byId('terminalScreen').value=tabId==='sectorDetailView'?'sectors':tabId;
     if(tabId==='business')refreshBusiness();
     if(tabId==='ops')refreshContainment();
+    if(tabId==='parkMap')developmentMode(parkMapMode);
+    if(tabId==='islandVisits')visitIsland(activePartnerIsland);
     if (tabId === 'parkView') {
         if (!activeAnimal()) activeFeedIndex=0;
         updateFeedSelectors();
@@ -156,17 +158,57 @@ function switchTab(tabId, event) {
     else if (tabId === 'miningScreen') { updateMiningUI(); drawMiningCanvas(); }
 }
 
-function logMessage(text) {
-    eventHistory.push(`[${new Date().toLocaleTimeString()}] ${text}`);
-    eventHistory = eventHistory.slice(-30);
-    const output = document.getElementById('logOutput');
-    output.textContent = eventHistory.slice().reverse().join('\n');
-    output.scrollTop = 0;
+let notices=[],noticeUnread=0,extractionTotals={amber:0,dna:0,diamonds:0,decor:0,shards:0,nodes:0};
+function noticeCategory(message){
+    if(/CONTAINMENT|breach|RANGER|PERIMETER FAILURE|RECOVERY COMPLETE|SPECIMEN LOST|security/i.test(message))return 'Containment';
+    if(/extract|drill|genome unlocked|shard|Diamond|thermal flush/i.test(message))return 'Extraction';
+    if(/hatch|incubat|genome registered|hybrid|trait|laboratory|splic/i.test(message))return 'Genetics';
+    if(/sponsor|specimen exported|cash|invoice|admissions|complaint|payroll/i.test(message))return 'Business';
+    if(/resting|foraging|drinking|pursu|encounter|stalking|feeding|SPECIMEN LOST|display/i.test(message))return 'Wildlife';
+    return 'System';
+}
+function renderNotifications(){
+    const list=byId('noticeList');if(!list||byId('noticeDrawer').hidden)return;
+    const filter=byId('noticeFilter').value||'All';list.innerHTML='';
+    for(const n of notices.filter(n=>filter==='All'||n.category===filter)){
+        const row=document.createElement('article');row.className='notice-item';row.dataset.category=n.category;
+        const meta=document.createElement('small'),body=document.createElement('div');
+        meta.textContent=n.category+' · '+n.time;body.textContent=n.message;row.appendChild(meta);row.appendChild(body);list.appendChild(row);
+    }
+    if(!list.children.length){const el=document.createElement('p');el.textContent='No activity in this category yet.';list.appendChild(el);}
+}
+function markNotificationsRead(){noticeUnread=0;text('noticeCount',noticeUnread);byId('noticeCritical').hidden=true;}
+function openContainmentNotice(){byId('noticeFilter').value='Containment';toggleNotifications(true);}
+function toggleNotifications(show){
+    const d=byId('noticeDrawer');d.hidden=typeof show==='boolean'?!show:!d.hidden;byId('noticeToggle').setAttribute('aria-expanded',String(!d.hidden));
+    if(!d.hidden){markNotificationsRead();renderNotifications();}
+}
+function logMessage(message,category=noticeCategory(message)) {
+    const time=new Date().toLocaleTimeString();
+    eventHistory.push('['+time+'] '+message);eventHistory=eventHistory.slice(-30);
+    const output=byId('logOutput');output.textContent=eventHistory.slice().reverse().join('\n');output.scrollTop=0;
+    notices.unshift({time,message,category});notices=notices.slice(0,100);
+    if(category==='Containment'&&/PERIMETER FAILURE|CASUALTY|RANGER INJURED|SPECIMEN LOST|Asset at large/i.test(message))byId('noticeCritical').hidden=false;
+    if(byId('noticeDrawer').hidden){noticeUnread=Math.min(99,noticeUnread+1);text('noticeCount',noticeUnread);}
+    text('noticeLatest',message);text('noticeCategory',category);
+    const strip=byId('noticeLatest')?.parentElement;if(strip)strip.dataset.category=category;
+    renderNotifications();
 }
 
 function initApp() {
     const restored = loadGame();
-    if(!restored)seedAnimals();
+    if(!restored){
+        seedAnimals();
+        if(typeof DEMO_RESEARCH_SCENARIO!=='undefined'&&DEMO_RESEARCH_SCENARIO){
+            amber=600;dna=850;
+            for(const id of [2,3,4,17,1001,1006,1011,1015]){const sp=baseSpecies.find(x=>x.id===id);genomeVault[sp.name].count=sp.requiredShards;}
+            // One showcase resident lets a potential backer see and sponsor an
+            // expressed phenotype immediately; all further research costs apply.
+            const host=geneUnlocked(4),q=GeneticEnterprise.quote(host,['m:2','m:6'],geneUnlocked);
+            const sample=GeneticEnterprise.create(host,q,nextHybridId++,geneUnlocked);
+            dinoDatabase.push(sample);hybridTotal++;animals.push(makeAnimal(sample,sample.zone,sample.paddock,10));
+        }
+    }
     const sectorBtnContainer = document.getElementById('sectorFilterButtons');
     sectorBtnContainer.innerHTML = '';
     sectorList.forEach(sec => {
@@ -179,14 +221,17 @@ function initApp() {
     });
     initMiningCanvas();
     refreshGameUI();
+    byId('demoWelcome').hidden=!(typeof DEMO_RESEARCH_SCENARIO!=='undefined'&&DEMO_RESEARCH_SCENARIO);
     switchTab('business');
-    logMessage(restored ? 'Saved park restored. Terminal v9.9.2 online.' : 'Terminal v9.9.2 online.');
+    logMessage(restored ? 'Saved park restored. Terminal v10.0.0 online.' : 'Terminal v10.0.0 online.');
+    if(typeof DEMO_RESEARCH_SCENARIO!=='undefined'&&DEMO_RESEARCH_SCENARIO&&!restored)logMessage('Demo research grant: 600 Amber, 850 DNA and 8 additional starter genomes and a G1 showcase resident. Upgrade your lab and discover more in Expeditions.','Genetics');
     startBiosphereClock();
     document.addEventListener('visibilitychange', () => {
         if (document.hidden) stopMiningSession('Mining session ended while terminal was hidden.');
     });
 }
 
+function viewDemoShowcase(){const i=animals.findIndex(a=>speciesFor(a.speciesId)?.hybrid);if(i>=0)jumpToFeed(i);else switchTab('biosphere');}
 function getUnlockedDinos() {
     return dinoDatabase.filter(d => d.hybrid || genomeVault[d.name]?.count >= d.requiredShards);
 }
@@ -275,15 +320,18 @@ function mineAt(x, y) {
     const record = genomeVault[node.dinoName];
     const before = record.count;
     record.count = Math.min(record.required, record.count + drillLevel);
-    dna += (node.isRare ? 15 : 5) * drillLevel;
-    amber += (node.isRare ? 20 : 5) * drillLevel;
-    businessDiscovery(node.isRare);
+    const dnaGain=(node.isRare?15:5)*drillLevel,amberGain=(node.isRare?20:5)*drillLevel;
+    dna+=dnaGain;amber+=amberGain;
+    const diamond=businessDiscovery(node.isRare),decor=ParkDevelopment.discover(parkDevelopment,node.isRare);
     const unlocked = before < record.required && record.count === record.required;
     if (unlocked) {
-        logMessage(`Genome unlocked: ${node.dinoName}. Genome available in the hatchery.`);
+
         renderGenomeVault();
         renderBiosphereRegistry();updateHatcherySelect();
-    } else logMessage(`Extracted ${record.count - before} ${node.dinoName} shards plus amber and DNA.`);
+    }
+    const reward=(node.isRare?'RARE FIND · ':'EXTRACTION · ')+node.dinoName+' · +'+(record.count-before)+' shards ('+record.count+'/'+record.required+') · +'+amberGain+' Amber · +'+dnaGain+' DNA'+(diamond?' · +1 Diamond':'')+(decor?' · +1 Fossil monument':'')+(unlocked?' · GENOME UNLOCKED!':'');
+    extractionTotals.amber+=amberGain;extractionTotals.dna+=dnaGain;extractionTotals.diamonds+=Number(diamond);extractionTotals.decor+=Number(decor);extractionTotals.shards+=record.count-before;extractionTotals.nodes++;
+    text('extractionReward',reward);text('extractionTotals',extractionSummary());logMessage(reward,'Extraction');
     if (!miningNodes.length) spawnMiningNodes();
     updateResourceUI();
     saveGame();
@@ -341,9 +389,10 @@ function runMiningFrame(timestamp) {
     miningFrameId = requestAnimationFrame(runMiningFrame);
 }
 
+function extractionSummary(){const t=extractionTotals;return 'Session total: '+t.nodes+' finds · '+t.shards+' shards · +'+t.amber+' Amber · +'+t.dna+' DNA'+(t.diamonds?' · +'+t.diamonds+' Diamonds':'')+(t.decor?' · +'+t.decor+' fossil monuments':'');}
 function startMiningDrill() {
     if (miningActive || !document.getElementById('miningScreen').classList.contains('active')) return;
-    miningActive = true;
+    miningActive = true;extractionTotals={amber:0,dna:0,diamonds:0,decor:0,shards:0,nodes:0};text('extractionTotals',extractionSummary());text('extractionReward','Extraction underway. Select a glowing node.');
     miningCollection=byId('miningCollection').value||'All';
     drillStability = 100;
     nextFlushAt = 0;
@@ -367,7 +416,7 @@ function stopMiningSession(reason) {
     clearInterval(timerInterval); timerInterval = null;
     if (miningFrameId !== null) cancelAnimationFrame(miningFrameId);
     miningFrameId = null; miningNodes = [];
-    if (reason) logMessage(reason);
+    if (reason) logMessage(reason+' · '+extractionSummary(),'Extraction');
     updateMiningUI(); drawMiningCanvas(); saveGame();
 }
 
@@ -428,6 +477,14 @@ function boostClimateVoltage(zoneNum) {
 
 function triggerDinoMood(action) {careForAnimal(activeAnimal(),action);}
 
+function toggleMapLabels(show){byId('parkMapPins').hidden=!show;}
+function refreshParkMap(){
+    if(parkMapMode==='build'){refreshDevelopment();return;}
+    const art=byId('parkMapArt');if(!art)return;
+    const path='assets/park-masterplan.webp';if(art.getAttribute?art.getAttribute('src')!==path:art.src!==path)art.src=path;
+    for(let i=0;i<sectorList.length;i++){const zone=sectorList[i],n=animals.filter(a=>a.zone===zone).length,textValue=n+' living · '+paddocksBySector[zone].length+' paddocks';text('mapCount'+i,textValue);}
+    text('parkMapTotals',animals.length+' living specimens · '+Object.values(paddocksBySector).reduce((n,p)=>n+p.length,0)+' paddocks · 8 climate districts');
+}
 function openSectorDetail(sectorName) {
     activeSectorFilter = sectorName;
     switchTab('sectorDetailView', null);
@@ -528,6 +585,7 @@ function loadOpticFeed(index) {
         const cy=(flying?h*.30:aquatic?h*.48:h*.89-drawH/2)+((flying||aquatic)?Math.sin(clock*1.5)*3:0);
         if(SpecimenArt.ready(source)){
             ctx.save();ctx.translate(cx,cy);
+            const phenotype=GeneticEnterprise.appearance(s,a.trait);if(phenotype)ctx.filter='hue-rotate('+(phenotype.seed%90-45)+'deg) saturate(1.25)';
             if(direction<0)ctx.scale(-1,1);
             if(a.trait==='Bioluminescent Chromatophores'){ctx.shadowColor='#65f7d2';ctx.shadowBlur=12;}
             ctx.drawImage(source,c.left*source.naturalWidth,c.top*source.naturalHeight,c.width*source.naturalWidth,c.height*source.naturalHeight,-drawW/2,-drawH/2,drawW,drawH);

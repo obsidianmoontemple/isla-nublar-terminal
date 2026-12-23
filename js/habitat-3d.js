@@ -31,7 +31,8 @@ const Habitat3D = (() => {
         let y=.28*Math.sin(x*.26)*Math.cos(z*.22)+.15*Math.sin(z*.6+x*.27)+.35*Math.sin(x*.047)*Math.cos(z*.052);
         for(const p of layout.pools){
             const d=Math.hypot((x-p[0])/p[2],(z-p[1])/p[3]);
-            y-=1.15*Math.max(0,1.28-d);
+            if(d<=1)y=p[5]-p[4]*(1-d*d);
+            else if(d<1.22){const t=(d-1)/.22,s=t*t*(3-2*t);y=p[5]*(1-s)+y*s;}
         }
         return y;
     }
@@ -269,14 +270,14 @@ const Habitat3D = (() => {
             water.rotation.x=-Math.PI/2;
             if(underwater)water.position.y=7.5;
             else {
-                water.position.set(pool[0],-.26,pool[1]);water.scale.set(pool[2],pool[3],1);
+                water.position.set(pool[0],pool[5],pool[1]);water.scale.set(pool[2],pool[3],1);
             }
             scene.add(water);
-            for(let i=0;i<12;i++){
+            for(let i=0;i<(pool&&pool[4]<1?5:12);i++){
                 const ripple=new T.Mesh(new T.RingGeometry(.9,1,44),new T.MeshBasicMaterial({color:underwater?0x8fc8d6:0xa5c0b2,transparent:true,opacity:.17,depthWrite:false,side:T.DoubleSide}));
                 ripple.rotation.x=-Math.PI/2;
                 const angle=rnd()*6.28,r=rnd()*.64,size=.3+rnd()*1.1;
-                ripple.position.set(underwater?(rnd()-.5)*layout.width*.8:pool[0]+Math.cos(angle)*r*pool[2],underwater?7.46:-.24,underwater?(rnd()-.5)*layout.width*.8:pool[1]+Math.sin(angle)*r*pool[3]);
+                ripple.position.set(underwater?(rnd()-.5)*layout.width*.8:pool[0]+Math.cos(angle)*r*pool[2],underwater?7.46:pool[5]+.018,underwater?(rnd()-.5)*layout.width*.8:pool[1]+Math.sin(angle)*r*pool[3]);
                 ripple.scale.setScalar(size);scene.add(ripple);ripples.push({mesh:ripple,size,phase:rnd()*6.28});
             }
         }
@@ -292,6 +293,7 @@ const Habitat3D = (() => {
     // placed once at the settled muzzle; it does not chase the head every frame.
     function createCareSites(T,scene,index){
         for(const [kind,p] of Object.entries(Ecology.sites(index))){
+            if(kind==='water')continue; // actual natural basin in reserve layout, not a miniature trough
             const group=new T.Group();group.name='Care site: '+kind;
             const g=new T.Mesh(new T.CylinderGeometry(2.1,2.3,.12,24),new T.MeshStandardMaterial({color:{water:0x577477,food:0x656e3c,ration:0x72746c,shelter:0x8a8067}[kind],roughness:.95}));
             g.position.y=.05;group.add(g);
@@ -311,7 +313,7 @@ const Habitat3D = (() => {
         scene.remove(entity.careProp);disposeScene(entity.careProp);entity.careProp=null;
     }
     function updateCareProp(T,world,entity,pose){
-        if(!entity.rig?.group.visible||!pose.site||pose.restBlend<.45){
+        if(!entity.rig?.group.visible||!pose.site||pose.site==='drink'||pose.restBlend<.45){
             removeCareProp(world.scene,entity);return;
         }
         if(entity.careProp?.name!==pose.site){removeCareProp(world.scene,entity);}
@@ -759,14 +761,14 @@ const Habitat3D = (() => {
                 }
                 e.sprite.center.set(.5,frame.anchor);
                 e.sprite.scale.set(frame.width,frame.height,1);e.sprite.position.set(pose.x,pose.y,pose.z);
-                e.sprite.material.color.set(a.trait==='Bioluminescent Chromatophores'?0xb3ffe4:0xffffff);
+                e.sprite.material.color.set(GeneticEnterprise.appearance(s,a.trait)?.color||0xffffff);
                 const rigged=Boolean(wanted&&e.rig);
                 if(e.rig)e.rig.group.visible=rigged;
                 e.sprite.visible=!rigged&&Boolean(e.sprite.material.map);
                 if(rigged){
                     e.rig.animate(pose,lifeStage,seconds);
                     e.rig.setTrait(a.trait);
-                    frame=e.rig.frame(lifeStage,pose);artLabel=s.hybrid?'HYBRID BASE RIG':'SKELETAL 3D';
+                    frame=e.rig.frame(lifeStage,pose);artLabel=s.hybrid?'G'+GeneticEnterprise.generation(s)+' GENETIC PHENOTYPE':'SKELETAL 3D';
                     if(a.id===target.id&&document.getElementById('habitatShowSkeleton')?.checked&&!e.helper){e.helper=new T.SkeletonHelper(e.rig.mesh);e.helper.material.depthTest=false;e.helper.material.transparent=true;e.helper.material.opacity=.9;e.helper.renderOrder=999;view.world.scene.add(e.helper);}
                 }
                 updateCareProp(T,view.world,e,pose);

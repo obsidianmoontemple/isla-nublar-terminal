@@ -2,17 +2,18 @@
 // bindings and all eight sprite coordinates, plus a boot/navigation/save smoke test.
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),vm=require('node:vm'),{execFileSync}=require('node:child_process');
-const root=path.resolve(__dirname,'..'),tmp=fs.mkdtempSync(path.join(os.tmpdir(),'park-offline-')),file=path.join(tmp,'review.html');
+const root=path.resolve(__dirname,'..'),tmp=fs.mkdtempSync(path.join(os.tmpdir(),'park-offline-')),file=path.join(tmp,'review.html'),demo=process.argv.includes('--demo');
 async function main(){
-    execFileSync(process.execPath,[path.join(root,'tools/build-offline.cjs'),file]);
+    execFileSync(process.execPath,[path.join(root,'tools/build-offline.cjs'),file,...(demo?['--demo']:[])]);
     const html=fs.readFileSync(file,'utf8'),scripts=[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m=>m[1]);
     const cssNodes=[],doc={createElement:()=>({}),head:{appendChild:n=>cssNodes.push(n)}};
     const context=vm.createContext({URL,Blob,atob,document:doc});
     vm.runInContext(scripts[0],context);
     const refs=vm.runInContext('OFFLINE_ASSETS',context),names=Object.keys(refs);
-    assert.equal(names.length,13);assert.equal(cssNodes.length,1);
+    assert.equal(names.length,16);assert.equal(cssNodes.length,1);
     for(const name of names){
-        const url=refs[name];assert.match(url,/^blob:/);assert.ok(url.length<150);
+        const url=refs[name];const map=['assets/park-masterplan.webp','assets/island-emerald.webp','assets/island-amber.webp'].includes(name);
+        if(map)assert.match(url,/^data:image\/webp;base64,/);else {assert.match(url,/^blob:/);assert.ok(url.length<150);}
         const bytes=Buffer.from(await (await fetch(url)).arrayBuffer());assert.deepEqual(bytes,fs.readFileSync(path.join(root,name)),name);
     }
     assert.ok(cssNodes[0].textContent.includes('.biome-preview{background-image:url("'+refs['assets/biome-atlas.png']+'")}'));
@@ -33,14 +34,22 @@ async function main(){
     const fixture=new Function('require','__dirname','offlineHTML','inlineScripts',source+'\nreturn fixture;')(require,__dirname,html,scripts);
     const f=fixture(new Map(),{URL,Blob,atob});
     assert.equal(f.ids.walletCash.textContent,'$25,000');
+    assert.equal(f.run('animals.length'),demo?2:1);assert.equal(f.run('labLevel'),1);assert.equal(f.ids.demoWelcome.hidden,!demo);assert.equal(f.run('parkDevelopment.districts[0][5]'),'');
     f.run("switchTab('sectors');jumpToFeed(0);for(let i=0;i<30;i++)tickBiosphere();switchTab('business');saveGame()");
     assert.equal(f.run('parkSeconds'),30);
     assert.equal(f.frames.size,0);
-    assert.ok([...f.storage.keys()].every(k=>k.startsWith('park-control-offline')));
+    assert.ok([...f.storage.keys()].every(k=>k.startsWith(demo?'park-control-offline-demo':'park-control-offline-review')));
     assert.match(f.run("OFFLINE_ASSETS['assets/biome-atlas.png']"),/^blob:/);
     assert.match(f.run('SpecimenArt.sheets[0].file'),/^blob:/);
+    f.run("switchTab('parkMap');developmentMode('masterplan')");assert.equal(f.ids.parkMapArt.src,refs['assets/park-masterplan.webp']);assert.match(f.ids.mapCount0.textContent,/1 living/);
+    f.run("switchTab('islandVisits')");assert.equal(f.ids.visitArt.src,refs['assets/island-emerald.webp']);assert.equal(f.ids.visitTitle.textContent,'Emerald Canopy');
+    f.run("toggleVisitLabels(false);visitIsland('amber')");assert.equal(f.ids.visitArt.src,refs['assets/island-amber.webp']);assert.equal(f.ids.visitTitle.textContent,'Amber Canyon');assert.equal(f.ids.visitPins.hidden,true);
+    f.run("switchTab('business');switchTab('islandVisits');toggleVisitLabels(true)");assert.equal(f.ids.visitArt.src,refs['assets/island-amber.webp']);assert.equal(f.ids.visitPins.hidden,false);
+    assert.match(html,/\.park-map-stage\{flex:0 0 auto;/);assert.match(html,/\.park-map-stage img\{width:100%;height:auto;aspect-ratio:1672\/941;/);
+    assert.match(html,/#islandVisits > \*\{flex-shrink:0\}/);
+    assert.match(html,/<img id="visitArt" width="1672" height="941"/);
     for(const url of Object.values(refs))URL.revokeObjectURL(url);
     for(const url of Object.values(f.run('OFFLINE_ASSETS')))URL.revokeObjectURL(url);
-    console.log('PASS all 13 embedded assets byte-identical; 8 climate cells; short CSS/object URLs; exact portable game boot, camera and save.');
+    console.log('PASS all 16 embedded assets byte-identical; 8 climate cells; short CSS/object URLs; exact portable game boot, camera and save.');
 }
 main().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>fs.rmSync(tmp,{recursive:true,force:true}));

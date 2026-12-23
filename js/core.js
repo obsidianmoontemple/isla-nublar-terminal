@@ -133,6 +133,7 @@ function switchTab(tabId, event) {
     if (animationFrameId !== null) cancelAnimationFrame(animationFrameId);
     animationFrameId = null;
     if (tabId !== 'parkView') Habitat3D.unloadHabitat();
+    if (tabId !== 'parkMap') IslandWorld.close();
     document.querySelectorAll('.view-panel').forEach(p => p.classList.remove('active'));
     document.querySelectorAll('nav button').forEach(b => {
         const active = b.dataset.tab === tabId || (tabId === 'sectorDetailView' && b.dataset.tab === 'sectors');
@@ -140,7 +141,7 @@ function switchTab(tabId, event) {
         b.setAttribute('aria-current', active ? 'page' : 'false');
     });
     panel.classList.add('active');
-    document.body?.classList.toggle('clean-screen',['business','parkView','parkMap','islandVisits'].includes(tabId));
+    document.body?.classList.add('clean-screen');
     if(byId('terminalScreen'))byId('terminalScreen').value=tabId==='sectorDetailView'?'sectors':tabId;
     if(tabId==='business')refreshBusiness();
     if(tabId==='ops')refreshContainment();
@@ -219,11 +220,12 @@ function initApp() {
         button.onclick = () => openSectorDetail(sec);
         sectorBtnContainer.appendChild(button);
     });
+    const cover=byId('executiveIslandArt');if(cover)cover.src='assets/park-masterplan.webp';
     initMiningCanvas();
     refreshGameUI();
     byId('demoWelcome').hidden=!(typeof DEMO_RESEARCH_SCENARIO!=='undefined'&&DEMO_RESEARCH_SCENARIO);
     switchTab('business');
-    logMessage(restored ? 'Saved park restored. Terminal v10.0.0 online.' : 'Terminal v10.0.0 online.');
+    logMessage(restored ? 'Saved park restored. Terminal v10.1.0 online.' : 'Terminal v10.1.0 online.');
     if(typeof DEMO_RESEARCH_SCENARIO!=='undefined'&&DEMO_RESEARCH_SCENARIO&&!restored)logMessage('Demo research grant: 600 Amber, 850 DNA and 8 additional starter genomes and a G1 showcase resident. Upgrade your lab and discover more in Expeditions.','Genetics');
     startBiosphereClock();
     document.addEventListener('visibilitychange', () => {

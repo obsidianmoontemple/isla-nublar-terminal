@@ -1,6 +1,14 @@
-# Prehistoric Park Control — v10.0.1 Genetic Enterprise & Island Development
+# Prehistoric Park Control — v10.1.0 Island Worlds
 
 Static browser park-management simulation. Open `index.html` through a static HTTP server or GitHub Pages; no build step or backend is required.
+
+## v10.1.0 — Island Worlds (graphics milestone review)
+- Original contemporary executive interface: richer typography and colors, responsive grouped navigation, clearer financial cards, art-led executive overview with the explicit mature-park concept label, improved contrast for all screens, and no CRT overlay.
+- A real, deterministic Three.js island now displays the player's existing 128-plot visitor development. One parcel at start, eight geographically distinct districts, rolling terrain, volcanic and alpine peaks, coastal shallows, an inland lake, an estuary, quality-scaled instanced vegetation and PBR material library. The six purchased improvement types have distinct 3D models; locked parcels remain naturally planted. Select by map click or district/grid, orbit, zoom, focus, or reset the camera. No fictitious starting facilities.
+- Live overhead 2D map shares the same terrain, districts, ownership, and pick coordinates; automatically replaces the 3D view if WebGL fails. It is not the concept image. The existing illustrated masterplan and partner parks remain inspiration only.
+- Rendering happens on input, state/texture changes and resizing, never a continuous island animation loop; other views still use their original simulation/camera clocks. Repeated architecture and vegetation are instanced, and static island terrain survives ownership edits. Resources release when leaving the island. Adjustable island quality is independent of the existing camera's quality within the session.
+- Architecture and natural landscape are original procedural geometry, not photorealistic production art. Paddock wildlife simulation/camera models remain separate; this is a visitor parcel visualizer, not a stitched live wildlife-world simulation. No freeform terrain sculpting, animated wildlife on the overview, real online visits, or transactions yet. No changes to saved gameplay data or progression.
+- Run `node tests/island-world.cjs` for geometry, picking, ownership roundtrip, batching, event-driven lifecycle and fallback. Existing regression and portable tests remain applicable. Real browser GPU/visual acceptance required. Build with `node tools/build-offline.cjs /path/to/Island-Worlds-v10.1.0.html`, optional `--demo` for isolated demo progress storage.
 
 ## v10.0.1 — Visible Island Maps
 - Prevent the sample-island map from collapsing inside a scrollable flex-column screen; use the actual image dimensions and responsive height. Both map views bypass decorative CRT overlays. Visitors can hide landmarks to view the complete original artwork.

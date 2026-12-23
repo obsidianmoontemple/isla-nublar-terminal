@@ -294,3 +294,87 @@ progress{width:100%;height:10px;accent-color:var(--neon-green);}
 /* Keep the map's intrinsic height in the scrollable flex-column island panel. */
 #islandVisits > *{flex-shrink:0}
 .map-art-error{padding:10px 14px;border:1px solid #d59162;color:#ffdebf;background:#342621;border-radius:6px;font:14px/1.4 system-ui}
+
+/* Island Worlds: original, contemporary park-management interface. */
+:root{--bg-dark:#0b1517;--panel-bg:#152526;--panel-border:#304547;--neon-green:#9ad7b3;--neon-cyan:#9bd7de;--neon-amber:#e1b77d;--neon-alert:#f18b79;--text-main:#e6efeb}
+*{font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+body{background:#101b1c;color:var(--text-main)}
+body::before,body::after{display:none!important}
+.terminal-header{background:#101f21;padding:10px 26px;border-bottom:1px solid #38504e;box-shadow:0 4px 16px #0003;z-index:2}
+.terminal-top{gap:15px}
+.terminal-header .logo{display:flex;align-items:center;gap:10px;background:transparent;border:0;text-align:left;letter-spacing:.12em;font:700 15px/1.15 system-ui;color:#eef4ec;padding:0}
+.brand-emblem{font:700 23px/1 system-ui;display:grid;place-items:center;border:1px solid #9a9a6c;color:#e1c48d;border-radius:10px;width:38px;height:38px;background:#293c36}
+.logo small{display:block;font-size:11px;color:#a7bdb6;letter-spacing:.015em;font-weight:500;margin-top:4px}
+.terminal-wallet{background:#1b3030;border:1px solid #34514e;border-radius:10px;padding:7px 0}
+.terminal-wallet>div:first-child{border-left:0}
+.terminal-header nav{border-top:1px solid #2a3c3d;padding-top:8px;gap:14px}
+.terminal-header nav button{font-size:13px;border-radius:7px;padding:7px 10px;min-height:32px}
+.terminal-header nav button.active{background:#304b43;border-color:#779484;color:#e9f7ea}
+.notice-strip{background:#1b2e2d;border-color:#354c48;font-size:13px;min-height:40px}
+.view-panel{padding:22px 26px;gap:16px;background:linear-gradient(160deg,#182a2a,#101c1d 58%);scrollbar-color:#526d66 #172525}
+#business{background:linear-gradient(150deg,#1c302e,#101c1d 60%);padding:22px 26px}
+.business-heading h1,.park-map-heading h1{font-size:clamp(24px,3vw,32px);font-weight:650;color:#edf3eb;letter-spacing:-.035em}
+.business-heading p,.park-map-heading p,.business-card p{color:#bbcec5}
+.business-metrics>div,.business-card,.card,.paddock-card,.panel-header,.wu-container>div{border-color:#36514f;background:#192b2b;border-radius:12px}
+.business-metrics>div{padding:16px 18px;box-shadow:0 4px 12px #08151035}
+.business-metrics>div:first-child{border-color:#759782;background:#223b34}
+.business-metrics strong{color:#e9f4e7}
+.business-card{box-shadow:0 4px 16px #0b15152e;padding:18px}
+.business-card h2{font-size:17px;color:#e6efe7;border-color:#39514c;font-weight:650}
+.business-tabs{gap:6px;border-color:#384e4c}
+.business-tabs button{font-weight:550;padding:10px 14px;color:#b6cac4;border-radius:8px}
+.business-tabs button.active{background:#304e43;color:#e3f2e5;border-color:#587a68}
+.business-primary,.business-secondary,.sector-btn,.action-btn,.island-controls button{border-radius:8px;font-weight:650;text-transform:none;min-height:39px;padding:9px 13px}
+.business-primary{background:#a2d3b5;color:#15372a;border-color:#a2d3b5}
+.business-secondary,.sector-btn,.action-btn,.island-controls button{background:#233b38;border:1px solid #47615a;color:#dae9df}
+.business-secondary:hover:not(:disabled),.sector-btn:hover:not(:disabled),.action-btn:hover:not(:disabled),.island-controls button:hover{background:#3c5850;color:#f2f7ee}
+.business-card select,.business-card input[type=number],select.sector-select,.island-toolbar select{background:#122323;border:1px solid #48605d;color:#e1eae4;border-radius:7px;font:inherit;padding:9px 11px;min-height:38px}
+.panel-header{padding:12px 15px;letter-spacing:.02em;color:#d8e7e2;text-transform:none;font-weight:650;font-size:15px}
+.card-grid{gap:14px;align-items:start}.sector-preview-screen{height:156px;align-items:flex-end}
+.sector-tag{border:1px solid #a2b8a5;font:600 12px/1.35 system-ui;background:#172a29dd;border-radius:7px;color:#edf5eb}
+.sector-row{font-family:system-ui,sans-serif;color:#c8d9d3}.sector-details{padding:13px;gap:10px}
+.habitat-viewport{border:1px solid #5a7a71;border-radius:12px;background:#0d1f20}
+#habitatCanvas,#uniqueOpticCanvas,#islandCanvas,#islandFlatCanvas{image-rendering:auto}
+.habitat-tools,.habitat-controls{font-family:system-ui;gap:9px}
+.habitat-hud div{background:linear-gradient(#102626e8,#10262670,transparent)}
+.habitat-hud>span{background:linear-gradient(transparent,#102626e8)}
+.log-container{background:#122323;border-color:#364b48;padding:8px 26px}.log-box{font-family:ui-monospace,monospace;font-size:12px}
+.executive-hero{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);align-items:stretch;border:1px solid #506a61;border-radius:14px;overflow:hidden;background:#233b34;min-height:215px;flex-shrink:0}
+.executive-intro{padding:clamp(20px,3.2vw,40px);display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:16px}
+.executive-intro h2{font:600 clamp(28px,3.8vw,44px)/1.1 Georgia,serif;letter-spacing:-.035em;color:#f0eddf;margin:0}
+.executive-intro p{font-size:14px;color:#c9dbd1;line-height:1.55;max-width:410px}
+.executive-hero figure{position:relative;height:100%;min-height:215px;overflow:hidden}
+.executive-hero img{width:100%;height:100%;position:absolute;inset:0;object-fit:cover}
+.executive-hero figcaption{position:absolute;right:10px;bottom:10px;padding:5px 9px;background:#152827ed;color:#e3eddf;border:1px solid #9db7a4;border-radius:6px;font-size:11px}
+#business .demo-welcome{padding:14px 18px;border-color:#536d57;background:#1c332d}
+.development-layout{grid-template-columns:minmax(0,1fr) minmax(280px,345px);align-items:start;gap:15px}
+.development-layout>section.business-card{position:sticky;top:0}
+.island-workspace{display:grid;gap:13px;min-width:0}
+.island-viewer{border:1px solid #42625f;background:#183130;border-radius:13px;overflow:hidden;min-width:0}
+.island-toolbar,.island-controls{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:11px 13px;background:#1e3634}
+.island-toolbar{justify-content:space-between}.island-toolbar label{display:flex;align-items:center;gap:8px;font-size:13px;color:#bed5cd}
+.island-toolbar select{min-width:100px;font-size:13px}
+.island-stage{position:relative;width:100%;background:#588994}
+.island-stage canvas{width:100%;height:auto;display:block;cursor:grab;touch-action:none;aspect-ratio:16/9}
+.island-stage canvas:active{cursor:grabbing}
+#islandFlatCanvas{aspect-ratio:1000/640;cursor:pointer;touch-action:manipulation}
+.island-district-pins{position:absolute;inset:0;pointer-events:none}
+.island-district-pins button{position:absolute;transform:translate(-50%,-50%);pointer-events:auto;background:#123230ef;color:#eef3e6;border:1px solid #c6d9c4;border-radius:15px;font-size:12px;font-weight:650;padding:5px 9px;cursor:pointer;white-space:nowrap}
+.island-district-pins button.selected{background:#3e5942;border-color:#e2c181;color:#fff1ce}
+.island-controls{border-top:1px solid #304b47;gap:6px}.island-controls button{padding:7px 10px;font-size:12px;min-height:34px}
+.island-controls .map-toggle{margin-left:auto;font-size:12px}
+.island-status{padding:8px 13px;color:#d5e5dc;font-size:13px;min-height:34px}
+.island-legend{display:flex;gap:13px;flex-wrap:wrap;padding:0 13px 12px;font-size:12px;color:#b8cec5}
+.island-legend span{display:flex;align-items:center;gap:6px}
+.island-legend i{width:11px;height:11px;border-radius:3px;border:1px solid #b8e1c8;display:inline-block;background:#527a65}
+.island-legend .land-available{background:#665338;border-color:#e4b56d}.island-legend .land-selected{background:#ddca8b;border-color:#fff2bd}
+.parcel-selector details summary{cursor:pointer;color:#d0e0d7;font-size:13px;font-weight:600;margin:0 0 8px}
+.land-tile{border-radius:8px;min-height:74px;background:#203a37}
+.land-tile[data-state=owned]{background:#466854}.land-tile[data-state=available]{background:#364e40;color:#edf1d8;border-color:#b59e62}
+.land-tile[data-state=built]{background:#4b695b}.land-tile.selected{outline-color:#ead09c}
+@media(max-width:1100px){.terminal-header nav{gap:7px}.terminal-header nav button{font-size:12px;padding:6px 7px}.development-layout{grid-template-columns:minmax(0,1fr) minmax(260px,310px)}}
+@media(max-width:850px){.development-layout{grid-template-columns:1fr}.development-layout>section.business-card{position:static}.executive-hero{grid-template-columns:1fr}.executive-hero figure{height:clamp(160px,34vw,260px);min-height:0;grid-row:1}.executive-intro{padding:20px}.view-panel,#business{padding:13px}.terminal-header{padding:10px 13px}}
+@media(max-width:650px){.terminal-header nav{display:none}.terminal-top{align-items:stretch;gap:8px}.terminal-wallet{padding:6px 0}.terminal-wallet strong{font-size:12px}.terminal-header .logo{font-size:13px}.brand-emblem{width:30px;height:30px}.island-toolbar{justify-content:flex-start}.island-district-pins button{font-size:9px;padding:3px 5px}.island-controls .map-toggle{margin-left:0}.log-container{padding:8px 12px}.business-metrics>div{padding:11px}}
+
+#parkMap>div,#business>.business-heading,#business>.business-metrics,#business>.business-notice,#business>.demo-welcome{flex-shrink:0}
+.island-toolbar select:disabled{opacity:.55;cursor:not-allowed}

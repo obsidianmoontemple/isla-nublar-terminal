@@ -3,14 +3,14 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>PREHISTORIC PARK // CONTROL TERMINAL v10.0.1 - GENETIC ENTERPRISE</title>
-    <link rel="stylesheet" href="css/main.css?v=10.0.1">
-    <link rel="stylesheet" href="css/crt.css?v=10.0.1">
+    <title>PREHISTORIC PARK // CONTROL TERMINAL v10.1.0 - ISLAND WORLDS</title>
+    <link rel="stylesheet" href="css/main.css?v=10.1.0">
+    <link rel="stylesheet" href="css/crt.css?v=10.1.0">
 </head>
 <body>
     <header class="terminal-header">
         <div class="terminal-top">
-            <div class="logo" onclick="switchTab('business', event)">PARK CONTROL <span class="terminal-version">v10.0.1</span></div>
+            <button class="logo" onclick="switchTab('business', event)" aria-label="Park Control executive desk"><span class="brand-emblem" aria-hidden="true">◈</span><span>PREHISTORIC PARK <small>Control center <span class="terminal-version">v10.1.0</span></small></span></button>
             <button class="notice-button" id="noticeToggle" onclick="toggleNotifications()" aria-expanded="false" aria-controls="noticeDrawer">Activity <span id="noticeCount">0</span></button>
             <div class="terminal-wallet" aria-label="Park currencies">
                 <div><span>Cash</span><strong id="walletCash">$25,000</strong></div>
@@ -59,6 +59,7 @@
 
     <main id="business" class="view-panel" aria-label="Executive desk">
         <div class="business-heading"><div><h1>Executive desk</h1><p>Park day <span id="businessDay">1</span> · <span id="businessStatus">Admissions open</span></p></div><button id="businessOpen" class="business-primary" onclick="businessAction('open')">Close admissions</button></div>
+        <section class="executive-hero"><div class="executive-intro"><h2>Your island. Your legacy.</h2><p>Build a destination, care for extraordinary wildlife, and run the business that brings them together.</p><div class="business-links"><button class="business-primary" onclick="switchTab('parkMap')">Explore my island</button><button class="business-secondary" onclick="switchTab('parkView')">Live wildlife</button></div></div><figure><img id="executiveIslandArt" width="1672" height="941" alt="Original illustrated concept for a mature prehistoric island"><figcaption>Inspiration · mature park concept</figcaption></figure></section>
         <section id="demoWelcome" class="business-card demo-welcome" hidden><div><h2>Welcome to the playable research demo</h2><p>Start with one visitor parcel, a funded laboratory project, basic reserves and a G1 showcase animal. Expand your park, investigate the island concepts, or research your next genetic line.</p></div><div class="business-links"><button class="business-primary" onclick="switchTab('parkMap')">Build my park</button><button class="business-secondary" onclick="switchTab('genetics')">Genetic enterprise</button><button class="business-secondary" onclick="viewDemoShowcase()">View mutant specimen</button><button class="business-secondary" onclick="switchTab('islandVisits')">Visit example islands</button></div></section>
         <div class="business-metrics">
             <div><span>Available cash</span><strong id="businessCash">$25,000</strong></div>
@@ -105,10 +106,23 @@
 
         <div class="business-tabs" aria-label="Park planning views"><button class="active" id="mapMode_build" onclick="developmentMode('build')" aria-pressed="true">My development</button><button id="mapMode_masterplan" onclick="developmentMode('masterplan')" aria-pressed="false">Inspiration masterplan</button><button onclick="switchTab('islandVisits')">Visit islands</button></div>
         <div id="parkBuildView">
-            <div class="park-map-heading"><div><h1>Develop your park</h1><p>Begin with a small visitor parcel. Buy adjoining land, collect decor through expeditions or purchases, then place your improvements. Existing wildlife research reserves stay operational.</p></div></div>
+            <div class="park-map-heading"><div><h1>Develop your park</h1><p>Begin with one visitor parcel. Explore your island, select a plot and develop it with earned or purchased decor.</p></div></div>
             <div class="development-layout">
-                <section class="business-card"><h2>District parcels</h2><label>Choose district<select id="developmentZone" onchange="developmentSelectZone()"></select></label><p id="developmentDistrict"></p><div id="developmentTiles" class="development-tiles" aria-label="Land parcels"></div><strong id="developmentSummary"></strong></section>
-                <section class="business-card"><h2>Land &amp; decor</h2><strong id="developmentSelected"></strong><button id="developmentBuyLand" class="business-primary" onclick="developmentAction('land')">Acquire land</button><label>Decor &amp; facilities<select id="developmentItem" onchange="developmentPreview()"></select></label><p id="developmentItemInfo"></p><div class="business-links"><button id="developmentBuyItem" class="business-secondary" onclick="developmentAction('item')">Buy item</button><button id="developmentPlace" class="business-primary" onclick="developmentAction('place')">Place from inventory</button><button id="developmentRemove" class="business-secondary" onclick="developmentAction('remove')">Return to inventory</button></div><p>Placed improvements attract visitors, selected facilities increase guest capacity and upkeep affects operating costs. This planning board is the foundation of a future fully rendered custom island.</p></section>
+                <section class="island-workspace">
+                  <div id="islandViewer" class="island-viewer">
+                    <div class="island-toolbar"><label>View <select id="islandViewMode" onchange="IslandWorld.setMode(this.value)"><option value="3d">3D island</option><option value="map">Live overhead map</option></select></label><label>Quality <select id="islandQuality" onchange="IslandWorld.setQuality(this.value)"><option value="low">Low</option><option value="medium" selected>Medium</option><option value="high">High</option><option value="ultra">Ultra</option></select></label></div>
+                    <div class="island-stage">
+                      <canvas id="islandCanvas" width="1000" height="563" aria-label="Interactive 3D view of your island. Drag to orbit, scroll to zoom and select land parcels."></canvas>
+                      <canvas id="islandFlatCanvas" width="1000" height="640" aria-label="Overhead map of your current island and land parcels" hidden></canvas>
+                      <div id="islandDistrictPins" class="island-district-pins" aria-label="District navigation"><button id="worldDistrict0" onclick="IslandWorld.chooseDistrict(0)">Canopy</button><button id="worldDistrict1" onclick="IslandWorld.chooseDistrict(1)">Security</button><button id="worldDistrict2" onclick="IslandWorld.chooseDistrict(2)">Savannah</button><button id="worldDistrict3" onclick="IslandWorld.chooseDistrict(3)">Volcanic</button><button id="worldDistrict4" onclick="IslandWorld.chooseDistrict(4)">Wetlands</button><button id="worldDistrict5" onclick="IslandWorld.chooseDistrict(5)">Aviary</button><button id="worldDistrict6" onclick="IslandWorld.chooseDistrict(6)">Lagoon</button><button id="worldDistrict7" onclick="IslandWorld.chooseDistrict(7)">Tundra</button></div>
+                    </div>
+                    <div id="island3dControls" class="island-controls"><button onclick="IslandWorld.overview()">Entire island</button><button onclick="IslandWorld.focus()">Focus district</button><button onclick="IslandWorld.rotate(-.45)" aria-label="Rotate left">↶</button><button onclick="IslandWorld.rotate(.45)" aria-label="Rotate right">↷</button><button onclick="IslandWorld.zoom(.79)" aria-label="Zoom in">+</button><button onclick="IslandWorld.zoom(1.24)" aria-label="Zoom out">−</button><label class="map-toggle"><input id="islandLabelToggle" type="checkbox" checked onchange="IslandWorld.toggleLabels()"> District names</label></div>
+                    <p id="islandStatus" class="island-status" role="status">Preparing your island…</p>
+                    <div class="island-legend"><span><i class="land-owned"></i> Owned or built</span><span><i class="land-available"></i> Available land</span><span><i class="land-selected"></i> Selected</span></div>
+                  </div>
+                  <section class="business-card parcel-selector"><h2>District parcels</h2><label>Choose district<select id="developmentZone" onchange="developmentSelectZone()"></select></label><p id="developmentDistrict"></p><details open><summary>Parcel grid</summary><div id="developmentTiles" class="development-tiles" aria-label="Land parcels"></div></details><strong id="developmentSummary"></strong></section>
+                </section>
+                <section class="business-card"><h2>Land &amp; decor</h2><strong id="developmentSelected"></strong><button id="developmentBuyLand" class="business-primary" onclick="developmentAction('land')">Acquire land</button><label>Decor &amp; facilities<select id="developmentItem" onchange="developmentPreview()"></select></label><p id="developmentItemInfo"></p><div class="business-links"><button id="developmentBuyItem" class="business-secondary" onclick="developmentAction('item')">Buy item</button><button id="developmentPlace" class="business-primary" onclick="developmentAction('place')">Place from inventory</button><button id="developmentRemove" class="business-secondary" onclick="developmentAction('remove')">Return to inventory</button></div><p>Placed improvements attract visitors, selected facilities increase guest capacity and upkeep affects operating costs. Your choices appear on the island immediately. Wildlife paddocks are managed separately in Climate sectors and Live cameras.</p></section>
             </div>
         </div>
         <div id="parkConceptView" hidden>
@@ -136,7 +150,7 @@
     <div class="park-map-stage"><img id="visitArt" width="1672" height="941" alt="Illustrated example island" onload="document.getElementById('visitArtError').hidden=true" onerror="document.getElementById('visitArtError').hidden=false"><div id="visitPins" class="park-map-pins"></div></div>
     <p id="visitArtError" class="map-art-error" role="status" hidden>Island artwork could not load. Try switching islands, or reopen the standalone demo in a desktop browser.</p>
     <div class="visit-detail business-card"><div><h2 id="visitTitle">Emerald Canopy</h2><p id="visitDescription">—</p></div><div><strong id="visitFeature">Choose a landmark on the map</strong><p id="visitFeatureDescription">—</p></div></div>
-    <p class="park-map-summary">Concept park tours are read-only. Other real players, custom island rendering, gifting and sabotage require online infrastructure and are not enabled in this demo.</p>
+    <p class="park-map-summary">These are read-only concept tours, not real player parks. Real multiplayer, gifting and sabotage are not enabled in this demo.</p>
 </div>
 <div id="sectors" class="view-panel">
         <div class="panel-header">
@@ -697,24 +711,25 @@
     <!-- SYSTEM LOG -->
     <div class="log-container">
         <small style="color: var(--neon-cyan);">SYSTEM EVENT LOG: <span id="parkDay" style="color:var(--neon-cyan);margin-left:10px;">Park day 1</span><span id="saveStatus" role="status" style="color:var(--neon-green);margin-left:10px;">Loading save…</span></small>
-        <details class="log-details"><summary>Technical event log</summary><div id="logOutput" class="log-box" role="log">[SYS_INIT] Terminal v10.0.1 online. Optic feeds dynamically sync with sector assignments.</div></details>
+        <details class="log-details"><summary>Technical event log</summary><div id="logOutput" class="log-box" role="log">[SYS_INIT] Terminal v10.1.0 online. Optic feeds dynamically sync with sector assignments.</div></details>
     </div>
 
-    <script src="js/business.js?v=10.0.1"></script>
-    <script src="js/genetic-enterprise.js?v=10.0.1"></script>
-    <script src="js/park-development.js?v=10.0.1"></script>
-    <script src="js/park-state.js?v=10.0.1"></script>
-    <script src="js/biosphere.js?v=10.0.1"></script>
-    <script src="vendor/three.min.js?v=10.0.1"></script>
-    <script src="js/specimen-art.js?v=10.0.1"></script>
-    <script src="js/pbr-environment.js?v=10.0.1"></script>
-    <script src="js/behavior.js?v=10.0.1"></script>
-    <script src="js/containment.js?v=10.0.1"></script>
-    <script src="js/rig-catalog.js?v=10.0.1"></script>
-    <script src="js/refined-brachiosaurus.js?v=10.0.1"></script>
-    <script src="js/creature-rigs.js?v=10.0.1"></script>
-    <script src="js/habitat-3d.js?v=10.0.1"></script>
-    <script src="js/core.js?v=10.0.1"></script>
+    <script src="js/business.js?v=10.1.0"></script>
+    <script src="js/genetic-enterprise.js?v=10.1.0"></script>
+    <script src="js/park-development.js?v=10.1.0"></script>
+    <script src="js/park-state.js?v=10.1.0"></script>
+    <script src="js/biosphere.js?v=10.1.0"></script>
+    <script src="vendor/three.min.js?v=10.1.0"></script>
+    <script src="js/specimen-art.js?v=10.1.0"></script>
+    <script src="js/pbr-environment.js?v=10.1.0"></script>
+    <script src="js/behavior.js?v=10.1.0"></script>
+    <script src="js/containment.js?v=10.1.0"></script>
+    <script src="js/rig-catalog.js?v=10.1.0"></script>
+    <script src="js/refined-brachiosaurus.js?v=10.1.0"></script>
+    <script src="js/creature-rigs.js?v=10.1.0"></script>
+    <script src="js/habitat-3d.js?v=10.1.0"></script>
+    <script src="js/island-world.js?v=10.1.0"></script>
+    <script src="js/core.js?v=10.1.0"></script>
 </body>
 </html>
 

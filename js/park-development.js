@@ -47,7 +47,7 @@ function developmentMode(mode){
     if(!['build','masterplan'].includes(mode))return;parkMapMode=mode;
     byId('parkBuildView').hidden=mode!=='build';byId('parkConceptView').hidden=mode!=='masterplan';
     for(const k of ['build','masterplan']){const b=byId('mapMode_'+k);b.classList.toggle('active',mode===k);b.setAttribute('aria-pressed',String(mode===k));}
-    if(mode==='build')refreshDevelopment();else refreshParkMap();
+    if(mode==='build'){refreshDevelopment();IslandWorld.open();}else {IslandWorld.close();refreshParkMap();}
 }
 function developmentSelectZone(){
     const z=Number(byId('developmentZone').value);if(Number.isInteger(z)&&z>=0&&z<8){developmentZone=z;developmentTile=ParkDevelopment.entry;refreshDevelopment();}
@@ -68,7 +68,7 @@ function refreshDevelopment(){
         b.appendChild(name);b.appendChild(sub);b.onclick=()=>developmentSelectTile(i);tiles.appendChild(b);
     });
     text('developmentSummary',stats.land+' owned parcels · '+stats.built+' improvements · '+stats.appeal+' appeal · '+stats.capacity+' extra visitor capacity');
-    text('developmentDistrict',n+' / '+ParkDevelopment.tiles+' visitor parcels owned');developmentPreview();
+    text('developmentDistrict',n+' / '+ParkDevelopment.tiles+' visitor parcels owned');developmentPreview();IslandWorld.update();
 }
 function developmentPreview(){
     const v=parkDevelopment.districts[developmentZone][developmentTile],k=byId('developmentItem').value,item=ParkDevelopment.catalog[k],cost=ParkDevelopment.landCost(parkDevelopment,developmentZone),canBuy=ParkDevelopment.canBuy(parkDevelopment,developmentZone,developmentTile);

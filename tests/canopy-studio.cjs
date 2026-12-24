@@ -38,7 +38,7 @@ test('actual Three.js scene builds and renders only when requested; close releas
  const flush=()=>{for(const [i,cb] of [...queue]){queue.delete(i);cb(0);}};
  f.run("switchTab('parkMap')");assert.equal(f.ids.canopyCanvas.hidden,false);assert.equal(queue.size,1);flush();assert.equal(draws,1);assert.equal(queue.size,0);
  let batches=0;lastScene.traverse(o=>{if(o.isInstancedMesh){batches++;assert.ok(o.count>0);}});assert.ok(batches>=6);f.run('CanopyStudio.refreshFunds()');assert.equal(queue.size,0);
- f.run("CanopyStudio.preview()");flush();assert.equal(draws,2);assert.equal(queue.size,0);assert.ok(lastScene.children.length<10);
+ f.run("CanopyStudio.preview();CanopyStudio.toggleGuests()");flush();assert.equal(draws,2);assert.equal(queue.size,0);assert.ok(lastScene.children.length<13);
  f.run("CanopyStudio.zoom(.8)");flush();assert.equal(draws,3);f.run("switchTab('business')");assert.equal(released,1);assert.equal(queue.size,0);
 });
 test('no WebGL falls back to the editable overhead plan, and no frame loop survives navigation',()=>{

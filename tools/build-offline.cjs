@@ -1,10 +1,10 @@
 // Build a portable review copy, with short object URLs for all embedded original assets.
-// Usage: node tools/build-offline.cjs /path/to/Canopy-Studio-v10.2.0.html
+// Usage: node tools/build-offline.cjs /path/to/Living-District-v10.3.0.html
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const root=path.resolve(__dirname,'..');
 const read=p=>fs.readFileSync(path.join(root,p),'utf8');
-const out=path.resolve(process.argv[2]||'Canopy-Studio-v10.2.0.html');
+const out=path.resolve(process.argv[2]||'Living-District-v10.3.0.html');
 const demo=process.argv.includes('--demo');
 const names=fs.readdirSync(path.join(root,'assets')).filter(n=>/\.(png|webp)$/.test(n));
 const assets=Object.fromEntries(names.map(n=>['assets/'+n,[n.endsWith('.png')?'image/png':'image/webp',fs.readFileSync(path.join(root,'assets',n)).toString('base64')]]));

@@ -69,9 +69,10 @@ const Business = (() => {
         const demandFactor={relaxed:1.3,normal:1,hard:.72}[s.settings.demand];
         const demand=Math.round((60+diversity*15+Math.min(world.animals.length,60)*2+development.appeal*2)*(s.reputation/100)*priceFactor*demandFactor*(s.marketing>0?1.45:1));
         s.guests=s.open&&!real?Math.max(0,Math.min(demand,capacity)):0;
-        s.satisfaction=Math.round(limit(45+welfare*.36+service*.22-(s.ticket>60?12:0)-(demand>capacity?8:0),0,100));
+        s.satisfaction=Math.round(limit(45+welfare*.36+service*.22-(s.ticket>60?12:0)-(demand>capacity?8:0)+(s.staff.guest>0?limit(development.guestService||0,0,12):0),0,100));
         if(s.guests)s.reputation=limit(s.reputation+(s.satisfaction>=76?1:s.satisfaction<55?-3:0),0,100);
-        const admissions=s.guests*s.ticket,concessions=s.guests*7;
+        const districtGuests=Math.min(s.guests,development.guestCapacity||0),extra=Math.min(districtGuests*5,development.guestConcessions||0);
+        const admissions=s.guests*s.ticket,concessions=s.guests*7+extra;
         const sponsorships=Math.max(0,Math.min(world.sponsorships||0,cap-s.cash));
         if(sponsorships)earn(s,sponsorships,day,'Genetic sponsorships');
         const contracts=world.animals.length?Math.min(5,s.staff.research)*180:0;
@@ -123,7 +124,7 @@ function businessTick(){
     let changed=Business.observe(s,containmentState,day);
     if(wasOpen&&!s.open)logMessage('EXECUTIVE ALERT · Admissions suspended during real containment breach.');
     if(day>s.lastDay){Business.closeDay(s,day,{animals,paddocks:Object.values(paddocksBySector).reduce((n,p)=>n+p.length,0),boosts:zoneVoltages.filter((v,i)=>v>baseVoltages[i]).length,breach:Boolean(containmentState.incident&&!containmentState.incident.drill),sponsorships:geneDay(day),development:ParkDevelopment.stats(parkDevelopment)});const r=s.lastReport;logMessage('PARK DAY CLOSED · '+s.guests+' guests · operating result '+Business.money(r.net)+(r.sponsorships?' · '+Business.money(r.sponsorships)+' sponsorships':''),'Business');changed=true;}
-    if(changed){updateResourceUI();if(byId('business').classList.contains('active'))refreshBusiness();if(byId('genetics').classList.contains('active'))geneLabRefresh();refreshContainment();}
+    if(changed){updateResourceUI();if(byId('parkMap').classList.contains('active')&&parkMapMode==='build')CanopyStudio.refreshFunds();if(byId('business').classList.contains('active'))refreshBusiness();if(byId('genetics').classList.contains('active'))geneLabRefresh();refreshContainment();}
     return changed;
 }
 function businessDiscovery(rare){businessSync();return Business.discover(businessState,rare);}

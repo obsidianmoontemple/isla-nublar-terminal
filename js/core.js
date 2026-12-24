@@ -208,9 +208,10 @@ function initApp() {
             const host=geneUnlocked(4),q=GeneticEnterprise.quote(host,['m:2','m:6'],geneUnlocked);
             const sample=GeneticEnterprise.create(host,q,nextHybridId++,geneUnlocked);
             dinoDatabase.push(sample);hybridTotal++;animals.push(makeAnimal(sample,sample.zone,sample.paddock,10));
-            const d=parkDevelopment;for(const i of [6,9,10])ParkDevelopment.acquire(d,0,i);
+            const d=parkDevelopment;for(const i of [6,9,10,7,11])ParkDevelopment.acquire(d,0,i);
             for(const [k,x,z,r] of [['visitor',27,26,0],['cafe',49,26,0],['garden',35,46,0],['fountain',48,46,0],['palm',23,44,0],['tree',55,54,0],['lamp',33,38,0],['bench',43,39,0]])CanopyPlan.add(d,k,x,z,r,false);
             const walkway=[{x:27,z:31.75},{x:38,z:37},{x:49,z:32}];CanopyWorks.addPath(d,walkway);
+            const r=CanopyReserves.add(d,'east',0,104,'Paddock 5');if(r){paddocksBySector[sectorList[0]].push(r.pad);animals[0].zone=sectorList[0];animals[0].paddock=r.pad;CanopyWorks.addPath(d,[{x:49,z:32.5},{x:65,z:32.5},{x:77,z:40}]);}
             containmentState??=Containment.create();businessSync();businessState.guests=Math.min(18,CanopyGuests.analyse(d).capacity);
         }
     }
@@ -229,7 +230,7 @@ function initApp() {
     refreshGameUI();
     byId('demoWelcome').hidden=!(typeof DEMO_RESEARCH_SCENARIO!=='undefined'&&DEMO_RESEARCH_SCENARIO);
     switchTab('business');
-    logMessage(restored ? 'Saved park restored. Terminal v10.3.0 online.' : 'Terminal v10.3.0 online.');
+    logMessage(restored ? 'Saved park restored. Terminal v10.4.0 online.' : 'Terminal v10.4.0 online.');
     if(typeof DEMO_RESEARCH_SCENARIO!=='undefined'&&DEMO_RESEARCH_SCENARIO&&!restored)logMessage('Demo research grant: 600 Amber, 850 DNA and 8 additional starter genomes and a G1 showcase resident. Upgrade your lab and discover more in Expeditions.','Genetics');
     startBiosphereClock();
     document.addEventListener('visibilitychange', () => {

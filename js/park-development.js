@@ -19,6 +19,7 @@ const ParkDevelopment=(()=>{
         const routes=CanopyGuests.analyse(s);
         for(const p of s.canopy.items){const o=catalog[p.key];built++;appeal+=o.appeal;upkeep+=o.upkeep;}
         capacity+=routes.capacity;upkeep+=s.canopy.paths.length+Object.values(s.canopy.terrain).filter(k=>k==='water').length;
+        for(const r of s.canopy.reserves){built++;upkeep+=Math.ceil(r.size/4)+(r.zone===1?10:0);if(routes.reserveAccess.has(r.site)&&!CanopyReserves.incident(r))appeal+=Math.min(18,CanopyReserves.occupied(s,r).length*9);}
         return {land,built,appeal:Math.min(appeal,120),capacity:Math.min(capacity,120),upkeep,guestService:routes.service,guestConcessions:routes.concessions,guestCapacity:routes.capacity,guestFacilities:routes.connected};
     }
     function discover(s,rare,rng=Math.random){if(!rare||rng()>=.12||!addItem(s,'fossil'))return false;s.finds=Math.min(1000000000,s.finds+1);return true;}

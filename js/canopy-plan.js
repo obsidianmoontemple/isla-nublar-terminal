@@ -29,7 +29,7 @@ const CanopyPlan=(()=>{
     ];
     const catalog=Object.freeze(Object.fromEntries(definitions.map(([k,name,category,w,d,cost,appeal,capacity,upkeep,description],i)=>[k,Object.freeze({name,category,w,d,cost,appeal,capacity,upkeep,description,index:i,icon:['Paths','Water'].includes(category)?'◆':'•'})])));
     const keys=Object.freeze(Object.keys(catalog)),legacy=Object.freeze(keys.slice(0,6)),SIZE=80,CELL=20,MAX=240;
-    const newState=()=>({items:[],nextId:1,paths:[],nextPath:1,terrain:{}});
+    const newState=()=>({items:[],nextId:1,paths:[],nextPath:1,terrain:{},reserves:[]});
     const cell=(x,z)=>x>=0&&z>=0&&x<SIZE&&z<SIZE?Math.floor(z/CELL)*4+Math.floor(x/CELL):-1;
     const center=i=>({x:(i%4+.5)*CELL,z:(Math.floor(i/4)+.5)*CELL});
     const angle=r=>((r%360)+360)%360;
@@ -42,6 +42,7 @@ const CanopyPlan=(()=>{
     function check(s,k,x,z,r,ignore=0){if(!Object.hasOwn(catalog,k)||![x,z,r].every(Number.isFinite)||r<0||r>=360)return {ok:false,reason:'Invalid placement'};
         const used=cellsFor(k,x,z,r);if(!used||!used.length||used.some(i=>s.districts[0][i]===null))return {ok:false,reason:'The entire footprint must be on owned land'};
         const a=shape(k,x,z,r);
+        if(CanopyReserves.blocks(s,a))return {ok:false,reason:"Reserved viewing gallery"};
         const civil=CanopyWorks.checkItem(s,k,a);if(civil)return civil;
         for(const p of s.canopy.items)if(p.id!==ignore&&axesOverlap(a,shape(p.key,p.x,p.z,p.r)))return {ok:false,reason:'Overlaps '+catalog[p.key].name};
         for(let i=0;i<16;i++){const old=s.districts[0][i];if(old&&Object.hasOwn(catalog,old)){const p=center(i);if(axesOverlap(a,shape(old,p.x,p.z,0)))return {ok:false,reason:'Overlaps a legacy improvement'};}}
@@ -56,7 +57,7 @@ const CanopyPlan=(()=>{
             s.canopy.nextId=raw.nextId;const seen=new Set();for(const p of raw.items){if(!p||!Number.isSafeInteger(p.id)||p.id<1||p.id>=raw.nextId||seen.has(p.id)||!Object.hasOwn(catalog,p.key)||!Number.isFinite(p.x)||!Number.isFinite(p.z)||snap(p.x)!==p.x||snap(p.z)!==p.z||!Number.isFinite(p.r)||p.r<0||p.r>=360||!check(s,p.key,p.x,p.z,p.r).ok)fail();seen.add(p.id);s.canopy.items.push({id:p.id,key:p.key,x:p.x,z:p.z,r:p.r});}}
         // Migrate the original six single-tile improvements without changing their cost, ownership or stock.
         for(let i=0;i<16;i++){const k=s.districts[0][i];if(!k)continue;const p=center(i);s.districts[0][i]='';if(!add(s,k,p.x,p.z,0,false))fail();}
-        CanopyWorks.restore(s,raw);
+        CanopyWorks.restore(s,raw);CanopyReserves.restore(s,raw?.reserves);
         return s.canopy;
     }
     function sample(){
@@ -127,7 +128,7 @@ const CanopyWorks=(()=>{
  function removePath(s,id){const i=s.canopy.paths.findIndex(p=>p.id===id);if(i<0)return false;s.canopy.paths.splice(i,1);return true;}
  function pathAt(s,x,z){let best=null,d=R+.5;for(const p of s.canopy.paths){for(const q of points(p.points)){const e=Math.hypot(q.x-x,q.z-z);if(e<d){best=p;d=e;}}}return best;}
  function checkPatch(s,i,k){if(!Number.isInteger(i)||i<0||i>=N*N||!Object.hasOwn(palette,k))return {ok:false,reason:'Select a landscape patch'};const p=center(i),c=CanopyPlan.cell(p.x,p.z);if(s.districts[0][c]===null)return {ok:false,reason:'Acquire this land first'};if((s.canopy.terrain[i]||'grass')===k)return {ok:false,reason:'Already '+palette[k].name.toLowerCase()};
-   if(k==='hill'||k==='water'){const b=square(p.x,p.z,PATCH);if(s.canopy.items.some(p=>CanopyPlan.axesOverlap(b,CanopyPlan.shape(p.key,p.x,p.z,p.r)))||hitsPath(s,b))return {ok:false,reason:'Move the existing improvement or promenade first'};}
+   if(k==='hill'||k==='water'){const b=square(p.x,p.z,PATCH);if(CanopyReserves.blocks(s,b)||s.canopy.items.some(p=>CanopyPlan.axesOverlap(b,CanopyPlan.shape(p.key,p.x,p.z,p.r)))||hitsPath(s,b))return {ok:false,reason:'Move the existing improvement or promenade first'};}
    return {ok:true,cost:palette[k].cost,reason:'Ready to landscape'};}
  function paint(s,i,k){if(!checkPatch(s,i,k).ok)return false;if(k==='grass')delete s.canopy.terrain[i];else s.canopy.terrain[i]=k;return true;}
  function elevation(s,x,z){const i=cell(x,z),k=terrain(s,x,z);if(i<0||k!=='water'&&k!=='hill')return 0;const p=center(i),fx=x-p.x,fz=z-p.z;let e=PATCH/2;for(const [dx,dz,v] of [[1,0,PATCH/2-fx],[-1,0,PATCH/2+fx],[0,1,PATCH/2-fz],[0,-1,PATCH/2+fz]])if(terrain(s,p.x+dx*PATCH,p.z+dz*PATCH)!==k)e=Math.min(e,v);const t=Math.max(0,Math.min(1,e/.85));return (k==='water'?-1.45:1.45)*t*t*(3-2*t);}
@@ -147,7 +148,7 @@ const CanopyGuests=(()=>{
  const N=80,L=N*N,cache=new WeakMap(),publicKeys=['visitor','cafe','museum','conservatory','hotel','tower','lodge','pergola','bench','garden','fountain','fossil','statue','pond'];
  const point=i=>({x:i%N+.5,z:Math.floor(i/N)+.5});
  const cell=(x,z)=>x>=0&&z>=0&&x<80&&z<80?Math.floor(z)*N+Math.floor(x):-1;
- const signature=s=>JSON.stringify([s.districts[0],s.canopy.items,s.canopy.paths,s.canopy.terrain]);
+ const signature=s=>JSON.stringify([s.districts[0],s.canopy.items,s.canopy.paths,s.canopy.terrain,s.canopy.reserves]);
  function analyse(s){
    const sig=signature(s),prior=cache.get(s);if(prior?.sig===sig)return prior;
    const obstacles=s.canopy.items.filter(p=>!CanopyWorks.walkable(p.key)).map(p=>CanopyPlan.shape(p.key,p.x,p.z,p.r));
@@ -159,6 +160,7 @@ const CanopyGuests=(()=>{
      else if(CanopyWorks.diskBox(x,z,.38,b))safe[i]=0;
    });}
    for(const p of s.canopy.paths){for(const q of CanopyWorks.points(p.points))bounds(q.x,q.z,CanopyWorks.R,(i,x,z)=>{if(Math.hypot(x-q.x,z-q.z)<=CanopyWorks.R-.17){walk[i]=1;height[i]=Math.max(height[i],.13);}});}
+   for(const r of s.canopy.reserves){const g=CanopyReserves.gallery(r.site);bounds(g.x,g.z,7,(i,x,z)=>{if(Math.abs(x-g.x)<g.w&&Math.abs(z-g.z)<g.d){walk[i]=1;height[i]=.26;}});}
    for(let i=0;i<L;i++)walk[i]&=safe[i];
    const adjacent=i=>[i%N>0?i-1:-1,i%N<N-1?i+1:-1,i>=N?i-N:-1,i<L-N?i+N:-1].filter(n=>n>=0);
    const door=p=>{const b=CanopyPlan.shape(p.key,p.x,p.z,p.r);return {x:p.x+b.v[0]*(b.d+.45),z:p.z+b.v[1]*(b.d+.45)};};
@@ -168,11 +170,12 @@ const CanopyGuests=(()=>{
    const queue=[];if(start>=0){queue.push(start);reach[start]=1;parent[start]=start;for(let j=0;j<queue.length;j++)for(const k of adjacent(queue[j]))if(walk[k]&&!reach[k]&&edgeClear(queue[j],k)){reach[k]=1;parent[k]=queue[j];queue.push(k);}}
    const access=new Map(),targets=[];let capacity=0,service=0,concessions=0;
    for(const p of s.canopy.items){if(!publicKeys.includes(p.key))continue;const n=p===entry?start:nearby(door(p),reach,4.5);if(n<0)continue;access.set(p.id,n);capacity+=CanopyPlan.catalog[p.key].capacity;if(p.key==='cafe'){service+=4;concessions+=35;}if(p.key==='hotel'){service+=3;concessions+=70;}if(p.key==='museum')concessions+=20;if(p.key==='bench'||p.key==='pergola')service++;if(p.id!==entry?.id)targets.push({id:p.id,key:p.key,node:n});}
+   const reserveAccess=new Set();for(const r of s.canopy.reserves){const g=CanopyReserves.gallery(r.site),n=nearby(g,reach,2.8);if(n<0)continue;const id=r.site==="east"?-1:-2;reserveAccess.add(r.site);access.set(id,n);capacity+=6;targets.push({id,key:"reserve-"+r.site,node:n});}
    // Routing only follows the BFS tree (orthogonal adjacent legal path cells).
    function route(n){if(!reach[n])return [];const out=[];for(let i=n,limit=0;limit<L;limit++){const p=point(i);out.push({...p,y:height[i],i});if(i===start)break;i=parent[i];if(i<0)return [];}return out.reverse();}
    const routes=targets.map(p=>({...p,route:route(p.node)})).filter(p=>p.route.length>2);
    if(!routes.length&&queue.length>3){const far=queue[queue.length-1];routes.push({key:'promenade',id:0,route:route(far)});}
-   const result={sig,walk,reach,safe,height,start,entry,access,targets,routes,connected:access.size,capacity,service:Math.min(12,service),concessions:Math.min(200,concessions),walkCells:queue.length,route};cache.set(s,result);return result;
+   const result={sig,reserveAccess,walk,reach,safe,height,start,entry,access,targets,routes,connected:access.size,capacity,service:Math.min(12,service),concessions:Math.min(200,concessions),walkCells:queue.length,route};cache.set(s,result);return result;
  }
  function attendance(a,b,sample=false){return a.start<0||!a.routes.length?0:sample?32:b.open&&b.staff.guest>0?Math.min(b.guests,Math.max(0,a.capacity),48):0;}
  // Each guest makes a round trip, with an independent stride speed and dwell
@@ -186,4 +189,33 @@ const CanopyGuests=(()=>{
      out.push({x:ok?lx:x,z:ok?lz:z,y:p.y+(q.y-p.y)*f,heading,stride:moving?Math.sin(seconds*8.4+i*1.6):0,dest:dest.key,moving});
    }return out;}
  return {analyse,attendance,poses,point,cell,publicKeys};
+})();
+
+// Real paddock deeds. The public gallery stays on owned visitor land; the
+// purchased reserve extends outward, never across another construction site.
+const CanopyReserves=(()=>{
+ const sites=Object.freeze({east:{name:'East reserve',plots:[7,11],x:78,sign:1},west:{name:'West reserve',plots:[4,8],x:2,sign:-1}});
+ const sizes=[104,132,160],prices=[8800,13200,18500],zones=[0,1,2];
+ const box=(site)=>CanopyWorks.square(sites[site].x,40,4); // expanded to 12m below
+ function gallery(site){return {...box(site),d:6};}
+ function bounds(r){const site=sites[r.site],x=40+site.sign*(42+r.size/2);return {x,z:40,half:r.size/2};}
+ const cost=(zone,size)=>prices[sizes.indexOf(size)]+(zone===1?2200:0);
+ function check(s,site,zone,size){
+   if(!Object.hasOwn(sites,site)||!zones.includes(zone)||!sizes.includes(size))return {ok:false,reason:'Select a valid reserve design'};
+   if(s.canopy.reserves.some(r=>r.site===site))return {ok:false,reason:'Site already developed'};
+   const d=sites[site],g=gallery(site);
+   if(d.plots.some(i=>s.districts[0][i]===null))return {ok:false,reason:'Acquire parcels '+d.plots.map(i=>i+1).join(' and ')+' first'};
+   if(s.canopy.items.some(p=>CanopyPlan.axesOverlap(g,CanopyPlan.shape(p.key,p.x,p.z,p.r)))||Object.entries(s.canopy.terrain).some(([i,k])=>['water','hill'].includes(k)&&CanopyPlan.axesOverlap(g,CanopyWorks.square(CanopyWorks.center(+i).x,CanopyWorks.center(+i).z,4))))return {ok:false,reason:'Clear the viewing gallery footprint first'};
+   return {ok:true,cost:cost(zone,size),reason:'Ready to construct'};
+ }
+ const validPad=p=>typeof p==='string'&&/^Paddock (?:[5-9]|1\d|2[0-4])$/.test(p);
+ function add(s,site,zone,size,pad){if(!check(s,site,zone,size).ok||!validPad(pad)||s.canopy.reserves.some(r=>r.zone===zone&&r.pad===pad))return false;const r={site,zone,size,pad};s.canopy.reserves.push(r);return r;}
+ function expand(s,site,size){const r=s.canopy.reserves.find(r=>r.site===site);if(!r||!sizes.includes(size)||size<=r.size)return false;r.size=size;return true;}
+ function blocks(s,b){return s.canopy.reserves.some(r=>CanopyPlan.axesOverlap(gallery(r.site),b));}
+ function restore(s,raw){if(raw==null)return;if(!Array.isArray(raw)||raw.length>2)throw Error('Invalid wildlife reserve archive.');for(const r of raw)if(!r||!add(s,r.site,r.zone,r.size,r.pad))throw Error('Invalid wildlife reserve archive.');}
+ function residents(s,r){return typeof parkDevelopment!=='undefined'&&s===parkDevelopment?animals.filter(a=>a.zone===sectorList[r.zone]&&a.paddock===r.pad):[];}
+ function occupied(s,r){return residents(s,r).filter(a=>!isEscaped(a));}
+ function incident(r){const a=typeof containmentState==='undefined'?null:containmentState?.incident;return a?.zone===r.zone&&[a.home,a.dest].includes(r.pad);}
+ function worldPoint(r,p){const b=bounds(r),scale=(b.half-4)/Ecology.radius(r.zone);return {x:b.x+p.x*scale,z:b.z+p.z*scale,scale};}
+ return {sites,sizes,zones,gallery,bounds,cost,check,add,expand,blocks,restore,residents,occupied,incident,worldPoint};
 })();

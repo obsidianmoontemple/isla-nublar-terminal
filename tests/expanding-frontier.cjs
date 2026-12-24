@@ -31,14 +31,15 @@ test('navigation extends beyond 80 m, guests only use legal owned routes; expand
 });
 test('v10.4 east reserve migration restores the purchased deed, free connector, guest access and immutable original structures',()=>{
  const f=fixture(new Map(),{DEMO_RESEARCH_SCENARIO:true}),r=f.run;
+ r("parkDevelopment.canopy.paths=parkDevelopment.canopy.paths.filter(p=>p.id<5);parkDevelopment.canopy.reserves=parkDevelopment.canopy.reserves.filter(r=>!r.points)");
  assert.ok(r("CanopyWorks.paint(parkDevelopment,CanopyWorks.cell(70,50),'water')"));
- const old=JSON.parse(JSON.stringify(r('snapshotGame()')));old.version=6;old.parkDevelopment.districts=old.parkDevelopment.districts.map(d=>d.slice(0,16));old.parkDevelopment.canopy.paths=old.parkDevelopment.canopy.paths.filter(p=>p.points.every(p=>p.x<=80));old.parkDevelopment.canopy.nextPath=5;
+ const old=JSON.parse(JSON.stringify(r('snapshotGame()')));old.version=6;old.parkDevelopment.canopy.reserves=old.parkDevelopment.canopy.reserves.filter(r=>!r.points);old.parkDevelopment.districts[0]=old.parkDevelopment.districts[0].map((k,i)=>i<16&&![5,6,7,9,10,11].includes(i)?null:k);old.animals=old.animals.filter(a=>a.id!==3);old.paddockCounts[0]=5;delete old.ecology.state;delete old.containment;old.parkDevelopment.districts=old.parkDevelopment.districts.map(d=>d.slice(0,16));old.parkDevelopment.canopy.paths=old.parkDevelopment.canopy.paths.filter(p=>p.id<5&&p.points.every(p=>p.x<=80));old.parkDevelopment.canopy.nextPath=5;
  const g=fixture(new Map([['isla-terminal-v104-save',JSON.stringify(old)]])),q=g.run;
  assert.equal(q('parkDevelopment.districts[0].length'),64);assert.equal(q('ParkDevelopment.owned(parkDevelopment,0)'),14);
  assert.equal(q('animals[0].paddock'),'Paddock 5');assert.equal(q('businessState.cash'),old.business.cash);
  assert.equal(JSON.stringify(q('parkDevelopment.canopy.items')),JSON.stringify(old.parkDevelopment.canopy.items));
  assert.equal(q('CanopyWorks.terrain(parkDevelopment,70,50)'),'water');assert.ok(q('parkDevelopment.canopy.reserves[0].legacyGallery'));
- assert.ok(q('CanopyGuests.analyse(parkDevelopment).reserveAccess.has("east")'));assert.ok(g.storage.has('isla-terminal-v104-save'));assert.ok(g.storage.has('isla-terminal-v105-save'));
+ assert.ok(q('CanopyGuests.analyse(parkDevelopment).reserveAccess.has("east")'));assert.ok(g.storage.has('isla-terminal-v104-save'));assert.ok(g.storage.has('isla-terminal-v106-save'));
  const again=fixture(g.storage);assert.equal(again.run('parkDevelopment.canopy.paths.length'),4);assert.equal(again.run('ParkDevelopment.owned(parkDevelopment,0)'),14);
  const bad=JSON.parse(JSON.stringify(again.run('snapshotGame()')));bad.parkDevelopment.districts[0]=bad.parkDevelopment.districts[0].slice(0,16);assert.throws(()=>again.run('validateGame('+JSON.stringify(bad)+')'),/Invalid expanded parcel/);
 });

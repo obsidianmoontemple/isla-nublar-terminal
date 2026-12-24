@@ -313,7 +313,7 @@ test('legacy v8.8 save migrates each unlocked species as an adult, not all locke
     assert.equal(migrated.run('animals.length'),migrated.run('getUnlockedDinos().length'));
     assert.equal(migrated.run('animals.every(a=>stage(a)==="Adult")'),true);
     assert.equal(map.get('isla-terminal-v88-save'),JSON.stringify(legacy));
-    assert.ok(map.has('isla-terminal-v105-save'));
+    assert.ok(map.has('isla-terminal-v106-save'));
 });
 test('incubation reservation and progress survive a reload',()=>{
     run('amber=500;dna=500;switchTab("hatchery")');ids.hatchSpecies.value='1';run('updateHatcheryDestination(true);startIncubation();tickBiosphere();saveGame()');
@@ -724,13 +724,13 @@ test('expansion migration keeps v9.3 hybrid, individuals, in-progress incubation
     before.eggs.push({id:before.nextEggId++,speciesId:51,zone:base.zone,paddock:'Paddock Delta',remaining:8,duration:run('hatchDuration(speciesFor(51))')});
     const backup=JSON.stringify(before),old=new Map([['isla-terminal-v90-save',backup]]),f=fixture(old);
     const after=f.run('snapshotGame()');
-    assert.equal(after.version,7);assert.equal(after.shards.length,68);
+    assert.equal(after.version,8);assert.equal(after.shards.length,68);
     assert.deepEqual(JSON.parse(JSON.stringify(after.shards.slice(0,50))),before.shards);
     assert.ok(after.shards.slice(50).every(v=>v===0));
     assert.equal(f.run('nextHybridId'),52);assert.equal(f.run('speciesFor(51).baseId'),hybrid.baseId);
     for(const key of ['amber','dna','animals','eggs','zoneVoltages','paddockCounts','parkSeconds'])assert.deepEqual(JSON.parse(JSON.stringify(after[key])),before[key],key);
     assert.equal(old.get('isla-terminal-v90-save'),backup);
-    assert.ok(old.has('isla-terminal-v105-save'));
+    assert.ok(old.has('isla-terminal-v106-save'));
     assert.equal(fixture(old).run('speciesFor(51).id'),51);
     const corrupted=JSON.parse(backup);corrupted.specimens[50].id=1001;
     assert.throws(()=>f.run('validateGame('+JSON.stringify(corrupted)+')'),/Invalid specimen/);

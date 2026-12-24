@@ -214,7 +214,8 @@ function initApp() {
             CanopyReserves.connectEast(d);const r=CanopyReserves.add(d,'east',0,104,'Paddock 5');if(r){paddocksBySector[sectorList[0]].push(r.pad);animals[0].zone=sectorList[0];animals[0].paddock=r.pad;CanopyWorks.addPath(d,[{x:49,z:32.5},{x:65,z:32.5},{x:77,z:40}]);}
             // A second habitat demonstrates genuinely custom player-built geometry.
             for(const z of [70,90,110,130,150])for(const x of [30,50,70,90,110])ParkDevelopment.acquire(d,0,CanopyPlan.cell(x,z));
-            const corners=[{x:28,z:64},{x:108,z:64},{x:116,z:76},{x:116,z:138},{x:102,z:152},{x:34,z:152},{x:24,z:140},{x:24,z:78}];
+            for(const z of [90,110,130,150])ParkDevelopment.acquire(d,0,CanopyPlan.cell(130,z));
+            const corners=[{x:28,z:64},{x:108,z:64},{x:116,z:76},{x:116,z:96},{x:136,z:96},{x:136,z:142},{x:126,z:152},{x:34,z:152},{x:24,z:140},{x:24,z:78}];
             const basin=CanopyReserves.addCustom(d,0,corners,0,'Paddock 6','Jade Basin');if(basin){paddocksBySector[sectorList[0]].push(basin.pad);animals.push(makeAnimal(speciesFor(1),sectorList[0],basin.pad,12));CanopyWorks.addPath(d,[{x:77,z:40},{x:77,z:49},{x:68,z:58.5}]);}
             containmentState??=Containment.create();businessSync();businessState.guests=Math.min(18,CanopyGuests.analyse(d).capacity);
         }
@@ -234,7 +235,7 @@ function initApp() {
     refreshGameUI();
     byId('demoWelcome').hidden=!(typeof DEMO_RESEARCH_SCENARIO!=='undefined'&&DEMO_RESEARCH_SCENARIO);
     switchTab('business');
-    logMessage(restored ? 'Saved park restored. Terminal v10.6.0 online.' : 'Terminal v10.6.0 online.');
+    logMessage(restored ? 'Saved park restored. Terminal v10.7.0 online.' : 'Terminal v10.7.0 online.');
     if(typeof DEMO_RESEARCH_SCENARIO!=='undefined'&&DEMO_RESEARCH_SCENARIO&&!restored)logMessage('Demo research grant: 600 Amber, 850 DNA and 8 additional starter genomes and a G1 showcase resident. Upgrade your lab and discover more in Expeditions.','Genetics');
     startBiosphereClock();
     document.addEventListener('visibilitychange', () => {
@@ -547,6 +548,9 @@ function syncHabitatControls() {
     if(artwork)Habitat3D.unloadHabitat();
 }
 
+// Custom habitats are viewed in the real park geometry; never pretend the
+// generic climate-scene camera is live inside a player-drawn enclosure.
+function actualReserveCamera(){const a=activeAnimal(),r=a&&CanopyReserves.find(parkDevelopment,sectorList.indexOf(a.zone),actualPaddock(a));if(!a||!r?.points||isEscaped(a)||CanopyReserves.incident(r))return false;parkMapMode='build';switchTab('parkMap');return CanopyStudio.openResident(a.id);}
 function loadOpticFeed(index) {
     const initial=animals[index];if(!initial)return;
     activeFeedIndex=index;updateTelemetry(initial);
@@ -555,15 +559,19 @@ function loadOpticFeed(index) {
     // Interpolate against the actual simulation tick, not an accumulating frame clock.
     // Slow renders and tab throttling must not freeze or jump the motion phase.
     Habitat3D.resetFramePacing();
-    let presentationClock={};
+    let presentationClock={},customLast=false;
     syncHabitatControls();
     function frame(now=performance.now()) {
         if(!byId('parkView').classList.contains('active'))return;
         const a=activeAnimal(),s=a&&speciesFor(a.speciesId);if(!a||!s)return;
         if(document.hidden){Habitat3D.resetFramePacing();presentationClock={};animationFrameId=requestAnimationFrame(frame);return;}
         const clock=cameraPresentationTime(presentationClock,now);
-        if(byId('opticRenderMode').value!=='artwork')Habitat3D.observeFrame(now);
-        if(Habitat3D.draw(a,clock)){
+        const custom=CanopyReserves.find(parkDevelopment,sectorList.indexOf(a.zone),actualPaddock(a)),actual=!!(custom?.points&&!isEscaped(a)&&!CanopyReserves.incident(custom)),field=byId('habitatCameraMode').value==='field'&&containmentState?.incident;
+        byId('opticActualReserve').hidden=!actual;
+        const redirect=actual&&!field;
+        if(redirect&&!customLast)Habitat3D.unloadHabitat();customLast=redirect;
+        if(!redirect&&byId('opticRenderMode').value!=='artwork')Habitat3D.observeFrame(now);
+        if(!redirect&&Habitat3D.draw(a,clock)){
             byId('habitatHUD').hidden=false;
             const subject=animals.find(x=>x.id===Habitat3D.currentSubject())||a;
             const field=byId('habitatCameraMode').value==='field'&&containmentState?.incident;
@@ -573,8 +581,9 @@ function loadOpticFeed(index) {
             animationFrameId=requestAnimationFrame(frame);return;
         }
         byId('habitatCanvas').hidden=true;canvas.hidden=false;byId('habitatHUD').hidden=true;byId('habitatTargetMarker').hidden=true;
-        byId('habitatCameraControls').disabled=true;
-        if(byId('opticRenderMode').value==='artwork'&&!byId('habitatRendererStatus').textContent.includes('unavailable')&&!byId('habitatRendererStatus').textContent.includes('context lost')&&byId('habitatRendererStatus').textContent!=='Illustrated camera · original paleoart')text('habitatRendererStatus','Illustrated camera · original paleoart');
+        byId('habitatCameraControls').disabled=!redirect;
+        if(redirect){const status='Illustrated preview · open '+CanopyReserves.label(custom)+' for the actual 3D tracking camera';if(byId('habitatRendererStatus').textContent!==status)text('habitatRendererStatus',status);}
+        else if(byId('opticRenderMode').value==='artwork'&&!byId('habitatRendererStatus').textContent.includes('unavailable')&&!byId('habitatRendererStatus').textContent.includes('context lost')&&byId('habitatRendererStatus').textContent!=='Illustrated camera · original paleoart')text('habitatRendererStatus','Illustrated camera · original paleoart');
         if(byId('habitatCameraMode').value==='field'&&containmentState?.incident){ctx.fillStyle='#142722';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.fillStyle='#c2e4d5';ctx.font='15px monospace';ctx.fillText('FIELD CAMERA: 3D unavailable; use terrain sector controls',20,canvas.height/2);animationFrameId=requestAnimationFrame(frame);return;}
         const zone=sectorList.indexOf(a.zone);
         const w=canvas.width,h=canvas.height;

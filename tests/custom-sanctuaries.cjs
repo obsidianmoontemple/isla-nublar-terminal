@@ -35,16 +35,16 @@ test('demo gallery is connected and routes stay outside every wildlife polygon; 
  assert.ok(r('CanopyGuests.analyse(parkDevelopment).routes.every(v=>v.route.every(p=>!CanopyReserves.blocksVisitorPoint(parkDevelopment,p.x,p.z,.25)))'));
  assert.ok(r('(()=>{const a=parkDevelopment.canopy.reserves[1];for(let i=0;i<360;i++){const t=i*Math.PI/180,p=CanopyReserves.worldPoint(a,{x:Math.cos(t)*Ecology.radius(a.zone),z:Math.sin(t)*Ecology.radius(a.zone)});if(p.scale<1||!CanopyReserves.contains(a,p.x,p.z,3.99))return false;}return true;})()'));
 });
-test('real Three.js custom floor, eight fence sides, animated skeletal resident and gallery',()=>{
+test('real Three.js custom floor, ten fence sides, animated skeletal resident and gallery',()=>{
  let scene,seq=0;const queue=new Map();class R{constructor(){this.shadowMap={};}setPixelRatio(){}setSize(){}render(s){scene=s;s.updateMatrixWorld(true);}dispose(){}}
  const f=fixture(new Map(),{DEMO_RESEARCH_SCENARIO:true,THREE:{...T,WebGLRenderer:R},requestAnimationFrame:fn=>{queue.set(++seq,fn);return seq;},cancelAnimationFrame:i=>queue.delete(i)}),r=f.run;
  r("switchTab('parkMap')");for(const [i,fn] of [...queue]){queue.delete(i);fn(100);}
- const group=scene.getObjectByName('Jade Basin · Paddock 6');assert.ok(group);assert.equal(group.getObjectByName('Containment fence cables').count,80);assert.ok(group.children.some(m=>m.geometry?.type==='ShapeGeometry'));
+ const group=scene.getObjectByName('Jade Basin · Paddock 6');assert.ok(group);assert.equal(group.getObjectByName('Containment fence cables').count,100);assert.ok(group.children.some(m=>m.geometry?.type==='ShapeGeometry'));
  const rig=scene.getObjectByName('Resident 3 · Brachiosaurus');assert.ok(rig?.visible);let skin=0;rig.traverse(m=>{if(m.isSkinnedMesh)skin++});assert.ok(skin>0);
  r("switchTab('business')");assert.equal(queue.size,0);
 });
 test('v7 saves migrate without adding demo features or discarding old storage',()=>{
  const f=fixture(),raw=JSON.parse(JSON.stringify(f.run('snapshotGame()')));raw.version=7;
- const g=fixture(new Map([['isla-terminal-v105-save',JSON.stringify(raw)]]));assert.equal(g.run('snapshotGame().version'),8);assert.equal(g.run('animals.length'),1);assert.ok(g.storage.has('isla-terminal-v105-save'));assert.ok(g.storage.has('isla-terminal-v106-save'));
+ const g=fixture(new Map([['isla-terminal-v105-save',JSON.stringify(raw)]]));assert.equal(g.run('snapshotGame().version'),9);assert.equal(g.run('animals.length'),1);assert.ok(g.storage.has('isla-terminal-v105-save'));assert.ok(g.storage.has('isla-terminal-v107-save'));
 });
 console.log('5 Custom Sanctuaries groups passed.');

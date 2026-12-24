@@ -172,15 +172,16 @@ const Ecology=(()=>{
         return (r.corridor===1||r.corridor===-1)&&r.corridor*p.x>=centerLimit(r)-2.1&&r.corridor*p.x<=extent(r.zone)+epsilon&&Math.abs(p.z)<=1.35;
     }
     function inDisk(r,p){return Math.hypot(p.x,p.z)<=centerLimit(r)+epsilon;}
-    function inBounds(r,p){return inDisk(r,p)||inLane(r,p);}
+    function inBounds(r,p){return r.navigation?r.navigation.valid(p,footprint(r)+gap):inDisk(r,p)||inLane(r,p);}
     function clearPath(r,a,b,neighbors,solids){
-        if(!inBounds(r,a)||!inBounds(r,b)||(!inDisk(r,a)||!inDisk(r,b))&&!(inLane(r,a)&&inLane(r,b)))return false;
+        if(r.navigation){if(!r.navigation.clear(a,b,footprint(r)+gap))return false;}else if(!inBounds(r,a)||!inBounds(r,b)||(!inDisk(r,a)||!inDisk(r,b))&&!(inLane(r,a)&&inLane(r,b)))return false;
         const rr=footprint(r);
         for(const obs of solids)if(sweptDistance(a,b,obs,obs)+epsilon<rr+obs.radius+gap)return false;
         for(const n of neighbors)if(sweptDistance(a,b,n.start,n.end)+epsilon<rr+n.radius+gap)return false;
         return true;
     }
     function limitCenter(r,p){
+        if(r.navigation)return r.navigation.nearest(p,footprint(r)+gap);
         if(inLane(r,p))return {x:p.x,z:p.z};
         const lim=centerLimit(r),len=Math.hypot(p.x,p.z);
         return len>lim?{x:p.x*lim/len,z:p.z*lim/len}:{x:p.x,z:p.z};
@@ -226,10 +227,14 @@ const Ecology=(()=>{
         }
     }
     function safeMove(r,start,target,speed,neighbors,solids){
+        if(r.navigation)target=r.navigation.waypoint(start,target,footprint(r)+gap,solids);
+        // Polygon projections are for goals, never for movement endpoints:
+        // a projected endpoint may be across a notch or further than speed.
+        const candidate=p=>r.navigation?p:limitCenter(r,p);
         const dx=target.x-start.x,dz=target.z-start.z,len=Math.hypot(dx,dz);
         if(len<=.08)return {x:start.x,z:start.z};
         const m=Math.min(len,speed),a=Math.atan2(dz,dx),sign=r.id%2?1:-1;
-        const direct=limitCenter(r,{x:start.x+dx*m/len,z:start.z+dz*m/len});
+        const direct=candidate({x:start.x+dx*m/len,z:start.z+dz*m/len});
         if(clearPath(r,start,direct,neighbors,solids))return direct;
         // Steer around a resting animal or a tree; choose the legal move with
         // the best progress, preferring a consistent side on ties. If every
@@ -237,7 +242,7 @@ const Ecology=(()=>{
         let best={x:start.x,z:start.z},score=-Infinity;
         for(const off of [0,sign*.35,-sign*.35,sign*.70,-sign*.70,sign*1.05,-sign*1.05,sign*1.57,-sign*1.57,sign*2.1,-sign*2.1,Math.PI]){
             for(const scale of [1,.65,.35]){
-                const p=limitCenter(r,{x:start.x+Math.cos(a+off)*m*scale,z:start.z+Math.sin(a+off)*m*scale}),moved=dist(start,p);
+                const p=candidate({x:start.x+Math.cos(a+off)*m*scale,z:start.z+Math.sin(a+off)*m*scale}),moved=dist(start,p);
                 if(moved<=.06||!clearPath(r,start,p,neighbors,solids))continue;
                 const value=(len-dist(p,target))+.14*moved-.04*Math.abs(off)-.001*(off*sign<0);
                 if(value>score){best=p;score=value;}
@@ -257,6 +262,7 @@ const Ecology=(()=>{
         return d>r?{x:p.x*r/d,z:p.z*r/d}:{x:p.x,z:p.z};
     }
     function roamGoal(r,tick){
+        if(r.navigation)return r.navigation.goal(hash(r.id+'|territory|'+Math.floor(tick/90)),footprint(r)+gap,obstacles(r.zone,r.paddock));
         const n=hash(r.id+'|'+Math.floor(tick/32)),a=n%6283/1000,d=radius(r.zone)*(.30+(n>>>12)%45/100);
         return {x:Math.cos(a)*d,z:Math.sin(a)*d};
     }
@@ -328,10 +334,10 @@ const Ecology=(()=>{
                 .sort((a,b)=>dist(s,a.s)-dist(s,b.s)||a.r.id-b.r.id)[0];
             if(threat){
                 const dx=s.x-threat.s.x,dz=s.z-threat.s.z,len=Math.max(.001,Math.hypot(dx,dz)),raw={x:s.x+dx/len*10,z:s.z+dz/len*10};
-                let escape=within(r.zone,raw);
+                let escape=r.navigation?limitCenter(r,raw):within(r.zone,raw);
                 // At the fence-side edge turn tangentially instead of
                 // pinning the animal against a mathematical boundary.
-                if(dist(escape,s)<2){const a=Math.atan2(s.z,s.x)+(r.id%2?1:-1)*.52;escape=within(r.zone,{x:Math.cos(a)*(radius(r.zone)-2),z:Math.sin(a)*(radius(r.zone)-2)});}
+                if(dist(escape,s)<2&&r.navigation)escape=roamGoal(r,tick+90);else if(dist(escape,s)<2){const a=Math.atan2(s.z,s.x)+(r.id%2?1:-1)*.52;escape=within(r.zone,{x:Math.cos(a)*(radius(r.zone)-2),z:Math.sin(a)*(radius(r.zone)-2)});}
                 pick('flee',limitCenter(r,escape),threat.r.id,threat.r.id);
             }else if(holding.has(s.mode)&&s.until>tick&&!(s.mode==='display'&&!prefs.pursuit&&!prefs.territoryStress)&&!(s.mode==='drink'&&!prefs.hydration)&&!(s.mode==='graze'&&!prefs.forage)){
                 pick(s.mode,s,s.targetId,s.related,s.until);
@@ -471,7 +477,8 @@ const Ecology=(()=>{
             if(!s||!Number.isSafeInteger(s.id)||ids.has(s.id)||!states.includes(s.mode)||numeric.some(k=>!Number.isFinite(s[k]))||typeof s.ration!=='boolean'||typeof s.key!=='string'||typeof s.event!=='string'||s.event.length>80||s.thirst<0||s.thirst>100||s.energy<0||s.energy>100||['rest','prest','moving','pmoving','run','prun'].some(k=>s[k]<0||s[k]>1)||s.stride<0||s.pstride<0||s.since<0||s.since>tick||s.until<0||s.until>tick+60||s.cooldown<0||s.cooldown>tick+60)throw Error('Invalid ecology individual.');
             ids.add(s.id);
             if(!r||s.key!==location(r))continue; // transfer or old archive
-            if(!(r.corridor?inBounds(r,s):Math.hypot(s.x,s.z)<=radius(r.zone))||!(r.corridor?inBounds(r,{x:s.px,z:s.pz}):Math.hypot(s.px,s.pz)<=radius(r.zone))||Math.abs(s.yaw)>Math.PI*4||Math.abs(s.pyaw)>Math.PI*4)throw Error('Invalid ecology position.');
+            const validPosition=p=>r.navigation?r.navigation.inside(p):r.corridor?inBounds(r,p):Math.hypot(p.x,p.z)<=radius(r.zone);
+            if(!validPosition(s)||!validPosition({x:s.px,z:s.pz})||Math.abs(s.yaw)>Math.PI*4||Math.abs(s.pyaw)>Math.PI*4)throw Error('Invalid ecology position.');
             engine.items.set(s.id,Object.fromEntries(Object.keys(fresh(r,tick)).map(k=>[k,s[k]])));
         }
         return sync(engine,records,tick);

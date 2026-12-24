@@ -16,8 +16,10 @@ const ParkDevelopment=(()=>{
     function stats(s){
         let land=0,built=0,appeal=0,capacity=0,upkeep=0;
         for(const district of s.districts)for(const k of district){if(k!==null)land++;if(Object.hasOwn(catalog,k)){built++;appeal+=catalog[k].appeal;capacity+=catalog[k].capacity;upkeep+=catalog[k].upkeep;}}
-        for(const p of s.canopy.items){const o=catalog[p.key];built++;appeal+=o.appeal;capacity+=o.capacity;upkeep+=o.upkeep;}
-        return {land,built,appeal:Math.min(appeal,120),capacity:Math.min(capacity,120),upkeep};
+        const routes=CanopyGuests.analyse(s);
+        for(const p of s.canopy.items){const o=catalog[p.key];built++;appeal+=o.appeal;upkeep+=o.upkeep;}
+        capacity+=routes.capacity;upkeep+=s.canopy.paths.length+Object.values(s.canopy.terrain).filter(k=>k==='water').length;
+        return {land,built,appeal:Math.min(appeal,120),capacity:Math.min(capacity,120),upkeep,guestService:routes.service,guestConcessions:routes.concessions,guestCapacity:routes.capacity,guestFacilities:routes.connected};
     }
     function discover(s,rare,rng=Math.random){if(!rare||rng()>=.12||!addItem(s,'fossil'))return false;s.finds=Math.min(1000000000,s.finds+1);return true;}
     function restore(v){

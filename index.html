@@ -3,14 +3,14 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>PREHISTORIC PARK // CONTROL TERMINAL v10.2.0 - CANOPY STUDIO</title>
-    <link rel="stylesheet" href="css/main.css?v=10.2.0">
-    <link rel="stylesheet" href="css/crt.css?v=10.2.0">
+    <title>PREHISTORIC PARK // CONTROL TERMINAL v10.3.0 - LIVING DISTRICT</title>
+    <link rel="stylesheet" href="css/main.css?v=10.3.0">
+    <link rel="stylesheet" href="css/crt.css?v=10.3.0">
 </head>
 <body>
     <header class="terminal-header">
         <div class="terminal-top">
-            <button class="logo" onclick="switchTab('business', event)" aria-label="Park Control executive desk"><span class="brand-emblem" aria-hidden="true">◈</span><span>PREHISTORIC PARK <small>Control center <span class="terminal-version">v10.2.0</span></small></span></button>
+            <button class="logo" onclick="switchTab('business', event)" aria-label="Park Control executive desk"><span class="brand-emblem" aria-hidden="true">◈</span><span>PREHISTORIC PARK <small>Control center <span class="terminal-version">v10.3.0</span></small></span></button>
             <button class="notice-button" id="noticeToggle" onclick="toggleNotifications()" aria-expanded="false" aria-controls="noticeDrawer">Activity <span id="noticeCount">0</span></button>
             <div class="terminal-wallet" aria-label="Park currencies">
                 <div><span>Cash</span><strong id="walletCash">$25,000</strong></div>
@@ -60,7 +60,7 @@
     <main id="business" class="view-panel" aria-label="Executive desk">
         <div class="business-heading"><div><h1>Executive desk</h1><p>Park day <span id="businessDay">1</span> · <span id="businessStatus">Admissions open</span></p></div><button id="businessOpen" class="business-primary" onclick="businessAction('open')">Close admissions</button></div>
         <section class="executive-hero"><div class="executive-intro"><h2>Your island. Your legacy.</h2><p>Build a destination, care for extraordinary wildlife, and run the business that brings them together.</p><div class="business-links"><button class="business-primary" onclick="switchTab('parkMap')">Explore my island</button><button class="business-secondary" onclick="switchTab('parkView')">Live wildlife</button></div></div><figure><img id="executiveIslandArt" width="1672" height="941" alt="Original illustrated concept for a mature prehistoric island"><figcaption>Inspiration · mature park concept</figcaption></figure></section>
-        <section id="demoWelcome" class="business-card demo-welcome" hidden><div><h2>Welcome to the playable research demo</h2><p>Start with one visitor parcel, a funded laboratory project, basic reserves and a G1 showcase animal. Expand your park, investigate the island concepts, or research your next genetic line.</p></div><div class="business-links"><button class="business-primary" onclick="switchTab('parkMap')">Build my park</button><button class="business-secondary" onclick="switchTab('genetics')">Genetic enterprise</button><button class="business-secondary" onclick="viewDemoShowcase()">View mutant specimen</button><button class="business-secondary" onclick="switchTab('islandVisits')">Visit example islands</button></div></section>
+        <section id="demoWelcome" class="business-card demo-welcome" hidden><div><h2>Welcome to the playable research demo</h2><p>Your funded research project includes a working starter district, connected visitor facilities, basic reserves and a G1 showcase animal. Expand it, follow the guests or research your next genetic line.</p></div><div class="business-links"><button class="business-primary" onclick="switchTab('parkMap')">Build my park</button><button class="business-secondary" onclick="switchTab('genetics')">Genetic enterprise</button><button class="business-secondary" onclick="viewDemoShowcase()">View mutant specimen</button><button class="business-secondary" onclick="switchTab('islandVisits')">Visit example islands</button></div></section>
         <div class="business-metrics">
             <div><span>Available cash</span><strong id="businessCash">$25,000</strong></div>
             <div><span>Visitors today</span><strong id="businessGuests">0</strong></div>
@@ -107,9 +107,10 @@
         <div class="business-tabs" aria-label="Park planning views"><button class="active" id="mapMode_build" onclick="developmentMode('build')" aria-pressed="true">Canopy studio</button><button id="mapMode_districts" onclick="developmentMode('districts')" aria-pressed="false">Other districts</button><button id="mapMode_masterplan" onclick="developmentMode('masterplan')" aria-pressed="false">Inspiration masterplan</button><button onclick="switchTab('islandVisits')">Visit islands</button></div>
         <section id="canopyStudio">
           <div class="canopy-header"><div><h1 id="canopyHeading">Canopy visitor district</h1><p id="canopySummary"></p></div><div class="canopy-top-actions"><strong id="canopyCash"></strong><button class="business-secondary" id="canopySample" onclick="CanopyStudio.preview()">Explore completed example</button></div></div>
+          <div class="canopy-operation-strip"><div><strong id="canopyGuests">0</strong><span>Visitors in view</span></div><div><strong id="canopyConnected">0 connected venues</strong><span id="canopyCapacity">0 guest capacity</span></div><div><strong id="canopyConcessions">$0 potential extra daily concessions</strong><span>From linked facilities</span></div><div class="canopy-operations-note"><span id="canopyGuestNote"></span><button class="business-secondary" onclick="switchTab('business')">Control room</button></div></div>
           <div class="canopy-workspace">
             <div class="canopy-scene">
-              <div class="canopy-tools"><div><label>View <select id="canopyView" onchange="CanopyStudio.switchView(this.value)"><option value="3d">3D district</option><option value="plan">Overhead plan</option></select></label><label>Quality <select id="canopyQuality" onchange="CanopyStudio.setQuality()"><option value="medium">Medium</option><option value="low">Low</option><option value="high">High</option><option value="ultra">Ultra</option></select></label></div><div><button onclick="CanopyStudio.overview()">Overview</button><button onclick="CanopyStudio.focus()">Focus</button><button onclick="CanopyStudio.zoom(.75)" aria-label="Zoom in">+</button><button onclick="CanopyStudio.zoom(1.33)" aria-label="Zoom out">−</button></div></div>
+              <div class="canopy-tools"><div><label>View <select id="canopyView" onchange="CanopyStudio.switchView(this.value)"><option value="3d">3D district</option><option value="plan">Overhead plan</option></select></label><label>Quality <select id="canopyQuality" onchange="CanopyStudio.setQuality()"><option value="medium">Medium</option><option value="low">Low</option><option value="high">High</option><option value="ultra">Ultra</option></select></label></div><div><button id="canopyPause" onclick="CanopyStudio.toggleGuests()">Pause guests</button><button id="canopyTour" onclick="CanopyStudio.toggleTour()">Guest tour</button><button onclick="CanopyStudio.overview()">Overview</button><button onclick="CanopyStudio.focus()">Focus</button><button onclick="CanopyStudio.zoom(.75)" aria-label="Zoom in">+</button><button onclick="CanopyStudio.zoom(1.33)" aria-label="Zoom out">−</button></div></div>
               <div id="canopyStage" class="canopy-stage">
                 <canvas id="canopyCanvas" width="960" height="540" aria-label="Three dimensional Canopy district. Click to select or place items. Drag to orbit." onpointerdown="CanopyStudio.down(event)" onpointermove="CanopyStudio.pointerMove(event)" onpointerup="CanopyStudio.up(event)" onpointercancel="CanopyStudio.abort()" onwheel="CanopyStudio.wheel(event)"></canvas>
                 <canvas id="canopyFlat" width="960" height="540" hidden aria-label="Overhead construction plan, select a location" onpointerdown="CanopyStudio.down(event)" onpointerup="CanopyStudio.up(event)" onpointercancel="CanopyStudio.abort()"></canvas>
@@ -117,8 +118,10 @@
               <p class="canopy-status" id="canopyViewStatus" role="status">Preparing district…</p>
             </div>
             <aside class="canopy-inspector">
+              <div class="canopy-inspector-section"><h2>Build tools</h2><div class="canopy-row"><button id="canopyPathTool" onclick="CanopyStudio.startTool('path')">Draw path</button><button id="canopyLandTool" onclick="CanopyStudio.startTool('land')">Landscape</button></div></div>
+              <div id="canopyCivil" class="canopy-inspector-section" hidden><h2 id="canopyCivilTitle"></h2><p id="canopyCivilHint"></p><select id="canopyTerrainType" aria-label="Landscape surface" onchange="CanopyStudio.refreshCivil()"><option value="water">Excavate water · $150</option><option value="hill">Raise mound · $80</option><option value="gravel">Sandstone ground · $35</option><option value="grass">Restore meadow · $25</option></select><p id="canopyCivilStatus" role="status"></p><button class="business-primary" id="canopyCivilConfirm" onclick="CanopyStudio.commitCivil()">Construct</button><button class="business-secondary" onclick="CanopyStudio.cancel()">Cancel tool</button></div>
               <div class="canopy-inspector-section"><h2>Land ownership</h2><label for="canopyPlotPicker">Parcel <select id="canopyPlotPicker" onchange="CanopyStudio.selectLand(Number(this.value))"><option value="0">1</option><option value="1">2</option><option value="2">3</option><option value="3">4</option><option value="4">5</option><option value="5">6</option><option value="6">7</option><option value="7">8</option><option value="8">9</option><option value="9">10</option><option value="10">11</option><option value="11">12</option><option value="12">13</option><option value="13">14</option><option value="14">15</option><option value="15">16</option></select></label><strong id="canopyLand"></strong><button class="business-secondary" id="canopyBuyLand" onclick="CanopyStudio.buyLand()">Acquire land</button></div>
-              <div class="canopy-inspector-section" id="canopyInspect"><h2>Selection</h2><strong id="canopyInspectTitle"></strong><p id="canopyInspectInfo"></p><div class="canopy-row"><button id="canopyMove" onclick="CanopyStudio.moveSelected()">Move</button><button id="canopyStore" onclick="CanopyStudio.storeSelected()">Store</button></div></div>
+              <div class="canopy-inspector-section" id="canopyInspect"><h2>Selection</h2><strong id="canopyInspectTitle"></strong><p id="canopyInspectInfo"></p><div class="canopy-row"><button id="canopyMove" onclick="CanopyStudio.moveSelected()">Move</button><button id="canopyStore" onclick="CanopyStudio.storeSelected()">Store</button></div><button id="canopyRemovePath" hidden onclick="CanopyStudio.removeCivil()">Remove promenade</button></div>
               <div class="canopy-inspector-section" id="canopyPlacement" hidden><h2 id="canopyPlaceTitle">Place improvement</h2><p id="canopyPlaceInfo"></p><div class="canopy-row"><label>X (m)<input id="canopyX" type="number" min="0" max="80" step=".25" onchange="CanopyStudio.coordinates()"></label><label>Z (m)<input id="canopyZ" type="number" min="0" max="80" step=".25" onchange="CanopyStudio.coordinates()"></label></div><div class="canopy-row canopy-turn"><button onclick="CanopyStudio.orient(-15)" aria-label="Rotate 15 degrees left">↶</button><strong id="canopyRotation">0°</strong><button onclick="CanopyStudio.orient(15)" aria-label="Rotate 15 degrees right">↷</button></div><p id="canopyValidation" role="status"></p><button class="business-primary" id="canopyCommit" onclick="CanopyStudio.commit()">Build</button><button class="business-secondary" onclick="CanopyStudio.cancel()">Cancel</button></div>
             </aside>
           </div>
@@ -733,28 +736,28 @@
     <!-- SYSTEM LOG -->
     <div class="log-container">
         <small style="color: var(--neon-cyan);">SYSTEM EVENT LOG: <span id="parkDay" style="color:var(--neon-cyan);margin-left:10px;">Park day 1</span><span id="saveStatus" role="status" style="color:var(--neon-green);margin-left:10px;">Loading save…</span></small>
-        <details class="log-details"><summary>Technical event log</summary><div id="logOutput" class="log-box" role="log">[SYS_INIT] Terminal v10.2.0 online. Optic feeds dynamically sync with sector assignments.</div></details>
+        <details class="log-details"><summary>Technical event log</summary><div id="logOutput" class="log-box" role="log">[SYS_INIT] Terminal v10.3.0 online. Optic feeds dynamically sync with sector assignments.</div></details>
     </div>
 
-    <script src="js/business.js?v=10.2.0"></script>
-    <script src="js/genetic-enterprise.js?v=10.2.0"></script>
-    <script src="js/canopy-plan.js?v=10.2.0"></script>
-    <script src="js/park-development.js?v=10.2.0"></script>
-    <script src="js/park-state.js?v=10.2.0"></script>
-    <script src="js/biosphere.js?v=10.2.0"></script>
-    <script src="vendor/three.min.js?v=10.2.0"></script>
-    <script src="js/specimen-art.js?v=10.2.0"></script>
-    <script src="js/pbr-environment.js?v=10.2.0"></script>
-    <script src="js/behavior.js?v=10.2.0"></script>
-    <script src="js/containment.js?v=10.2.0"></script>
-    <script src="js/rig-catalog.js?v=10.2.0"></script>
-    <script src="js/refined-brachiosaurus.js?v=10.2.0"></script>
-    <script src="js/creature-rigs.js?v=10.2.0"></script>
-    <script src="js/habitat-3d.js?v=10.2.0"></script>
-    <script src="js/island-world.js?v=10.2.0"></script>
-    <script src="js/canopy-models.js?v=10.2.0"></script>
-    <script src="js/canopy-studio.js?v=10.2.0"></script>
-    <script src="js/core.js?v=10.2.0"></script>
+    <script src="js/business.js?v=10.3.0"></script>
+    <script src="js/genetic-enterprise.js?v=10.3.0"></script>
+    <script src="js/canopy-plan.js?v=10.3.0"></script>
+    <script src="js/park-development.js?v=10.3.0"></script>
+    <script src="js/park-state.js?v=10.3.0"></script>
+    <script src="js/biosphere.js?v=10.3.0"></script>
+    <script src="vendor/three.min.js?v=10.3.0"></script>
+    <script src="js/specimen-art.js?v=10.3.0"></script>
+    <script src="js/pbr-environment.js?v=10.3.0"></script>
+    <script src="js/behavior.js?v=10.3.0"></script>
+    <script src="js/containment.js?v=10.3.0"></script>
+    <script src="js/rig-catalog.js?v=10.3.0"></script>
+    <script src="js/refined-brachiosaurus.js?v=10.3.0"></script>
+    <script src="js/creature-rigs.js?v=10.3.0"></script>
+    <script src="js/habitat-3d.js?v=10.3.0"></script>
+    <script src="js/island-world.js?v=10.3.0"></script>
+    <script src="js/canopy-models.js?v=10.3.0"></script>
+    <script src="js/canopy-studio.js?v=10.3.0"></script>
+    <script src="js/core.js?v=10.3.0"></script>
 </body>
 </html>
 

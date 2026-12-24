@@ -116,19 +116,19 @@ test('park map displays live district counts and the natural watering areas stay
     }
 });
 test('development starts small, enforces adjacent expansion, spends actual cash, places and restores decor',()=>{
-    const f=fixture();f.run("switchTab('parkMap');developmentMode('build')");
+    const f=fixture();f.run("switchTab('parkMap');developmentMode('districts')");
     assert.equal(f.run('ParkDevelopment.stats(parkDevelopment).land'),1);assert.equal(f.ids.developmentTiles.children.length,16);
     const cash=f.run('businessState.cash');
     f.run('developmentSelectTile(15)');assert.equal(f.run("developmentAction('land')"),false);
-    f.run('developmentSelectTile(6)');assert.equal(f.run("developmentAction('land')"),true);
-    assert.equal(f.run('businessState.cash'),cash-2160);
-    f.ids.developmentItem.value='garden';assert.equal(f.run("developmentAction('place')"),true);assert.equal(f.run('parkDevelopment.districts[0][6]'),'garden');
+    f.run('developmentSelectTile(5)');assert.equal(f.run("developmentAction('land')"),true);
+    assert.equal(f.run('businessState.cash'),cash-1890);
+    f.ids.developmentItem.value='garden';assert.equal(f.run("developmentAction('place')"),true);assert.equal(f.run('parkDevelopment.districts[1][5]'),'garden');
     assert.equal(f.run("developmentAction('remove')"),true);assert.equal(f.run('parkDevelopment.inventory.garden'),1);
     f.ids.developmentItem.value='lodge';assert.equal(f.run("developmentAction('item')"),true);assert.equal(f.run("developmentAction('place')"),true);
     assert.equal(f.run('ParkDevelopment.stats(parkDevelopment).capacity'),6);
     assert.equal(f.run('ParkDevelopment.stats(parkDevelopment).appeal'),8);
-    f.run('saveGame()');const g=fixture(f.storage);assert.equal(g.run('parkDevelopment.districts[0][6]'),'lodge');assert.equal(g.run('ParkDevelopment.stats(parkDevelopment).land'),2);
-    assert.throws(()=>g.run('(()=>{const s=snapshotGame();s.parkDevelopment.districts[0][15]="fossil";return validateGame(s)})()'),/Invalid park development archive/);
+    f.run('saveGame()');const g=fixture(f.storage);assert.equal(g.run('parkDevelopment.districts[1][5]'),'lodge');assert.equal(g.run('ParkDevelopment.stats(parkDevelopment).land'),2);
+    assert.throws(()=>g.run('(()=>{const s=snapshotGame();s.parkDevelopment.districts[1][15]="fossil";return validateGame(s)})()'),/Invalid park development archive/);
     assert.equal(g.run("ParkDevelopment.discover(parkDevelopment,true,()=>0)"),true);assert.equal(g.run('parkDevelopment.inventory.fossil'),1);
     assert.equal(g.run(`(()=>{const b=Business.create(0);b.staff.guest=30;b.ticket=5;b.reputation=100;Business.closeDay(b,1,{animals:Array.from({length:168},(_,i)=>({speciesId:i+1,health:100,stress:0})),paddocks:32,boosts:0,breach:false,development:{appeal:120,capacity:120,upkeep:0}});return Business.restore(b,30,{nextId:1}).guests})()`),900);
 });

@@ -10,7 +10,7 @@ async function main(){
     const context=vm.createContext({URL,Blob,atob,document:doc});
     vm.runInContext(scripts[0],context);
     const refs=vm.runInContext('OFFLINE_ASSETS',context),names=Object.keys(refs);
-    assert.equal(names.length,16);assert.equal(cssNodes.length,1);
+    assert.equal(names.length,17);assert.equal(cssNodes.length,1);
     for(const name of names){
         const url=refs[name];const map=['assets/park-masterplan.webp','assets/island-emerald.webp','assets/island-amber.webp'].includes(name);
         if(map)assert.match(url,/^data:image\/webp;base64,/);else {assert.match(url,/^blob:/);assert.ok(url.length<150);}
@@ -41,7 +41,7 @@ async function main(){
     assert.ok([...f.storage.keys()].every(k=>k.startsWith(demo?'park-control-offline-demo':'park-control-offline-review')));
     assert.match(f.run("OFFLINE_ASSETS['assets/biome-atlas.png']"),/^blob:/);
     assert.match(f.run('SpecimenArt.sheets[0].file'),/^blob:/);
-    f.run("switchTab('parkMap')");assert.equal(f.ids.islandViewer.hidden,false);assert.equal(f.run('IslandWorld.allParcels.length'),128);f.run("developmentMode('masterplan')");assert.equal(f.ids.parkMapArt.src,refs['assets/park-masterplan.webp']);assert.match(f.ids.mapCount0.textContent,/1 living/);
+    f.run("switchTab('parkMap')");assert.equal(f.ids.canopyStudio.hidden,false);assert.equal(f.run('IslandWorld.allParcels.length'),128);f.run("developmentMode('masterplan')");assert.equal(f.ids.parkMapArt.src,refs['assets/park-masterplan.webp']);assert.match(f.ids.mapCount0.textContent,/1 living/);
     f.run("switchTab('islandVisits')");assert.equal(f.ids.visitArt.src,refs['assets/island-emerald.webp']);assert.equal(f.ids.visitTitle.textContent,'Emerald Canopy');
     f.run("toggleVisitLabels(false);visitIsland('amber')");assert.equal(f.ids.visitArt.src,refs['assets/island-amber.webp']);assert.equal(f.ids.visitTitle.textContent,'Amber Canyon');assert.equal(f.ids.visitPins.hidden,true);
     f.run("switchTab('business');switchTab('islandVisits');toggleVisitLabels(true)");assert.equal(f.ids.visitArt.src,refs['assets/island-amber.webp']);assert.equal(f.ids.visitPins.hidden,false);
@@ -50,6 +50,6 @@ async function main(){
     assert.match(html,/<img id="visitArt" width="1672" height="941"/);
     for(const url of Object.values(refs))URL.revokeObjectURL(url);
     for(const url of Object.values(f.run('OFFLINE_ASSETS')))URL.revokeObjectURL(url);
-    console.log('PASS all 16 embedded assets byte-identical; 8 climate cells; short CSS/object URLs; exact portable game boot, camera and save.');
+    console.log('PASS all 17 embedded assets byte-identical; 8 climate cells; short CSS/object URLs; exact portable game boot, camera and save.');
 }
 main().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>fs.rmSync(tmp,{recursive:true,force:true}));

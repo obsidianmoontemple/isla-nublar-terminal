@@ -1,6 +1,14 @@
-# Prehistoric Park Control — v10.1.0 Island Worlds
+# Prehistoric Park Control — v10.2.0 Canopy Studio
 
 Static browser park-management simulation. Open `index.html` through a static HTTP server or GitHub Pages; no build step or backend is required.
+
+## v10.2.0 — Canopy Studio (district review)
+- One playable 80 × 80 metre tropical visitor district starts on a single 20 × 20 metre parcel. Expand adjacent plots, choose from 24 original dimensioned models, and place items on a quarter-metre snap at 15-degree rotation steps. Move and store objects without purchasing twice. Rotated footprint intersections and every touched parcel are validated before spending cash.
+- Original timber architecture, modelled roof ribs, glazed conservatory, museum colonnade, café terrace, palm leaflets, sculptural exhibits, planting, water garden and footbridge. Reuses the project's original PBR terrain/material textures. The catalogue thumbnails are offline Blender renders of the same mesh geometry and base materials, not illustrations of unavailable items.
+- Explore an independently generated, read-only completed district with connected promenades and all 24 model types. Sample buildings and land never belong to the player's park. Asset instances are batched; redraws are event-driven. Switch between perspective and editable overhead plan. No WebGL uses the plan fallback.
+- Existing wildlife paddocks, business, genetics, mining, containment, climates and historical park concepts are retained. The other seven visitor districts still use their original planning board. Decorative fences are not containment barriers; bridge is a decorative model, not a pedestrian routing system. No live visitors/wildlife in the new scene, terrain sculpting, multiplayer or real purchases yet. This is a detailed original procedural asset pass, not photoreal production art.
+- Save schema v4 uses a new local key and migrates old v3 ownership, inventory and six-type tile improvements without overwriting the backup. Portable files have isolated demo/review storage. Test with `node tests/canopy-studio.cjs`, `node tests/regression.cjs`, `node tests/offline.cjs` and `node tests/offline.cjs --demo`. Local CPU asset renders and mocked WebGL lifecycle are validated; actual browser/GPU visual acceptance is still required.
+- Build: `node tools/build-offline.cjs /path/to/Canopy-Studio-v10.2.0.html`, optionally `--demo`. Regenerate thumbnails from the exact model geometry: run `node tools/export-canopy-models.cjs /tmp/canopy-models.json`, `blender -b -P tools/render-canopy-models.py -- /tmp/canopy-models.json /tmp/canopy-renders`, then `python tools/pack-canopy-catalog.py /tmp/canopy-models.json /tmp/canopy-renders assets/canopy-catalog.webp` (requires Pillow).
 
 ## v10.1.0 — Island Worlds (graphics milestone review)
 - Original contemporary executive interface: richer typography and colors, responsive grouped navigation, clearer financial cards, art-led executive overview with the explicit mature-park concept label, improved contrast for all screens, and no CRT overlay.

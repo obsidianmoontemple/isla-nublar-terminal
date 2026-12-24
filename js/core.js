@@ -133,7 +133,7 @@ function switchTab(tabId, event) {
     if (animationFrameId !== null) cancelAnimationFrame(animationFrameId);
     animationFrameId = null;
     if (tabId !== 'parkView') Habitat3D.unloadHabitat();
-    if (tabId !== 'parkMap') IslandWorld.close();
+    if (tabId !== 'parkMap') { IslandWorld.close(); CanopyStudio.close(); }
     document.querySelectorAll('.view-panel').forEach(p => p.classList.remove('active'));
     document.querySelectorAll('nav button').forEach(b => {
         const active = b.dataset.tab === tabId || (tabId === 'sectorDetailView' && b.dataset.tab === 'sectors');
@@ -225,7 +225,7 @@ function initApp() {
     refreshGameUI();
     byId('demoWelcome').hidden=!(typeof DEMO_RESEARCH_SCENARIO!=='undefined'&&DEMO_RESEARCH_SCENARIO);
     switchTab('business');
-    logMessage(restored ? 'Saved park restored. Terminal v10.1.0 online.' : 'Terminal v10.1.0 online.');
+    logMessage(restored ? 'Saved park restored. Terminal v10.2.0 online.' : 'Terminal v10.2.0 online.');
     if(typeof DEMO_RESEARCH_SCENARIO!=='undefined'&&DEMO_RESEARCH_SCENARIO&&!restored)logMessage('Demo research grant: 600 Amber, 850 DNA and 8 additional starter genomes and a G1 showcase resident. Upgrade your lab and discover more in Expeditions.','Genetics');
     startBiosphereClock();
     document.addEventListener('visibilitychange', () => {
@@ -481,7 +481,8 @@ function triggerDinoMood(action) {careForAnimal(activeAnimal(),action);}
 
 function toggleMapLabels(show){byId('parkMapPins').hidden=!show;}
 function refreshParkMap(){
-    if(parkMapMode==='build'){refreshDevelopment();return;}
+    if(parkMapMode==='build'){CanopyStudio.refreshFunds();return;}
+    if(parkMapMode==='districts'){refreshDevelopment();return;}
     const art=byId('parkMapArt');if(!art)return;
     const path='assets/park-masterplan.webp';if(art.getAttribute?art.getAttribute('src')!==path:art.src!==path)art.src=path;
     for(let i=0;i<sectorList.length;i++){const zone=sectorList[i],n=animals.filter(a=>a.zone===zone).length,textValue=n+' living · '+paddocksBySector[zone].length+' paddocks';text('mapCount'+i,textValue);}

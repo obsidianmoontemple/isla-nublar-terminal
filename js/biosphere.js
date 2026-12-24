@@ -137,16 +137,17 @@ function renderHatchery() {
     }
 }
 // Ecology state is owned by the park clock, independent of any open camera.
-function ecologyRecord(a,s=speciesFor(a.speciesId)){
-    return {...a,zone:sectorList.indexOf(a.zone),diet:s.diet,type:s.type,herd:isHerdSpecies(s),
+function ecologyRecord(a,s=speciesFor(a.speciesId),development=parkDevelopment){
+    const zone=sectorList.indexOf(a.zone),reserve=CanopyReserves.find(development,zone,a.paddock);
+    return {...a,zone,diet:s.diet,navigation:CanopyReserves.navigation(reserve),type:s.type,herd:isHerdSpecies(s),
         genetic:s.genome?.stats,baseId:s.hybrid?s.baseId:s.id,maturity:stage(a)==='Adult'?1:stage(a)==='Adolescent'?.73:.47,
         size:(RigCatalog.resolve(s)?.size??1)*(stage(a)==='Adult'?1:stage(a)==='Adolescent'?.73:.47)};
 }
 function securityPads(pads=paddocksBySector){return sectorList.map(z=>pads[z]);}
 function actualPaddock(a){return containmentState?.incident?.animalId===a.id?containmentState.incident.pad:a.paddock;}
 function isEscaped(a){return Boolean(a&&containmentState?.incident?.animalId===a.id);}
-function baseEcologyRecords(list=animals,lookup=speciesFor){return list.map(a=>ecologyRecord(a,lookup(a.speciesId)));}
-function ecologyRecords(list=animals,lookup=speciesFor,security=containmentState){return Containment.records(security,baseEcologyRecords(list,lookup));}
+function baseEcologyRecords(list=animals,lookup=speciesFor,development=parkDevelopment){return list.map(a=>ecologyRecord(a,lookup(a.speciesId),development));}
+function ecologyRecords(list=animals,lookup=speciesFor,security=containmentState,development=parkDevelopment){return Containment.records(security,baseEcologyRecords(list,lookup,development));}
 function ecologySync(){
     containmentState??=Containment.create();
     ecologySettings??=Ecology.settings(null);

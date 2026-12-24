@@ -29,8 +29,12 @@ const Containment=(()=>{
         return {};
     }
     function effective(state,r){
-        const i=state?.incident;if(!i||i.animalId!==r.id)return r;
-        return {...r,paddock:i.pad,incident:!i.drill,drill:i.drill,...control(i,r)};
+        const i=state?.incident;if(!i)return r;
+        // The existing field-recovery scenario uses its own staged terrain and
+        // gate lanes, not the player's arbitrary polygon. Suspend polygon
+        // navigation for involved paddocks only, for the duration of recovery.
+        if(i.animalId!==r.id)return r.navigation&&r.zone===i.zone&&[i.home,i.dest].includes(r.paddock)?{...r,navigation:null}:r;
+        return {...r,navigation:null,paddock:i.pad,incident:!i.drill,drill:i.drill,...control(i,r)};
     }
     const records=(state,rs)=>rs.map(r=>effective(state,r));
     function gates(state,z,p){
@@ -166,8 +170,18 @@ const Containment=(()=>{
                     if(dist(t,goal)<=2.1){s.visits++;events.push({kind:'searched',id:i.animalId});s.command=s.mode==='auto'?'search':'hold';s.waypoint=s.mode==='auto'?pickPatrol(i,t):-1;goal=at;}
                 }
             }
-        }else{
-            const d=dist(t,p),ratio=d>reach-1?(d-reach+1)/Math.max(.001,d):0;goal={x:t.x+(p.x-t.x)*ratio,z:t.z+(p.z-t.z)*ratio};
+        }else if(i.phase==='return-depart'){
+            // Give the secured animal a clear path to its return gate.
+            // Following at its capture distance can trap a large resident
+            // between the rover, a rock and the fence. The team yields rather
+            // than letting the animal pass through a solid response vehicle.
+            const gate=control(i,animal).control?.goal,clearance=E.footprint(animal)+E.footprint(r)+2.5;
+            if(gate&&E.sweptDistance(t,t,p,gate)<clearance){
+                let best=-Infinity;for(let j=0;j<16;j++){const theta=j*Math.PI/8,lim=E.centerLimit(r)-.3;let x=t.x+Math.cos(theta)*10,z=t.z+Math.sin(theta)*10,len=Math.hypot(x,z);if(len>lim){x*=lim/len;z*=lim/len;}const q={x,z};
+                    if(!E.clearPath(r,q,q,endNeighbors,solids))continue;
+                    const value=E.sweptDistance(q,q,p,gate)+.2*dist(q,p)-.04*dist(t,q);if(value>best){best=value;goal=q;}
+                }
+            }
         }
         t.px=t.x;t.pz=t.z;
         if(i.phase!=='secured'){

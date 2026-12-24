@@ -39,7 +39,7 @@ test('v10.4 east reserve migration restores the purchased deed, free connector, 
  assert.equal(q('animals[0].paddock'),'Paddock 5');assert.equal(q('businessState.cash'),old.business.cash);
  assert.equal(JSON.stringify(q('parkDevelopment.canopy.items')),JSON.stringify(old.parkDevelopment.canopy.items));
  assert.equal(q('CanopyWorks.terrain(parkDevelopment,70,50)'),'water');assert.ok(q('parkDevelopment.canopy.reserves[0].legacyGallery'));
- assert.ok(q('CanopyGuests.analyse(parkDevelopment).reserveAccess.has("east")'));assert.ok(g.storage.has('isla-terminal-v104-save'));assert.ok(g.storage.has('isla-terminal-v106-save'));
+ assert.ok(q('CanopyGuests.analyse(parkDevelopment).reserveAccess.has("east")'));assert.ok(g.storage.has('isla-terminal-v104-save'));assert.ok(g.storage.has('isla-terminal-v107-save'));
  const again=fixture(g.storage);assert.equal(again.run('parkDevelopment.canopy.paths.length'),4);assert.equal(again.run('ParkDevelopment.owned(parkDevelopment,0)'),14);
  const bad=JSON.parse(JSON.stringify(again.run('snapshotGame()')));bad.parkDevelopment.districts[0]=bad.parkDevelopment.districts[0].slice(0,16);assert.throws(()=>again.run('validateGame('+JSON.stringify(bad)+')'),/Invalid expanded parcel/);
 });

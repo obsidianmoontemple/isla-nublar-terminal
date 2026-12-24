@@ -3,14 +3,14 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>PREHISTORIC PARK // CONTROL TERMINAL v10.6.0 - CUSTOM SANCTUARIES</title>
-    <link rel="stylesheet" href="css/main.css?v=10.6.0">
-    <link rel="stylesheet" href="css/crt.css?v=10.6.0">
+    <title>PREHISTORIC PARK // CONTROL TERMINAL v10.7.0 - LIVING TERRITORIES</title>
+    <link rel="stylesheet" href="css/main.css?v=10.7.0">
+    <link rel="stylesheet" href="css/crt.css?v=10.7.0">
 </head>
 <body>
     <header class="terminal-header">
         <div class="terminal-top">
-            <button class="logo" onclick="switchTab('business', event)" aria-label="Park Control executive desk"><span class="brand-emblem" aria-hidden="true">◈</span><span>PREHISTORIC PARK <small>Control center <span class="terminal-version">v10.6.0</span></small></span></button>
+            <button class="logo" onclick="switchTab('business', event)" aria-label="Park Control executive desk"><span class="brand-emblem" aria-hidden="true">◈</span><span>PREHISTORIC PARK <small>Control center <span class="terminal-version">v10.7.0</span></small></span></button>
             <button class="notice-button" id="noticeToggle" onclick="toggleNotifications()" aria-expanded="false" aria-controls="noticeDrawer">Activity <span id="noticeCount">0</span></button>
             <div class="terminal-wallet" aria-label="Park currencies">
                 <div><span>Cash</span><strong id="walletCash">$25,000</strong></div>
@@ -60,7 +60,7 @@
     <main id="business" class="view-panel" aria-label="Executive desk">
         <div class="business-heading"><div><h1>Executive desk</h1><p>Park day <span id="businessDay">1</span> · <span id="businessStatus">Admissions open</span></p></div><button id="businessOpen" class="business-primary" onclick="businessAction('open')">Close admissions</button></div>
         <section class="executive-hero"><div class="executive-intro"><h2>Your island. Your legacy.</h2><p>Build a destination, care for extraordinary wildlife, and run the business that brings them together.</p><div class="business-links"><button class="business-primary" onclick="switchTab('parkMap')">Explore my island</button><button class="business-secondary" onclick="switchTab('parkView')">Live wildlife</button></div></div><figure><img id="executiveIslandArt" width="1672" height="941" alt="Original illustrated concept for a mature prehistoric island"><figcaption>Inspiration · mature park concept</figcaption></figure></section>
-        <section id="demoWelcome" class="business-card demo-welcome" hidden><div><h2>Welcome to the playable research demo</h2><p>Your funded research project includes a working starter district with 64 expandable parcels, connected visitor facilities, a 104-metre rainforest reserve, the eight-sided Jade Basin sanctuary with living Brachiosaurus residents, and a G1 showcase animal. Expand it, follow the guests or research your next genetic line.</p></div><div class="business-links"><button class="business-primary" onclick="switchTab('parkMap')">Build my park</button><button class="business-secondary" onclick="switchTab('genetics')">Genetic enterprise</button><button class="business-secondary" onclick="viewDemoShowcase()">View mutant specimen</button><button class="business-secondary" onclick="switchTab('islandVisits')">Visit example islands</button></div></section>
+        <section id="demoWelcome" class="business-card demo-welcome" hidden><div><h2>Welcome to the playable research demo</h2><p>Your funded research project includes a working starter district with 64 expandable parcels, connected visitor facilities, a 104-metre rainforest reserve, the expanded Jade Basin sanctuary with living Brachiosaurus residents, and a G1 showcase animal. Expand it, follow the guests or research your next genetic line.</p></div><div class="business-links"><button class="business-primary" onclick="switchTab('parkMap')">Build my park</button><button class="business-secondary" onclick="switchTab('genetics')">Genetic enterprise</button><button class="business-secondary" onclick="viewDemoShowcase()">View mutant specimen</button><button class="business-secondary" onclick="switchTab('islandVisits')">Visit example islands</button></div></section>
         <div class="business-metrics">
             <div><span>Available cash</span><strong id="businessCash">$25,000</strong></div>
             <div><span>Visitors today</span><strong id="businessGuests">0</strong></div>
@@ -125,7 +125,7 @@
                 <label for="reserveSite">Reserve site</label><select id="reserveSite" onchange="CanopyStudio.reserveSelection()"><option value="east">East reserve</option><option value="west">West reserve</option></select>
                 <button id="reserveDraw" class="business-secondary" onclick="CanopyStudio.startCustom()">Draw custom enclosure</button><strong id="reserveTitle"></strong><p id="reserveStatus" role="status"></p>
                 <div id="reserveBuild"><label for="reserveZone">Habitat</label><select id="reserveZone" onchange="CanopyStudio.refreshReserve()"><option value="0">Rainforest</option><option value="1">Reinforced predator</option><option value="2">Grassland</option></select><div id="reserveSizeRow"><label for="reserveSize">Size</label><select id="reserveSize" onchange="CanopyStudio.refreshReserve()"><option value="104">104 × 104 m</option><option value="132">132 × 132 m</option><option value="160">160 × 160 m</option></select></div><div id="reserveDraft" hidden><p>Click 3–10 corners on owned land. The final side closes automatically. Drag to pan or zoom for precision.</p><strong id="reserveVertexCount"></strong><label for="reserveName">Name</label><input id="reserveName" maxlength="32" placeholder="My sanctuary"><label for="reserveEdge">Viewing gallery</label><select id="reserveEdge" onchange="CanopyStudio.refreshReserve()"><option value="-1">Automatic gallery</option></select><div class="canopy-row"><button onclick="CanopyStudio.undoCustom()">Undo corner</button><button onclick="CanopyStudio.resetCustom()">Redraw</button></div><button onclick="CanopyStudio.cancel()">Cancel drawing</button></div><button id="reserveConstruct" class="business-primary" onclick="CanopyStudio.constructReserve()">Construct reserve</button></div>
-                <div id="reserveManage" hidden><p id="reserveSecurity"></p><button id="reserveRecovery" hidden onclick="switchTab('ops')">Open recovery operations</button><div class="canopy-row"><button onclick="CanopyStudio.focusReserve()">Reserve view</button><button onclick="CanopyStudio.reserveGallery()">Gallery view</button></div><label for="reserveTransfer">Transfer specimen</label><select id="reserveTransfer"></select><button id="reserveAssign" onclick="CanopyStudio.assignReserve()">Assign</button><label for="reserveResident">Residents</label><select id="reserveResident" onchange="CanopyStudio.refreshReserve()"></select><p id="reserveWelfare"></p><button id="reserveFocus" onclick="CanopyStudio.focusResident()">Focus resident</button><div id="reserveCare" class="canopy-row"><button id="reserveFeed" onclick="CanopyStudio.reserveCare('feed')">Feed</button><button id="reserveTreat" onclick="CanopyStudio.reserveCare('treat')">Vet care</button></div><button id="reserveRepair" onclick="CanopyStudio.reserveRepair()">Repair · $200</button><button id="reserveExpand" onclick="CanopyStudio.expandReserve()">Expand reserve</button></div>
+                <div id="reserveManage" hidden><p id="reserveSecurity"></p><button id="reserveRecovery" hidden onclick="switchTab('ops')">Open recovery operations</button><div class="canopy-row"><button onclick="CanopyStudio.focusReserve()">Reserve view</button><button onclick="CanopyStudio.reserveGallery()">Gallery view</button></div><label for="reserveTransfer">Transfer specimen</label><select id="reserveTransfer"></select><button id="reserveAssign" onclick="CanopyStudio.assignReserve()">Assign</button><label for="reserveResident">Residents</label><select id="reserveResident" onchange="CanopyStudio.refreshReserve()"></select><p id="reserveWelfare"></p><button id="reserveFocus" onclick="CanopyStudio.focusResident()">Track resident</button><button onclick="CanopyStudio.residentTelemetry()">Specimen telemetry</button><div id="reserveCare" class="canopy-row"><button id="reserveFeed" onclick="CanopyStudio.reserveCare('feed')">Feed</button><button id="reserveTreat" onclick="CanopyStudio.reserveCare('treat')">Vet care</button></div><button id="reserveRepair" onclick="CanopyStudio.reserveRepair()">Repair · $200</button><button id="reserveExpand" onclick="CanopyStudio.expandReserve()">Expand reserve</button></div>
               </details><div class="canopy-inspector-section" id="canopyInspect"><h2>Selection</h2><strong id="canopyInspectTitle"></strong><p id="canopyInspectInfo"></p><div class="canopy-row"><button id="canopyMove" onclick="CanopyStudio.moveSelected()">Move</button><button id="canopyStore" onclick="CanopyStudio.storeSelected()">Store</button></div><button id="canopyRemovePath" hidden onclick="CanopyStudio.removeCivil()">Remove promenade</button></div>
               <div class="canopy-inspector-section" id="canopyPlacement" hidden><h2 id="canopyPlaceTitle">Place improvement</h2><p id="canopyPlaceInfo"></p><div class="canopy-row"><label>X (m)<input id="canopyX" type="number" min="0" max="160" step=".25" onchange="CanopyStudio.coordinates()"></label><label>Z (m)<input id="canopyZ" type="number" min="0" max="160" step=".25" onchange="CanopyStudio.coordinates()"></label></div><div class="canopy-row canopy-turn"><button onclick="CanopyStudio.orient(-15)" aria-label="Rotate 15 degrees left">↶</button><strong id="canopyRotation">0°</strong><button onclick="CanopyStudio.orient(15)" aria-label="Rotate 15 degrees right">↷</button></div><p id="canopyValidation" role="status"></p><button class="business-primary" id="canopyCommit" onclick="CanopyStudio.commit()">Build</button><button class="business-secondary" onclick="CanopyStudio.cancel()">Cancel</button></div>
             </aside>
@@ -580,7 +580,7 @@
         <p id="opticFieldProgress">Capture link inactive</p>
     </div>
 
-                <small id="habitatRendererStatus" role="status" class="habitat-renderer-status">Camera standing by.</small>
+                <button id="opticActualReserve" class="business-primary" hidden onclick="actualReserveCamera()">Track in actual sanctuary</button><small id="habitatRendererStatus" role="status" class="habitat-renderer-status">Camera standing by.</small>
                 <div style="display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px;" id="feedSelectorButtons"></div>
             </div>
             <div class="card" style="padding: 15px; display: flex; flex-direction: column; gap: 12px;">
@@ -741,28 +741,28 @@
     <!-- SYSTEM LOG -->
     <div class="log-container">
         <small style="color: var(--neon-cyan);">SYSTEM EVENT LOG: <span id="parkDay" style="color:var(--neon-cyan);margin-left:10px;">Park day 1</span><span id="saveStatus" role="status" style="color:var(--neon-green);margin-left:10px;">Loading save…</span></small>
-        <details class="log-details"><summary>Technical event log</summary><div id="logOutput" class="log-box" role="log">[SYS_INIT] Terminal v10.6.0 online. Optic feeds dynamically sync with sector assignments.</div></details>
+        <details class="log-details"><summary>Technical event log</summary><div id="logOutput" class="log-box" role="log">[SYS_INIT] Terminal v10.7.0 online. Optic feeds dynamically sync with sector assignments.</div></details>
     </div>
 
-    <script src="js/business.js?v=10.6.0"></script>
-    <script src="js/genetic-enterprise.js?v=10.6.0"></script>
-    <script src="js/canopy-plan.js?v=10.6.0"></script>
-    <script src="js/park-development.js?v=10.6.0"></script>
-    <script src="js/park-state.js?v=10.6.0"></script>
-    <script src="js/biosphere.js?v=10.6.0"></script>
-    <script src="vendor/three.min.js?v=10.6.0"></script>
-    <script src="js/specimen-art.js?v=10.6.0"></script>
-    <script src="js/pbr-environment.js?v=10.6.0"></script>
-    <script src="js/behavior.js?v=10.6.0"></script>
-    <script src="js/containment.js?v=10.6.0"></script>
-    <script src="js/rig-catalog.js?v=10.6.0"></script>
-    <script src="js/refined-brachiosaurus.js?v=10.6.0"></script>
-    <script src="js/creature-rigs.js?v=10.6.0"></script>
-    <script src="js/habitat-3d.js?v=10.6.0"></script>
-    <script src="js/island-world.js?v=10.6.0"></script>
-    <script src="js/canopy-models.js?v=10.6.0"></script>
-    <script src="js/canopy-studio.js?v=10.6.0"></script>
-    <script src="js/core.js?v=10.6.0"></script>
+    <script src="js/business.js?v=10.7.0"></script>
+    <script src="js/genetic-enterprise.js?v=10.7.0"></script>
+    <script src="js/canopy-plan.js?v=10.7.0"></script>
+    <script src="js/park-development.js?v=10.7.0"></script>
+    <script src="js/park-state.js?v=10.7.0"></script>
+    <script src="js/biosphere.js?v=10.7.0"></script>
+    <script src="vendor/three.min.js?v=10.7.0"></script>
+    <script src="js/specimen-art.js?v=10.7.0"></script>
+    <script src="js/pbr-environment.js?v=10.7.0"></script>
+    <script src="js/behavior.js?v=10.7.0"></script>
+    <script src="js/containment.js?v=10.7.0"></script>
+    <script src="js/rig-catalog.js?v=10.7.0"></script>
+    <script src="js/refined-brachiosaurus.js?v=10.7.0"></script>
+    <script src="js/creature-rigs.js?v=10.7.0"></script>
+    <script src="js/habitat-3d.js?v=10.7.0"></script>
+    <script src="js/island-world.js?v=10.7.0"></script>
+    <script src="js/canopy-models.js?v=10.7.0"></script>
+    <script src="js/canopy-studio.js?v=10.7.0"></script>
+    <script src="js/core.js?v=10.7.0"></script>
 </body>
 </html>
 

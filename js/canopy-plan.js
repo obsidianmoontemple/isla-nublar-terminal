@@ -221,12 +221,58 @@ const ReservePolygons=(()=>{
  function gallery(p,i){const [a,b]=edges(p)[i]||[];if(!a)return null;const len=Math.hypot(b.x-a.x,b.z-a.z);if(len<14)return null;const u=[(b.x-a.x)/len,(b.z-a.z)/len],sign=Math.sign(area(p)),v=[u[1]*sign,-u[0]*sign];return {x:(a.x+b.x)/2+v[0]*5.5,z:(a.z+b.z)/2+v[1]*5.5,w:6,d:2,u,v};}
  return {edges,area,box,distance,inside,near,touches,corners,valid,core,gallery};
 })();
+// A derived, deterministic navigation lattice for each actual irregular fence.
+// All movement is still checked exactly against the polygon and swept bodies;
+// the lattice supplies waypoints only, never locations to teleport to.
+const EnclosureNavigation=(()=>{
+ const P=ReservePolygons,EPS=1e-7,STEP=3,margin=.4;
+ const length=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
+ const pointSegment=(p,a,b)=>{const dx=b.x-a.x,dz=b.z-a.z,t=Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.z-a.z)*dz)/(dx*dx+dz*dz||1)));return Math.hypot(p.x-a.x-t*dx,p.z-a.z-t*dz);};
+ const cross=(a,b,c)=>(b.x-a.x)*(c.z-a.z)-(b.z-a.z)*(c.x-a.x);
+ function segmentDistance(a,b,c,d){if(cross(a,b,c)*cross(a,b,d)<0&&cross(c,d,a)*cross(c,d,b)<0)return 0;return Math.min(pointSegment(a,c,d),pointSegment(b,c,d),pointSegment(c,a,b),pointSegment(d,a,b));}
+ function make(poly){
+   const edges=P.edges(poly),box=P.box(poly),cache=new Map();
+   const inside=p=>p.x>=box.minX&&p.x<=box.maxX&&p.z>=box.minZ&&p.z<=box.maxZ&&P.inside(poly,p);
+   function valid(p,r,solids=[]){return inside(p)&&edges.every(([a,b])=>pointSegment(p,a,b)+EPS>=r+margin)&&solids.every(o=>length(p,o)+EPS>=r+o.radius);}
+   function clear(a,b,r,solids=[]){return inside(a)&&inside(b)&&edges.every(([c,d])=>segmentDistance(a,b,c,d)+EPS>=r+margin)&&solids.every(o=>pointSegment(o,a,b)+EPS>=r+o.radius);}
+   function graph(radius,solids){
+     // Round the radius UP: a cached route is always conservative. Limit
+     // cache size and use logical coordinates, independent of display zoom.
+     const r=Math.ceil(radius*4)/4,key=r+'|'+solids.map(o=>[o.x,o.z,o.radius].join(',')).join(';');let g=cache.get(key);if(g){cache.delete(key);cache.set(key,g);return g;}
+     const nodes=[],grid=new Map();
+     for(let z=Math.ceil(box.minZ/STEP);z<=Math.floor(box.maxZ/STEP);z++)for(let x=Math.ceil(box.minX/STEP);x<=Math.floor(box.maxX/STEP);x++){const p={x:x*STEP,z:z*STEP,ix:x,iz:z,links:[]};if(valid(p,r,solids)){grid.set(x+','+z,nodes.length);nodes.push(p);}}
+     for(const p of nodes)for(const [dx,dz] of [[1,0],[0,1],[-1,0],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1]]){const n=grid.get((p.ix+dx)+','+(p.iz+dz));if(n!==undefined&&clear(p,nodes[n],r,solids))p.links.push(n);}
+     // Only roam in the component reachable from the original safe core.
+     // A tiny disconnected pocket or too-narrow passage is not a target.
+     let root=-1,best=Infinity;nodes.forEach((p,i)=>{const d=Math.hypot(p.x,p.z);if(d<best){best=d;root=i;}});
+     const reached=new Set(root<0?[]:[root]),queue=root<0?[]:[root];for(let i=0;i<queue.length;i++)for(const n of nodes[queue[i]].links)if(!reached.has(n)){reached.add(n);queue.push(n);}
+     g={nodes,reachable:queue,root,routes:new Map(),r};cache.set(key,g);if(cache.size>24)cache.delete(cache.keys().next().value);return g;
+   }
+   function nearest(p,r,solids=[]){if(valid(p,r,solids))return {x:p.x,z:p.z};const g=graph(r,solids);let best=null,d=Infinity;for(const i of g.reachable){const v=g.nodes[i],q=length(p,v);if(q<d){d=q;best=v;}}return best?{x:best.x,z:best.z}:{x:0,z:0};}
+   function goal(seed,r,solids=[]){const g=graph(r,solids);if(!g.reachable.length)return {x:0,z:0};const v=g.nodes[g.reachable[(seed>>>0)%g.reachable.length]];return {x:v.x,z:v.z};}
+   function visibleNode(g,p,r,solids){let best=-1,d=Infinity;for(const i of g.reachable){const v=g.nodes[i],q=length(p,v);if(q<d&&clear(p,v,r,solids)){best=i;d=q;}}return best;}
+   function waypoint(a,b,r,solids=[]){
+     if(clear(a,b,r,solids))return b;
+     const g=graph(r,solids),from=visibleNode(g,a,r,solids),to=visibleNode(g,b,r,solids);if(from<0||to<0)return a;
+     let parent=g.routes.get(to);
+     if(!parent){parent=new Int32Array(g.nodes.length).fill(-1);parent[to]=to;const q=[to];for(let i=0;i<q.length;i++)for(const n of g.nodes[q[i]].links)if(parent[n]<0){parent[n]=q[i];q.push(n);}g.routes.set(to,parent);if(g.routes.size>32)g.routes.delete(g.routes.keys().next().value);}
+     if(parent[from]<0)return a;
+     // Smooth by choosing the furthest visible point along the safe route.
+     let i=from,best=g.nodes[from];while(i!==to){const n=parent[i];if(n<0||n===i||!clear(a,g.nodes[n],r,solids))break;i=n;best=g.nodes[i];}
+     return {x:best.x,z:best.z};
+   }
+   return {inside,valid,clear,nearest,goal,waypoint,box};
+ }
+ return {make,segmentDistance};
+})();
 const CanopyReserves=(()=>{
  const sites=Object.freeze({east:{name:'East reserve',plots:[CanopyPlan.cell(158,38),CanopyPlan.cell(158,42)],x:CanopyPlan.SIZE-2,sign:1},west:{name:'West reserve',plots:[4,8],x:2,sign:-1}});
  const sizes=[104,132,160],prices=[8800,13200,18500],zones=[0,1,2];
  const box=(site)=>CanopyWorks.square(sites[site].x,40,4); // expanded to 12m below
  const P=ReservePolygons,layouts=new WeakMap();
  function layout(r){let l=layouts.get(r);if(!l){l={core:P.core(r.points),box:P.box(r.points),gallery:P.gallery(r.points,r.edge)};layouts.set(r,l);}return l;}
+ function navigation(r){if(!r?.points)return null;const l=layout(r);if(!l.navigation){const c=l.core,scale=(c.radius-4)/Ecology.radius(r.zone);l.navigation=EnclosureNavigation.make(r.points.map(p=>({x:(p.x-c.x)/scale,z:(p.z-c.z)/scale})));}return l.navigation;}
+ function find(s,zone,pad){return s?.canopy?.reserves?.find(r=>r.zone===zone&&r.pad===pad)||null;}
  function gallery(site){if(typeof site==='object'){if(site.points)return layout(site).gallery;site=site.site;}return {...box(site),d:6};}
  function label(r){return r.points?r.name:sites[r.site].name;}
  function routeId(r){return r.site==='east'?-1:r.site==='west'?-2:-2-Number(r.site.split('-')[1]);}
@@ -290,8 +336,8 @@ const CanopyReserves=(()=>{
    }
  }
  function residents(s,r){return typeof parkDevelopment!=='undefined'&&s===parkDevelopment?animals.filter(a=>a.zone===sectorList[r.zone]&&a.paddock===r.pad):[];}
- function occupied(s,r){return residents(s,r).filter(a=>!isEscaped(a));}
+ function occupied(s,r){if(r.points&&incident(r))return [];return residents(s,r).filter(a=>!isEscaped(a));}
  function incident(r){const a=typeof containmentState==='undefined'?null:containmentState?.incident;return a?.zone===r.zone&&[a.home,a.dest].includes(r.pad);}
  function worldPoint(r,p){const b=bounds(r),scale=((b.coreRadius??b.half)-4)/Ecology.radius(r.zone);return {x:b.x+p.x*scale,z:b.z+p.z*scale,scale};}
- return {checkCustom,addCustom,label,routeId,outline,contains,customBlocks,blocksVisitorPoint,sites,sizes,zones,gallery,galleries,bounds,cost,check,add,expand,blocks,restore,connectEast,residents,occupied,incident,worldPoint};
+ return {navigation,find,checkCustom,addCustom,label,routeId,outline,contains,customBlocks,blocksVisitorPoint,sites,sizes,zones,gallery,galleries,bounds,cost,check,add,expand,blocks,restore,connectEast,residents,occupied,incident,worldPoint};
 })();

@@ -1,6 +1,14 @@
-# Prehistoric Park Control — v10.6.0 Custom Sanctuaries
+# Prehistoric Park Control — v10.7.0 Living Territories
 
 Static browser park-management simulation. Open `index.html` through a static HTTP server or GitHub Pages; no build step or backend is required.
+
+## v10.7.0 — Living Territories (draft)
+- Custom terrestrial paddocks now use their actual fence geometry in the authoritative ecology engine. A derived, body-radius-aware connected navigation lattice supplies routes around concave corners; every accepted movement segment is independently checked against the full fence, solid obstacles and other moving specimens. Movement remains speed-limited; no visual-only wandering or projection across a notch. Narrow extensions are accessible only when the body clearance fits, and isolated pockets are not roam targets.
+- Fixed reserves and standard biome feeds retain their existing ecology. The custom habitat camera follows the real skeletal resident in the player's actual 3D park; use **Track resident** or **Track in actual sanctuary** from the individual live feed. Telemetry remains available and the illustrated fallback is explicitly labeled. Custom-reserve grass distribution now covers the full outline.
+- The existing separate recovery scenario retains its terrain and gate lanes. Involved custom reserves visibly pause their park view while recovery is active; their residents use the staged field layout. This is a scenario transition, not yet a seamless breach through player-built fences. The recovery rover now yields clear space during guided return instead of pinning large animals against a rock or perimeter.
+- Save schema 9 persists the same authoritative poses, including positions beyond the old disk, re-derives navigation from the imported enclosure (not the current park), and keeps v8 progress. The demo has 43 of 64 parcels owned and a ten-sided, concave Jade Basin with a new eastern extension. Standard play is unchanged.
+- Build `node tools/build-offline.cjs /path/to/Living-Territories-v10.7.0.html` (optional `--demo`). Run `node tests/living-territories.cjs` and prior regression suites. The new tests exercise 4,000 two-resident simulation ticks, exact swept clearance, body-size-dependent paths, save migration, complete field recovery and the tracking camera.
+- Scope: terrain remains flat within custom enclosures; grid-assisted routing conservatively excludes very narrow pockets; no owner-adjustable custom outline after build, marine/aerial enclosure design, seamless custom-geometry recovery, or online real-money systems. Existing procedural assets are original, not production photorealism.
 
 ## v10.6.0 — Custom Sanctuaries (draft)
 - Draw up to ten metre-snapped corners on the overhead Canopy plan. Simple convex or concave outlines close automatically, quote actual area and fence length, and may be named. Pick a viewing-gallery side or let the editor choose one. The entire footprint, including the gallery, must be owned, unoccupied and clear of public promenades. Up to six custom terrestrial reserves coexist with the two original deeds.

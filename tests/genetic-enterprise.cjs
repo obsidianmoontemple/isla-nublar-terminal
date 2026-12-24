@@ -140,8 +140,8 @@ test('both example islands have unique local art, inspectable landmarks and no e
     assert.equal(f.run('JSON.stringify(snapshotGame())'),before);
 });
 test('demo scenario grants starter resources, one live hybrid and normal progression; standard start remains unchanged',()=>{
-    const demo=fixture(new Map(),{DEMO_RESEARCH_SCENARIO:true});assert.equal(demo.run('amber'),600);assert.equal(demo.run('dna'),850);assert.equal(demo.run('labLevel'),1);assert.equal(demo.run('animals.length'),2);assert.equal(demo.run('getUnlockedDinos().length'),10);assert.equal(demo.run('speciesFor(51).genome.generation'),1);
+    const demo=fixture(new Map(),{DEMO_RESEARCH_SCENARIO:true});assert.equal(demo.run('amber'),600);assert.equal(demo.run('dna'),850);assert.equal(demo.run('labLevel'),1);assert.equal(demo.run('animals.length'),3);assert.equal(demo.run('getUnlockedDinos().length'),10);assert.equal(demo.run('speciesFor(51).genome.generation'),1);
     const normal=fixture();assert.equal(normal.run('amber'),250);assert.equal(normal.run('animals.length'),1);assert.equal(normal.run('getUnlockedDinos().length'),1);
-    demo.run('saveGame()');const restored=fixture(demo.storage,{DEMO_RESEARCH_SCENARIO:true});assert.equal(restored.run('animals.length'),2);assert.equal(restored.run('hybridTotal'),1);
+    demo.run('saveGame()');const restored=fixture(demo.storage,{DEMO_RESEARCH_SCENARIO:true});assert.equal(restored.run('animals.length'),3);assert.equal(restored.run('hybridTotal'),1);
 });
 console.log(passed+' genetic enterprise groups passed.');

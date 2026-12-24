@@ -16,9 +16,9 @@ test('real resident assignment, actual feed expenses, no duplicate animal, and s
  const f=fixture(new Map(),{DEMO_RESEARCH_SCENARIO:true}),r=f.run;
  assert.equal(r('animals[0].paddock'),'Paddock 5');assert.equal(r('CanopyReserves.occupied(parkDevelopment,parkDevelopment.canopy.reserves[0]).length'),1);
  assert.ok(r('CanopyGuests.analyse(parkDevelopment).reserveAccess.has("east")'));assert.ok(r('ParkDevelopment.stats(parkDevelopment).appeal')>0);
- const a=r('snapshotGame()');assert.equal(a.version,7);a.parkDevelopment.canopy.reserves[0].pad='Paddock 24';
+ const a=r('snapshotGame()');assert.equal(a.version,8);a.parkDevelopment.canopy.reserves[0].pad='Paddock 24';
  assert.throws(()=>r('validateGame('+JSON.stringify(a)+')'),/Reserve paddock missing/);
- r("let first=animals[0];moveAnimal(first,sectorList[0],paddocksBySector[sectorList[0]][0]);switchTab('parkMap')");f.ids.reserveTransfer.value='1';assert.ok(r('CanopyStudio.assignReserve()'));assert.equal(r('animals.length'),2);assert.equal(r('animals[0].paddock'),'Paddock 5');
+ r("let first=animals[0];moveAnimal(first,sectorList[0],paddocksBySector[sectorList[0]][0]);switchTab('parkMap')");f.ids.reserveTransfer.value='1';assert.ok(r('CanopyStudio.assignReserve()'));assert.equal(r('animals.length'),3);assert.equal(r('animals[0].paddock'),'Paddock 5');
  f.ids.reserveResident.value='1';r('animals[0].hunger=80');r("CanopyStudio.reserveCare('feed')");assert.equal(r('animals[0].hunger'),35);
  r("Containment.start(containmentState,ecologyRecord(animals[0]),paddocksBySector[sectorList[0]],parkSeconds,false);businessTick()");assert.equal(r('businessState.open'),false);assert.equal(r('CanopyReserves.occupied(parkDevelopment,parkDevelopment.canopy.reserves[0]).length'),0);assert.equal(r('CanopyStudio.reserveRepair()'),false);
 });

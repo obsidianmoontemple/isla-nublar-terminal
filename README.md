@@ -1,6 +1,14 @@
-# Prehistoric Park Control — v10.5.0 Expanding Frontier
+# Prehistoric Park Control — v10.6.0 Custom Sanctuaries
 
 Static browser park-management simulation. Open `index.html` through a static HTTP server or GitHub Pages; no build step or backend is required.
+
+## v10.6.0 — Custom Sanctuaries (draft)
+- Draw up to ten metre-snapped corners on the overhead Canopy plan. Simple convex or concave outlines close automatically, quote actual area and fence length, and may be named. Pick a viewing-gallery side or let the editor choose one. The entire footprint, including the gallery, must be owned, unoccupied and clear of public promenades. Up to six custom terrestrial reserves coexist with the two original deeds.
+- Each purchase adds a real habitat-compatible paddock; transfer or hatch actual specimens. Save schema 8 migrates v7 progress without adding demo assets, retains the previous storage key and revalidates fence and gallery geometry on import. Existing containment, collision and care systems remain authoritative.
+- Real polygon-shaped textured floor and continuous 3D posts/cables; separate rotated galleries, safe visitor route checks, live resident rigs, overhead outlines and previews. Movement uses the largest tested inscribed collision-safe circular core, so irregular outer extensions may be visible but not fully traversed by the residents. A conservative minimum width is required for each habitat.
+- The isolated demo includes 39 of 64 owned plots, five connected promenades, and the eight-sided Jade Basin with a living Brachiosaurus alongside the original reserve and G1 showcase. Standard play remains one starter parcel and one specimen.
+- Build with `node tools/build-offline.cjs /path/to/Custom-Sanctuaries-v10.6.0.html` (optional `--demo`). Run `node tests/custom-sanctuaries.cjs` and all prior regression suites, plus portable demo and standard builds.
+- Scope: fixed or irregular terrestrial fences only; custom outlines cannot yet be edited or enlarged after construction. Wildlife navigation is the existing circular simulation, not a polygon navmesh. Deep water, marine/aerial enclosures, more realistic production assets, online parks and secure commerce remain future milestones. Actual GPU acceptance and balance testing are required.
 
 ## v10.5.0 — Expanding Frontier (draft)
 - Quadruple the primary Canopy studio from 80 × 80 m to 160 × 160 m (2.56 hectares, 64 contiguous purchasable 20 m parcels). All eight district ownership ledgers now support 64 parcels each; only Canopy offers the fully interactive free-placement 3D experience. Other district ledgers remain abstract, and the original masterplan remains concept art.

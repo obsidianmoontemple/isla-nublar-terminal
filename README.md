@@ -1,6 +1,15 @@
-# Prehistoric Park Control — v10.3.0 Living District
+# Prehistoric Park Control — v10.4.0 Living Reserves
 
 Static browser park-management simulation. Open `index.html` through a static HTTP server or GitHub Pages; no build step or backend is required.
+
+## v10.4.0 — Living Reserves (draft)
+- Purchase two outward-facing wildlife reserve deeds from the Canopy construction inspector after acquiring their required adjacent visitor parcels. Three terrestrial habitats (rainforest, reinforced predator, open grassland) and three square sizes (104, 132, 160 m); expansion charges only the difference and preserves the paddock identity.
+- Construct an actual logical paddock in the existing habitat catalogue. Transfer compatible existing specimens, hatch into the new slot, feed and treat residents, and repair the actual perimeter. The same ecology engine, compatible assignment checks, occupancy, save data and containment state remain authoritative. Physical spacing is scaled outward from the shared, collision-checked ecology disk. No duplicate animals or independent animation simulation.
+- The built reserve has continuous perimeter geometry, a separate 6-person viewing gallery and standoff, textured ground, drinking and feeding sites, vegetation, and the actual skeleton-driven species models with individual genetics. Connect the gallery to the existing arrival promenade for visitor capacity and occupied-exhibit appeal. Original field recovery remains authoritative during an escape; real breaches close admissions, and the escaped animal is not duplicated in the district.
+- Reserve, gallery and resident focus views, contextual welfare and security actions, and an overhead plan that highlights the gallery. Full reserve remains in the 3D view; the existing 80 m overhead plan is the visitor district only.
+- New demo starts with six owned visitor plots, two promenades and a prebuilt 104 m east reserve containing the existing Brachiosaurus. Standard start remains unchanged. Save v6 retains earlier storage keys for migration; the reserve archive must reference valid existing paddocks.
+- Run `node tests/living-reserves.cjs`, `node tests/living-district.cjs`, `node tests/regression.cjs`, and the existing feature and portable suites. For portable review, `node tools/build-offline.cjs /path/to/Living-Reserves-v10.4.0.html` (add `--demo` for isolated demo).
+- Scope: this first integration supports two terrestrial sites, not full freeform island-wide paddock building, deep marine reserves, editable interiors, networked parks or secure purchases. The field scene is still separate during recovery, and original procedural art is not production photorealism. Live GPU acceptance and commercial balance remain required.
 
 ## v10.3.0 — Living District (review build)
 - Draw a quadratic curved promenade using three points, preview the price, and explicitly confirm construction. The 2.8 m walkway uses paid, saved geometry with ownership, obstruction and duplicate checks. Existing paving and plazas also participate in the navigation network; path removal does not refund cash.

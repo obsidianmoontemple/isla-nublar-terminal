@@ -1,5 +1,6 @@
 // Shared game-state, UI synchronization and versioned local save support.
-const SAVE_KEY = 'isla-terminal-v94-save';
+const SAVE_KEY = 'isla-terminal-v102-save';
+const VERSION_3_SAVE_KEY = 'isla-terminal-v94-save';
 const PREVIOUS_SAVE_KEY = 'isla-terminal-v90-save';
 const LEGACY_SAVE_KEY = 'isla-terminal-v88-save';
 const TRAITS = ['Standard DNA', 'Amphibian Regeneration Matrix', 'Cuttlefish Camouflage', 'Viper Toxic Gland', 'Avian Growth Accelerator', 'Bioluminescent Chromatophores'];
@@ -160,7 +161,7 @@ function snapshotGame() {
     const specimens = dinoDatabase.map(d => ({id: d.id, zone: d.zone, paddock: d.paddock, trait: d.trait,
         mood: d.baseMood === MOODS.feed.baseMood ? 'feed' : d.baseMood === MOODS.agitate.baseMood ? 'agitate' : 'default',
         ...(d.hybrid ? {baseId: d.baseId, donor1: d.donor1, donor2: d.donor2,...(d.lineage?{lineage:d.lineage}: {})} : {})}));
-    return {version: 3, amber, dna, labLevel, drillLevel, splicedTotal, zoneVoltages: [...zoneVoltages],
+    return {version: 4, amber, dna, labLevel, drillLevel, splicedTotal, zoneVoltages: [...zoneVoltages],
         paddockCounts: sectorList.map(zone => paddocksBySector[zone].length),
         shards: baseSpecies.map(d => genomeVault[d.name].count), specimens, animals: animals.map(a=>({...a})), eggs: eggs.map(e=>({...e})), nextAnimalId,nextEggId,parkSeconds,ecology:{settings:ecologySettings||Ecology.settings(null),state:Ecology.exportState(ecologyEngine)},containment:Containment.exportState(containmentState),business:JSON.parse(JSON.stringify(businessState||Business.create(parkSeconds,containmentState))),geneticsMarket:JSON.parse(JSON.stringify(geneticsMarket)),parkDevelopment:JSON.parse(JSON.stringify(parkDevelopment))};
 }
@@ -217,7 +218,7 @@ function validateCatalog(data) {
 }
 // v8.8 migration preserves every previously unlocked species as an adult animal.
 function validateGame(data) {
-    if(!data || ![1,2,3].includes(data.version))throw Error('Unsupported saved game version.');
+    if(!data || ![1,2,3,4].includes(data.version))throw Error('Unsupported saved game version.');
     const result=validateCatalog(data);
     const {restored,pads}=result;
     const unlocked=id=>restored.some(s=>s.id===id&&(s.hybrid||result.data.shards[baseSpecies.findIndex(b=>b.id===id)]===s.requiredShards));
@@ -256,9 +257,10 @@ function validateGame(data) {
     const security=Containment.restore(data.containment,baseEcologyRecords(individuals,lookup),securityPads(pads),data.parkSeconds,id=>Boolean(lookup(id)),data.nextAnimalId);
     const business=Business.restore(data.business,data.parkSeconds,security);
     const market=GeneticEnterprise.restoreMarket(data.geneticsMarket,Math.floor(data.parkSeconds/DAY_SECONDS),individuals,lookup,data.nextAnimalId);
+    if(data.version===4&&(!data.parkDevelopment||!data.parkDevelopment.canopy))throw Error('Invalid Canopy construction archive.');
     const development=ParkDevelopment.restore(data.parkDevelopment);
     const options=Ecology.settings(data.ecology?.settings),engine=Ecology.restore(data.ecology?.state,ecologyRecords(individuals,lookup,security),data.parkSeconds);
-    return {...result,options,engine,security,business,market,development,individuals,pending,nextIndividualId:data.nextAnimalId,nextIncubatorId:data.nextEggId,parkTime:data.parkSeconds,migrated:data.version<3};
+    return {...result,options,engine,security,business,market,development,individuals,pending,nextIndividualId:data.nextAnimalId,nextIncubatorId:data.nextEggId,parkTime:data.parkSeconds,migrated:data.version<4};
 }
 function applyValidatedGame({data,pads,restored,individuals,pending,nextIndividualId,nextIncubatorId,parkTime,options,engine,security,business,market,development}) {
     containmentState=security||Containment.create();
@@ -306,7 +308,7 @@ function saveGame() {
 }
 function loadGame() {
     try {
-        const raw = localStorage.getItem(SAVE_KEY) || localStorage.getItem(PREVIOUS_SAVE_KEY) || localStorage.getItem(LEGACY_SAVE_KEY);
+        const raw = localStorage.getItem(SAVE_KEY) || localStorage.getItem(VERSION_3_SAVE_KEY) || localStorage.getItem(PREVIOUS_SAVE_KEY) || localStorage.getItem(LEGACY_SAVE_KEY);
         if (!raw) { text('saveStatus', 'New game — not saved yet'); return false; }
         const validated=validateGame(JSON.parse(raw));
         applyValidatedGame(validated);
@@ -321,7 +323,7 @@ function loadGame() {
 function exportGame() {
     const blob = new Blob([JSON.stringify(snapshotGame(), null, 2)], {type:'application/json'});
     const url = URL.createObjectURL(blob);
-    const a = document.createElement('a'); a.href = url; a.download = 'isla-terminal-v9.8-save.json';
+    const a = document.createElement('a'); a.href = url; a.download = 'prehistoric-park-v10.2-save.json';
     a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
     logMessage('Save backup exported.');
 }

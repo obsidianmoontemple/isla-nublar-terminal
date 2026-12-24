@@ -2,15 +2,8 @@
 // The board is an editable planning view, not a stitched live 3D island.
 const ParkDevelopment=(()=>{
     const width=4,tiles=16,entry=5;
-    const catalog=Object.freeze({
-        trail:{name:'Stone pathway',cost:80,appeal:1,capacity:0,upkeep:1,icon:'▧'},
-        garden:{name:'Botanical garden',cost:200,appeal:3,capacity:0,upkeep:3,icon:'🌿'},
-        fossil:{name:'Fossil monument',cost:350,appeal:5,capacity:0,upkeep:2,icon:'🦴'},
-        fountain:{name:'Water garden',cost:650,appeal:7,capacity:0,upkeep:5,icon:'💧'},
-        lodge:{name:'Viewing lodge',cost:1250,appeal:8,capacity:6,upkeep:12,icon:'🏛'},
-        conservatory:{name:'Glass conservatory',cost:2200,appeal:12,capacity:8,upkeep:18,icon:'🌴'}
-    });
-    const create=()=>({districts:Array.from({length:8},(_,z)=>Array.from({length:tiles},(_,i)=>z===0&&i===entry?'':null)),inventory:Object.fromEntries(Object.keys(catalog).map(k=>[k,k==='trail'?2:k==='garden'?1:0])),finds:0});
+    const catalog=CanopyPlan.catalog;
+    const create=()=>({districts:Array.from({length:8},(_,z)=>Array.from({length:tiles},(_,i)=>z===0&&i===entry?'':null)),inventory:Object.fromEntries(Object.keys(catalog).map(k=>[k,k==='trail'?2:k==='garden'?1:0])),finds:0,canopy:CanopyPlan.newState()});
     const valid=(z,i)=>Number.isInteger(z)&&z>=0&&z<8&&Number.isInteger(i)&&i>=0&&i<tiles;
     const neighbors=i=>[i%width>0?i-1:-1,i%width<width-1?i+1:-1,i>=width?i-width:-1,i<tiles-width?i+width:-1].filter(i=>i>=0);
     const owned=(s,z)=>s.districts[z].filter(x=>x!==null).length;
@@ -18,11 +11,12 @@ const ParkDevelopment=(()=>{
     const landCost=(s,z)=>1800+owned(s,z)*360+z*90;
     function acquire(s,z,i){if(!canBuy(s,z,i))return false;s.districts[z][i]='';return true;}
     function addItem(s,k){if(!Object.hasOwn(catalog,k)||s.inventory[k]>=128)return false;s.inventory[k]++;return true;}
-    function place(s,z,i,k){if(!valid(z,i)||!Object.hasOwn(catalog,k)||s.districts[z][i]!==''||s.inventory[k]<=0)return false;s.inventory[k]--;s.districts[z][i]=k;return true;}
-    function remove(s,z,i){if(!valid(z,i))return false;const k=s.districts[z][i];if(!Object.hasOwn(catalog,k)||!addItem(s,k))return false;s.districts[z][i]='';return true;}
+    function place(s,z,i,k){if(!valid(z,i)||!CanopyPlan.legacy.includes(k)||s.districts[z][i]!==''||s.inventory[k]<=0)return false;if(z===0){const p=CanopyPlan.center(i);return Boolean(CanopyPlan.add(s,k,p.x,p.z,0));}s.inventory[k]--;s.districts[z][i]=k;return true;}
+    function remove(s,z,i){if(!valid(z,i))return false;if(z===0){const p=CanopyPlan.center(i),item=CanopyPlan.pointAt(s,p.x,p.z);if(item)return CanopyPlan.store(s,item.id);}const k=s.districts[z][i];if(!Object.hasOwn(catalog,k)||!addItem(s,k))return false;s.districts[z][i]='';return true;}
     function stats(s){
         let land=0,built=0,appeal=0,capacity=0,upkeep=0;
         for(const district of s.districts)for(const k of district){if(k!==null)land++;if(Object.hasOwn(catalog,k)){built++;appeal+=catalog[k].appeal;capacity+=catalog[k].capacity;upkeep+=catalog[k].upkeep;}}
+        for(const p of s.canopy.items){const o=catalog[p.key];built++;appeal+=o.appeal;capacity+=o.capacity;upkeep+=o.upkeep;}
         return {land,built,appeal:Math.min(appeal,120),capacity:Math.min(capacity,120),upkeep};
     }
     function discover(s,rare,rng=Math.random){if(!rare||rng()>=.12||!addItem(s,'fossil'))return false;s.finds=Math.min(1000000000,s.finds+1);return true;}
@@ -30,24 +24,24 @@ const ParkDevelopment=(()=>{
         if(v==null)return create();const invalid=()=>{throw Error('Invalid park development archive.');};
         if(!v||!Array.isArray(v.districts)||v.districts.length!==8||!v.inventory||!Number.isSafeInteger(v.finds)||v.finds<0||v.finds>1000000000)invalid();
         const districts=v.districts.map((d,z)=>{
-            if(!Array.isArray(d)||d.length!==tiles||d.some(k=>k!==null&&k!==''&&!Object.hasOwn(catalog,k)))invalid();
+            if(!Array.isArray(d)||d.length!==tiles||d.some(k=>k!==null&&k!==''&&!CanopyPlan.legacy.includes(k)))invalid();
             const all=d.map((k,i)=>k!==null?i:-1).filter(i=>i>=0);
             if(!all.length){if(z===0)invalid();return d.slice();}
             if(d[entry]===null)invalid();
             const seen=new Set([entry]),queue=[entry];while(queue.length){for(const n of neighbors(queue.shift()))if(d[n]!==null&&!seen.has(n)){seen.add(n);queue.push(n);}}
             if(seen.size!==all.length)invalid();return d.slice();
         });
-        const inventory={};for(const k of Object.keys(catalog)){if(!Number.isSafeInteger(v.inventory[k])||v.inventory[k]<0||v.inventory[k]>128)invalid();inventory[k]=v.inventory[k];}
-        return {districts,inventory,finds:v.finds};
+        const inventory={};for(const k of Object.keys(catalog)){const n=v.inventory[k]??(!CanopyPlan.legacy.includes(k)&&v.canopy==null?0:undefined);if(!Number.isSafeInteger(n)||n<0||n>128)invalid();inventory[k]=n;}
+        const state={districts,inventory,finds:v.finds};CanopyPlan.restore(state,v.canopy);return state;
     }
     return {catalog,create,restore,canBuy,landCost,acquire,addItem,place,remove,stats,discover,owned,tiles,entry};
 })();
-let parkDevelopment=ParkDevelopment.create(),developmentZone=0,developmentTile=5,parkMapMode='build';
+let parkDevelopment=ParkDevelopment.create(),developmentZone=1,developmentTile=5,parkMapMode='build';
 function developmentMode(mode){
-    if(!['build','masterplan'].includes(mode))return;parkMapMode=mode;
-    byId('parkBuildView').hidden=mode!=='build';byId('parkConceptView').hidden=mode!=='masterplan';
-    for(const k of ['build','masterplan']){const b=byId('mapMode_'+k);b.classList.toggle('active',mode===k);b.setAttribute('aria-pressed',String(mode===k));}
-    if(mode==='build'){refreshDevelopment();IslandWorld.open();}else {IslandWorld.close();refreshParkMap();}
+    if(!['build','districts','masterplan'].includes(mode))return;parkMapMode=mode;
+    byId('canopyStudio').hidden=mode!=='build';byId('parkBuildView').hidden=mode!=='districts';byId('parkConceptView').hidden=mode!=='masterplan';
+    for(const k of ['build','districts','masterplan']){const b=byId('mapMode_'+k);b.classList.toggle('active',mode===k);b.setAttribute('aria-pressed',String(mode===k));}
+    IslandWorld.close();if(mode==='build'){CanopyStudio.open();}else {CanopyStudio.close();if(mode==='districts')refreshDevelopment();else refreshParkMap();}
 }
 function developmentSelectZone(){
     const z=Number(byId('developmentZone').value);if(Number.isInteger(z)&&z>=0&&z<8){developmentZone=z;developmentTile=ParkDevelopment.entry;refreshDevelopment();}
@@ -55,9 +49,9 @@ function developmentSelectZone(){
 function developmentSelectTile(i){if(!Number.isInteger(i)||i<0||i>=ParkDevelopment.tiles)return;developmentTile=i;refreshDevelopment();}
 function refreshDevelopment(){
     if(!byId('developmentTiles'))return;
-    businessOptions('developmentZone',sectorList.map((z,i)=>[String(i),z]));
+    businessOptions('developmentZone',sectorList.map((z,i)=>[String(i),z]).slice(1));
     byId('developmentZone').value=String(developmentZone);
-    businessOptions('developmentItem',Object.entries(ParkDevelopment.catalog).map(([k,o])=>[k,o.name+' · '+Business.money(o.cost)+' · '+parkDevelopment.inventory[k]+' in inventory']));
+    businessOptions('developmentItem',Object.entries(ParkDevelopment.catalog).filter(([k])=>CanopyPlan.legacy.includes(k)).map(([k,o])=>[k,o.name+' · '+Business.money(o.cost)+' · '+parkDevelopment.inventory[k]+' in inventory']));
     const tiles=byId('developmentTiles');tiles.innerHTML='';
     const district=parkDevelopment.districts[developmentZone],n=ParkDevelopment.owned(parkDevelopment,developmentZone),stats=ParkDevelopment.stats(parkDevelopment);
     district.forEach((v,i)=>{
@@ -68,7 +62,7 @@ function refreshDevelopment(){
         b.appendChild(name);b.appendChild(sub);b.onclick=()=>developmentSelectTile(i);tiles.appendChild(b);
     });
     text('developmentSummary',stats.land+' owned parcels · '+stats.built+' improvements · '+stats.appeal+' appeal · '+stats.capacity+' extra visitor capacity');
-    text('developmentDistrict',n+' / '+ParkDevelopment.tiles+' visitor parcels owned');developmentPreview();IslandWorld.update();
+    text('developmentDistrict',n+' / '+ParkDevelopment.tiles+' visitor parcels owned');developmentPreview();
 }
 function developmentPreview(){
     const v=parkDevelopment.districts[developmentZone][developmentTile],k=byId('developmentItem').value,item=ParkDevelopment.catalog[k],cost=ParkDevelopment.landCost(parkDevelopment,developmentZone),canBuy=ParkDevelopment.canBuy(parkDevelopment,developmentZone,developmentTile);

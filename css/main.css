@@ -378,3 +378,43 @@ body::before,body::after{display:none!important}
 
 #parkMap>div,#business>.business-heading,#business>.business-metrics,#business>.business-notice,#business>.demo-welcome{flex-shrink:0}
 .island-toolbar select:disabled{opacity:.55;cursor:not-allowed}
+
+/* v10.2 Canopy Studio — park construction, not a terminal tile grid. */
+#canopyStudio {width:100%;flex-shrink:0;color:#dbe8de;max-width:1600px;margin:auto;}
+#canopyStudio [hidden],#parkBuildView [hidden]{display:none!important}
+.canopy-header,.canopy-catalog-heading{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin:12px 0}
+.canopy-header h1{font-size:clamp(1.45rem,2.7vw,2.12rem);letter-spacing:-.025em;color:#f2e9d3;margin:0;font-family:system-ui,sans-serif}
+.canopy-header p,.canopy-status{color:#a9c4b2;margin:5px 0;font-size:.84rem}
+.canopy-top-actions{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.canopy-workspace{display:grid;grid-template-columns:minmax(0,1fr) minmax(235px,280px);gap:13px}
+.canopy-scene,.canopy-inspector,.canopy-catalog-wrap{background:#172b24;border:1px solid #486455;border-radius:12px;min-width:0;overflow:hidden}
+.canopy-tools{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:10px;flex-wrap:wrap;background:#20392f}
+.canopy-tools>div{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+#canopyStudio button,#canopyStudio select,#canopyStudio input{font-family:system-ui,sans-serif;font-size:.84rem;border-radius:5px;letter-spacing:normal;text-transform:none}
+.canopy-tools select,.canopy-inspector select,.canopy-inspector input{padding:6px;background:#101e18;color:#e6e5d3;border:1px solid #53725d}
+.canopy-tools button,.canopy-row button,.canopy-categories button{background:#253e33;color:#e3eddc;border:1px solid #5c7564;padding:7px 11px}
+.canopy-tools button:hover,.canopy-row button:hover,.canopy-categories button:hover{background:#41654f}
+.canopy-stage{position:relative;aspect-ratio:16/9;min-height:330px;background:#698472;overflow:hidden}
+.canopy-stage canvas{display:block;width:100%;height:100%;position:absolute;inset:0;touch-action:none}
+.canopy-status{padding:1px 12px 8px}
+.canopy-inspector{padding:12px;display:flex;flex-direction:column;gap:13px}
+.canopy-inspector-section{display:grid;gap:8px;align-content:start;border-bottom:1px solid #425d4b;padding-bottom:12px}
+.canopy-inspector-section:last-child{border:0;padding-bottom:0}
+.canopy-inspector h2,.canopy-catalog-heading h2{margin:0;color:#f0e7d2;font-size:1.03rem;font-family:system-ui,sans-serif}
+.canopy-inspector p{margin:0;color:#c6d2c7;line-height:1.45;font-size:.84rem;}
+.canopy-row{display:flex;gap:8px;align-items:center;justify-content:space-between}
+.canopy-row>label{flex:1;min-width:0;font-size:.76rem}
+.canopy-row input{width:100%;box-sizing:border-box}
+.canopy-inspector button:disabled,.canopy-catalog button:disabled{opacity:.5;cursor:not-allowed}
+#canopyValidation{color:#f5ad96;font-weight:600}#canopyValidation[data-valid="true"]{color:#a8e5b8}
+.canopy-catalog-wrap{margin-top:13px;padding:12px}
+.canopy-catalog-heading{margin:0 0 12px}
+.canopy-categories{display:flex;gap:5px;flex-wrap:wrap}
+.canopy-categories button[aria-pressed=true],.canopy-product[aria-pressed=true]{border-color:#ddc891;background:#365543;color:#fff1cc}
+.canopy-catalog{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:9px;max-height:355px;overflow:auto;padding:2px}
+.canopy-product{border:1px solid #486455;background:#20352c;color:#e7eee0;padding:0 0 9px;overflow:hidden;text-align:left;display:flex;flex-direction:column;gap:4px;min-height:136px}
+.canopy-product:not(:disabled):hover{border-color:#d2bd87;background:#345240}
+.canopy-thumbnail{width:100%;aspect-ratio:4/3;background-size:600% 400%;background-repeat:no-repeat;background-color:#778875;display:block}
+.canopy-product strong,.canopy-product small{padding:0 8px;line-height:1.25}
+.canopy-product strong{font-size:.83rem;white-space:normal}.canopy-product small{font-size:.73rem;color:#b5c8b8}
+@media(max-width:800px){.canopy-workspace{grid-template-columns:1fr}.canopy-stage{min-height:260px}.canopy-inspector{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr))}.canopy-catalog{grid-template-columns:repeat(auto-fill,minmax(120px,1fr))}}

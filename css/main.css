@@ -424,3 +424,6 @@ body::before,body::after{display:none!important}
 
 /* Wildlife reserve inspector: one compact contextual section. */
 .reserve-panel summary{font-weight:700;cursor:pointer;color:#dcdfc9;padding:2px 0 10px}.reserve-panel label{display:block;font-size:.78rem;margin-top:9px}.reserve-panel select,.reserve-panel button{width:100%;margin:4px 0}.reserve-panel .canopy-row button{width:auto;flex:1}.reserve-panel strong{display:block;margin-top:8px}.reserve-panel [hidden]{display:none!important}
+
+/* Expanded 8×8 districts, with short parcel labels and compact status. */
+.development-tiles{grid-template-columns:repeat(8,minmax(45px,1fr));gap:4px;overflow-x:auto}.development-tiles .land-tile{min-height:48px;padding:5px 2px;font-size:.75rem}.development-tiles .land-tile small{font-size:.64rem;line-height:1.15}.canopy-inspector #canopyPlotPicker{width:100%;max-width:100%}

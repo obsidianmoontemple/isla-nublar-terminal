@@ -117,7 +117,7 @@ test('park map displays live district counts and the natural watering areas stay
 });
 test('development starts small, enforces adjacent expansion, spends actual cash, places and restores decor',()=>{
     const f=fixture();f.run("switchTab('parkMap');developmentMode('districts')");
-    assert.equal(f.run('ParkDevelopment.stats(parkDevelopment).land'),1);assert.equal(f.ids.developmentTiles.children.length,16);
+    assert.equal(f.run('ParkDevelopment.stats(parkDevelopment).land'),1);assert.equal(f.ids.developmentTiles.children.length,64);
     const cash=f.run('businessState.cash');
     f.run('developmentSelectTile(15)');assert.equal(f.run("developmentAction('land')"),false);
     f.run('developmentSelectTile(5)');assert.equal(f.run("developmentAction('land')"),true);

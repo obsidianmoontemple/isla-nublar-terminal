@@ -1,11 +1,11 @@
 // Player-owned development parcels. Existing animal reserves remain operational.
 // The board is an editable planning view, not a stitched live 3D island.
 const ParkDevelopment=(()=>{
-    const width=4,tiles=16,entry=5;
+    const width=CanopyPlan.WIDTH,tiles=CanopyPlan.TILES,entry=5;
     const catalog=CanopyPlan.catalog;
     const create=()=>({districts:Array.from({length:8},(_,z)=>Array.from({length:tiles},(_,i)=>z===0&&i===entry?'':null)),inventory:Object.fromEntries(Object.keys(catalog).map(k=>[k,k==='trail'?2:k==='garden'?1:0])),finds:0,canopy:CanopyPlan.newState()});
     const valid=(z,i)=>Number.isInteger(z)&&z>=0&&z<8&&Number.isInteger(i)&&i>=0&&i<tiles;
-    const neighbors=i=>[i%width>0?i-1:-1,i%width<width-1?i+1:-1,i>=width?i-width:-1,i<tiles-width?i+width:-1].filter(i=>i>=0);
+    const neighbors=i=>{const {col,row}=CanopyPlan.grid(i);return [[col-1,row],[col+1,row],[col,row-1],[col,row+1]].filter(([x,z])=>x>=0&&x<width&&z>=0&&z<width).map(([x,z])=>CanopyPlan.index(x,z));};
     const owned=(s,z)=>s.districts[z].filter(x=>x!==null).length;
     const canBuy=(s,z,i)=>valid(z,i)&&s.districts[z][i]===null&&(owned(s,z)===0?i===entry:neighbors(i).some(n=>s.districts[z][n]!==null));
     const landCost=(s,z)=>1800+owned(s,z)*360+z*90;
@@ -27,15 +27,15 @@ const ParkDevelopment=(()=>{
         if(v==null)return create();const invalid=()=>{throw Error('Invalid park development archive.');};
         if(!v||!Array.isArray(v.districts)||v.districts.length!==8||!v.inventory||!Number.isSafeInteger(v.finds)||v.finds<0||v.finds>1000000000)invalid();
         const districts=v.districts.map((d,z)=>{
-            if(!Array.isArray(d)||d.length!==tiles||d.some(k=>k!==null&&k!==''&&!CanopyPlan.legacy.includes(k)))invalid();
+            if(!Array.isArray(d)||![16,tiles].includes(d.length)||d.some(k=>k!==null&&k!==''&&!CanopyPlan.legacy.includes(k)))invalid();
             const all=d.map((k,i)=>k!==null?i:-1).filter(i=>i>=0);
-            if(!all.length){if(z===0)invalid();return d.slice();}
+            if(!all.length){if(z===0)invalid();return [...d,...Array(tiles-d.length).fill(null)];}
             if(d[entry]===null)invalid();
-            const seen=new Set([entry]),queue=[entry];while(queue.length){for(const n of neighbors(queue.shift()))if(d[n]!==null&&!seen.has(n)){seen.add(n);queue.push(n);}}
-            if(seen.size!==all.length)invalid();return d.slice();
+            const seen=new Set([entry]),queue=[entry];while(queue.length){for(const n of neighbors(queue.shift()))if(n<d.length&&d[n]!==null&&!seen.has(n)){seen.add(n);queue.push(n);}}
+            if(seen.size!==all.length)invalid();return [...d,...Array(tiles-d.length).fill(null)];
         });
         const inventory={};for(const k of Object.keys(catalog)){const n=v.inventory[k]??(!CanopyPlan.legacy.includes(k)&&v.canopy==null?0:undefined);if(!Number.isSafeInteger(n)||n<0||n>128)invalid();inventory[k]=n;}
-        const state={districts,inventory,finds:v.finds};CanopyPlan.restore(state,v.canopy);return state;
+        const state={districts,inventory,finds:v.finds};CanopyPlan.restore(state,v.canopy,v.districts[0].length===16);return state;
     }
     return {catalog,create,restore,canBuy,landCost,acquire,addItem,place,remove,stats,discover,owned,tiles,entry};
 })();
@@ -57,11 +57,11 @@ function refreshDevelopment(){
     businessOptions('developmentItem',Object.entries(ParkDevelopment.catalog).filter(([k])=>CanopyPlan.legacy.includes(k)).map(([k,o])=>[k,o.name+' · '+Business.money(o.cost)+' · '+parkDevelopment.inventory[k]+' in inventory']));
     const tiles=byId('developmentTiles');tiles.innerHTML='';
     const district=parkDevelopment.districts[developmentZone],n=ParkDevelopment.owned(parkDevelopment,developmentZone),stats=ParkDevelopment.stats(parkDevelopment);
-    district.forEach((v,i)=>{
+    CanopyPlan.ordered.forEach(i=>{const v=district[i];
         const b=document.createElement('button');b.className='land-tile';b.dataset.state=v===null?(ParkDevelopment.canBuy(parkDevelopment,developmentZone,i)?'available':'locked'):v===''?'owned':'built';b.classList.toggle('selected',i===developmentTile);b.setAttribute('aria-pressed',String(i===developmentTile));
         const name=document.createElement('strong'),sub=document.createElement('small');
-        name.textContent=Object.hasOwn(ParkDevelopment.catalog,v)?ParkDevelopment.catalog[v].icon+' '+ParkDevelopment.catalog[v].name:v===''?'Open land':b.dataset.state==='available'?'Expand land':'Undeveloped';
-        sub.textContent='Parcel '+(i+1)+(v===null?(b.dataset.state==='available'?' · '+Business.money(ParkDevelopment.landCost(parkDevelopment,developmentZone)):' · adjacent land required'):' · owned');
+        name.textContent=CanopyPlan.label(i);
+        sub.textContent=Object.hasOwn(ParkDevelopment.catalog,v)?ParkDevelopment.catalog[v].name:v===''?'Owned':b.dataset.state==='available'?'Available':'Locked';
         b.appendChild(name);b.appendChild(sub);b.onclick=()=>developmentSelectTile(i);tiles.appendChild(b);
     });
     text('developmentSummary',stats.land+' owned parcels · '+stats.built+' improvements · '+stats.appeal+' appeal · '+stats.capacity+' extra visitor capacity');
@@ -69,7 +69,7 @@ function refreshDevelopment(){
 }
 function developmentPreview(){
     const v=parkDevelopment.districts[developmentZone][developmentTile],k=byId('developmentItem').value,item=ParkDevelopment.catalog[k],cost=ParkDevelopment.landCost(parkDevelopment,developmentZone),canBuy=ParkDevelopment.canBuy(parkDevelopment,developmentZone,developmentTile);
-    text('developmentSelected','Parcel '+(developmentTile+1)+' · '+(v===null?'Unowned':v===''?'Open owned land':ParkDevelopment.catalog[v].name));
+    text('developmentSelected','Parcel '+CanopyPlan.label(developmentTile)+' · '+(v===null?'Unowned':v===''?'Open owned land':ParkDevelopment.catalog[v].name));
     text('developmentItemInfo',item?item.name+' · '+parkDevelopment.inventory[k]+' available · +'+item.appeal+' appeal'+(item.capacity?' · +'+item.capacity+' visitor capacity':'')+' · '+Business.money(item.upkeep)+' daily upkeep':'Select an item');
     text('developmentBuyLand','Acquire land · '+Business.money(cost));byId('developmentBuyLand').disabled=!canBuy||businessState.cash<cost;
     text('developmentBuyItem',item?'Buy item · '+Business.money(item.cost):'Buy item');byId('developmentBuyItem').disabled=!item||parkDevelopment.inventory[k]>=128||businessState.cash<item.cost;

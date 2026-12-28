@@ -79,8 +79,95 @@ function cohabitRisk(a) {
     const alone=isHerdSpecies(s)&&!neighbors.some(b=>b.speciesId===a.speciesId);
     return {mixed,territorial,alone};
 }
+// Managed breeding reserves one incubation slot and one habitat slot.
+// Pedigrees remain bounded and independent of sold/deceased ancestors.
+const Breeding=(()=>{
+    const duration=8,window=180,cooldown=240,cost=250;
+    const unique=ids=>[...new Set(ids)].sort((a,b)=>a-b);
+    const initial=id=>({sex:id%2?'Female':'Male',pedigree:{generation:0,parents:[],grandparents:[],greatGrandparents:[]},breedReadyAt:0});
+    const ancestry=a=>[a.id,...a.pedigree.parents,...a.pedigree.grandparents,...a.pedigree.greatGrandparents];
+    const related=(a,b)=>ancestry(a).some(id=>ancestry(b).includes(id));
+    function validate(p,limit){
+        if(!p||!Number.isSafeInteger(p.generation)||p.generation<0||p.generation>1000000)throw Error('Invalid specimen pedigree.');
+        const result={generation:p.generation};
+        for(const [key,max] of [['parents',2],['grandparents',4],['greatGrandparents',8]]){
+            const ids=p[key];if(!Array.isArray(ids)||ids.length>max||ids.some(id=>!Number.isSafeInteger(id)||id<1||id>=limit)||unique(ids).length!==ids.length)throw Error('Invalid specimen ancestry.');
+            result[key]=unique(ids);
+        }
+        if(result.parents.length!==(p.generation?2:0)||!p.generation&&(result.grandparents.length||result.greatGrandparents.length)||p.generation===1&&(result.grandparents.length||result.greatGrandparents.length)||p.generation===2&&result.greatGrandparents.length)throw Error('Invalid pedigree generation.');
+        return result;
+    }
+    const child=(a,b)=>({generation:Math.max(a.pedigree.generation,b.pedigree.generation)+1,parents:unique([a.id,b.id]),grandparents:unique([...a.pedigree.parents,...b.pedigree.parents]),greatGrandparents:unique([...a.pedigree.grandparents,...b.pedigree.grandparents])});
+    const active=e=>e.natural===true&&e.courtship<duration;
+    const sameHabitat=(a,b)=>a.zone===b.zone&&a.paddock===b.paddock;
+    const healthy=a=>a.health>=75&&a.hunger<=45&&a.stress<=35;
+    const incident=a=>{const i=containmentState?.incident;return i&&i.zone===sectorList.indexOf(a.zone)&&[i.home,i.pad,i.dest].includes(a.paddock);};
+    const available=a=>!isEscaped(a)&&!incident(a);
+    function quote(a,b){
+        if(!a||!b||a.id===b.id)return 'Choose two adults.';
+        if(a.sex!=='Female'||b.sex!=='Male'||a.speciesId!==b.speciesId)return 'Select an opposite-sex adult of the same genome.';
+        if(!sameHabitat(a,b)||!available(a)||!available(b))return 'Both adults must share a secure assigned habitat.';
+        if(stage(a)!=='Adult'||stage(b)!=='Adult')return 'Both specimens must be adults.';
+        if(related(a,b))return 'Blocked: shared ancestry within three generations.';
+        if(!healthy(a)||!healthy(b))return 'Both adults need health ≥75%, hunger ≤45%, stress ≤35%.';
+        if([a,b].some(p=>p.breedReadyAt>parkSeconds||eggs.some(e=>active(e)&&e.pedigree.parents.includes(p.id))))return 'A parent is already paired or recovering.';
+        const s=speciesFor(a.speciesId),r=ecologyRecord(a);
+        if(!suitable(s,a.zone)||!safeAssignment(s,a.zone,a.paddock)||!(Ecology.groundAnimal(r)||r.marine||r.aviary))return 'A compatible simulated habitat is required.';
+        if(eggs.length>=MAX_EGGS||animals.length+eggs.length>=MAX_ANIMALS||occupancy(a.zone,a.paddock)>=capacity(a.zone))return 'No free incubation or habitat space.';
+        if(businessState.cash<cost)return 'Insufficient park cash for breeding care.';
+        return '';
+    }
+    function begin(a,b){
+        const reason=quote(a,b);if(reason){logMessage('BREEDING · '+reason);return false;}
+        if(!operationalCharge(cost,'Breeding veterinary monitoring'))return false;
+        const id=nextEggId++,s=speciesFor(a.speciesId),time=hatchDuration(s),trait=(id+a.id+b.id)%2?a.trait:b.trait;
+        eggs.push({id,speciesId:s.id,zone:a.zone,paddock:a.paddock,duration:time,remaining:time,natural:true,trait,pedigree:child(a,b),courtship:0,deadline:parkSeconds+window});
+        a.breedReadyAt=b.breedReadyAt=parkSeconds+cooldown;
+        logMessage('COURTSHIP AUTHORIZED · '+individualLabel(a)+' + '+individualLabel(b)+' · space reserved.','Genetics');ecologySync();renderHatchery();updateHatcheryDestination();saveGame();return true;
+    }
+    function cancel(id,reason='Cancelled by park manager'){
+        const e=eggs.find(e=>e.id===id&&active(e));if(!e)return false;
+        eggs=eggs.filter(x=>x!==e);logMessage('COURTSHIP ENDED · '+reason+' · reservation released.','Genetics');return true;
+    }
+    function cancelFor(id,reason){let changed=false;for(const e of [...eggs])if(active(e)&&e.pedigree.parents.includes(id))changed=cancel(e.id,reason)||changed;return changed;}
+    function advance(){
+        let changed=false;
+        for(const e of [...eggs]){
+            if(!active(e)){e.remaining--;continue;}
+            const [a,b]=e.pedigree.parents.map(id=>animals.find(x=>x.id===id));
+            if(!a||!b||!sameHabitat(a,b)||a.zone!==e.zone||a.paddock!==e.paddock||!available(a)||!available(b)||parkSeconds>=e.deadline){
+                changed=cancel(e.id,parkSeconds>=e.deadline?'Pair did not settle in time':'Parent or habitat unavailable')||changed;continue;
+            }
+            const x=ecologyEngine?.items.get(a.id),y=ecologyEngine?.items.get(b.id),r=ecologyRecord(a),q=ecologyRecord(b),radius=r.marine?Ecology.marineRadius:r.aviary?Ecology.flightRadius:Ecology.footprint;
+            if(x?.mode==='courtship'&&y?.mode==='courtship'&&healthy(a)&&healthy(b)&&Math.hypot(x.x-y.x,(x.y??0)-(y.y??0),x.z-y.z)<=radius(r)+radius(q)+4){
+                e.courtship++;if(e.courtship===duration){logMessage('BREEDING SUCCESS · '+speciesFor(e.speciesId).name+' · natural incubation begins.','Genetics');changed=true;}
+            }
+        }
+        return changed;
+    }
+    function records(list,pending){
+        const map=new Map();
+        for(const e of pending)if(active(e)){const [a,b]=e.pedigree.parents;map.set(a,b);map.set(b,a);}
+        return list.map(r=>map.has(r.id)?{...r,courtship:map.get(r.id)}:r);
+    }
+    return {duration,window,cooldown,cost,initial,validate,related,child,active,sameHabitat,quote,begin,cancel,cancelFor,advance,records};
+})();
+function refreshBreeding(){
+    const mother=byId('breedMother'),father=byId('breedFather');if(!mother||!father)return;
+    const fill=(id,el,list)=>{setOptions(id,list.map(a=>String(a.id)),el.value);for(const o of el.options){const a=animals.find(x=>x.id===Number(o.value));if(a)o.textContent=individualLabel(a)+' · '+a.paddock+(a.pedigree.generation?' · F'+a.pedigree.generation:'');}};
+    fill('breedMother',mother,animals.filter(a=>a.sex==='Female'&&stage(a)==='Adult'));
+    const a=animals.find(a=>a.id===Number(mother.value));
+    fill('breedFather',father,animals.filter(b=>a&&b.sex==='Male'&&stage(b)==='Adult'&&a.speciesId===b.speciesId&&Breeding.sameHabitat(a,b)));
+    const b=animals.find(b=>b.id===Number(father.value)),reason=Breeding.quote(a,b);
+    text('breedStatus',reason||(a.trait===b.trait?'Guaranteed inherited trait: '+a.trait:'Offspring inherits one parental trait: '+a.trait+' / '+b.trait));
+    byId('breedStart').disabled=!!reason;
+}
+function startBreeding(){return Breeding.begin(animals.find(a=>a.id===Number(byId('breedMother').value)),animals.find(a=>a.id===Number(byId('breedFather').value)));}
+function trackBreeding(id){const e=eggs.find(e=>e.id===id&&Breeding.active(e)),i=e?animals.findIndex(a=>e.pedigree.parents.includes(a.id)):-1;if(i>=0)jumpToFeed(i);}
+function cancelBreeding(id){if(Breeding.cancel(id)){renderHatchery();updateHatcheryDestination();saveGame();}}
+function pedigreeLabel(a){return a.pedigree.generation?'F'+a.pedigree.generation+' · parents '+a.pedigree.parents.map(id=>'#'+String(id).padStart(4,'0')).join(' / '):'Founder · no recorded parents';}
 function makeAnimal(s,zone,paddock,ageDays=0,trait='Standard DNA') {
-    return {id:nextAnimalId++,speciesId:s.id, zone,paddock,ageDays,health:100,hunger:20,stress:10,
+    const id=nextAnimalId++;return {id,...Breeding.initial(id),speciesId:s.id, zone,paddock,ageDays,health:100,hunger:20,stress:10,
         temperament:['Calm','Curious','Watchful'][Math.floor(Math.random()*3)],trait};
 }
 function seedAnimals() {
@@ -128,13 +215,14 @@ function startIncubation() {
 }
 function renderHatchery() {
     const grid=byId('eggQueue');if(!grid)return;grid.innerHTML='';
-    text('eggCount',`${eggs.length} / ${MAX_EGGS} incubators`);
+    text('eggCount',`${eggs.length} / ${MAX_EGGS} incubators reserved`);refreshBreeding();
     if(!eggs.length){grid.innerHTML='<p class="empty-state">No specimens incubating. Select an unlocked genome to begin.</p>';return;}
     for(const egg of eggs){
         const s=speciesFor(egg.speciesId);
         const card=document.createElement('div');card.className='card egg-card';
         const progress=Math.round(100*(1-egg.remaining/egg.duration));
-        card.innerHTML=`<div class="sector-details"><strong>${s.development==='embryo'?'EMBRYO':'EGG'} ${egg.id} · ${s.name}</strong><p>${egg.zone} · ${egg.paddock}</p><progress max="100" value="${progress}"></progress><p>${egg.remaining}s remaining · ${progress}%</p></div>`;
+        if(Breeding.active(egg)){card.innerHTML=`<div class="sector-details"><strong>COURTSHIP · ${s.name}</strong><p>Parents ${egg.pedigree.parents.map(id=>'#'+String(id).padStart(4,'0')).join(' / ')} · ${egg.paddock}</p><progress max="${Breeding.duration}" value="${egg.courtship}"></progress><p>${egg.courtship}/${Breeding.duration} close-contact seconds · ${Math.max(0,egg.deadline-parkSeconds)}s left to settle</p><button class="business-secondary" onclick="trackBreeding(${egg.id})">Watch pair</button> <button class="business-secondary" onclick="cancelBreeding(${egg.id})">Cancel pairing</button></div>`;grid.appendChild(card);continue;}
+        card.innerHTML=`<div class="sector-details"><strong>${s.development==='embryo'?'EMBRYO':'EGG'} ${egg.id} · ${s.name}</strong><p>${egg.zone} · ${egg.paddock}</p><progress max="100" value="${progress}"></progress><p>${egg.remaining}s remaining · ${progress}%</p>${egg.natural?`<p>Natural offspring · F${egg.pedigree.generation} · ${egg.trait}</p>`:''}</div>`;
         grid.appendChild(card);
     }
 }
@@ -148,8 +236,8 @@ function ecologyRecord(a,s=speciesFor(a.speciesId),development=parkDevelopment){
 function securityPads(pads=paddocksBySector){return sectorList.map(z=>pads[z]);}
 function actualPaddock(a){return containmentState?.incident?.animalId===a.id?containmentState.incident.pad:a.paddock;}
 function isEscaped(a){return Boolean(a&&containmentState?.incident?.animalId===a.id);}
-function baseEcologyRecords(list=animals,lookup=speciesFor,development=parkDevelopment){return list.map(a=>ecologyRecord(a,lookup(a.speciesId),development));}
-function ecologyRecords(list=animals,lookup=speciesFor,security=containmentState,development=parkDevelopment){return Containment.records(security,baseEcologyRecords(list,lookup,development));}
+function baseEcologyRecords(list=animals,lookup=speciesFor,development=parkDevelopment,pending=eggs){return Breeding.records(list.map(a=>ecologyRecord(a,lookup(a.speciesId),development)),pending);}
+function ecologyRecords(list=animals,lookup=speciesFor,security=containmentState,development=parkDevelopment,pending=eggs){return Containment.records(security,baseEcologyRecords(list,lookup,development,pending));}
 function ecologySync(){
     containmentState??=Containment.create();
     ecologySettings??=Ecology.settings(null);
@@ -197,7 +285,7 @@ function tickEcology(){
             else a[k]=clamp(a[k]+e[k],k==='health'?5:0,100);changed=true;
         }
     }
-    if(dead.size){const selected=activeAnimal()?.id;animals=animals.filter(a=>!dead.has(a.id));activeFeedIndex=Math.max(0,animals.findIndex(a=>a.id===selected));ecologySync();
+    if(dead.size){for(const id of dead)Breeding.cancelFor(id,'Parent lost');const selected=activeAnimal()?.id;animals=animals.filter(a=>!dead.has(a.id));activeFeedIndex=Math.max(0,animals.findIndex(a=>a.id===selected));ecologySync();
         if(!animals.length&&byId('parkView').classList.contains('active')){Habitat3D.unloadHabitat();switchTab('biosphere');}
     }
     const securityLabels={alert:'PERIMETER FAILURE',gate:'Home gate reached',crossed:'Asset crossed perimeter',loose:'Asset at large', 'team-arrived':'Response rover deployed',secured:'Asset secured by response team',returning:'Guided return commenced','return-gate':'Return gate reached','home-gate':'Asset entered home reserve',recovered:'RECOVERY COMPLETE',trace:'Coarse trace detected','no-trace':'No trace in scan range',searched:'Sector searched',sighting:'Visual contact confirmed','lost-contact':'Visual contact lost','recovery-interrupted':'Recovery link interrupted','ranger-injury':'RANGER INJURED','ranger-loss':'RANGER CASUALTY','medical-withdrawal':'Medical withdrawal'};
@@ -219,7 +307,8 @@ function updateNeeds(a) {
     a.hunger=clamp(a.hunger+Math.max(2,Math.round((s.diet==='Carnivore'?7:5)*(1-(genes.metabolism||0)*.35))));
     const opt=ecologySettings||Ecology.defaults;
     const shift=(compatible||!opt.habitatStress?-4:10)+(crowded&&opt.crowdStress?8:0)+(risk.mixed&&opt.mixedStress?12:0)+(risk.territorial&&opt.territoryStress?7:0)+(risk.alone&&opt.isolationStress?2:-1)+(a.temperament==='Watchful'?1:0)-(a.trait==='Cuttlefish Camouflage'?2:0)-Math.round((genes.calm||0)*4);
-    a.stress=clamp(a.stress+shift);
+    const reserve=CanopyReserves.find(parkDevelopment,sectorList.indexOf(a.zone),actualPaddock(a));
+    a.stress=clamp(a.stress+shift-(compatible&&!isEscaped(a)?(reserve?.enrichment||0)*2:0));
     const harm=(a.hunger>=80&&opt.hungerHarm?5:0)+(a.stress>=75&&opt.stressHarm?4:0)+(!compatible&&opt.habitatStress?2:0);
     // Routine needs remain nonfatal; only optional encounter mortality can remove a specimen.
     a.health=clamp(a.health+(harm?-harm:(a.hunger<50&&a.stress<35?2:0))+(a.trait==='Amphibian Regeneration Matrix'?2:0)+Math.round((genes.recovery||0)*3),5,100);
@@ -239,12 +328,12 @@ function tickBiosphere() {
     const incidentStamp=()=>{const i=containmentState?.incident;return [i?.id,i?.phase,i?.pad,i?.team?.staged,containmentState?.humanInjuries,containmentState?.humanLosses,containmentState?.losses,containmentState?.recovered].join('|');};
     const oldIncident=incidentStamp();
     let changed=false;
-    for(const e of eggs)e.remaining--;
+    const breedingChanged=Breeding.advance();
     const due=eggs.filter(e=>e.remaining<=0);
     eggs=eggs.filter(e=>e.remaining>0);
     for(const e of due){
         const s=speciesFor(e.speciesId);
-        const a=makeAnimal(s,e.zone,e.paddock);animals.push(a);changed=true;
+        const a=makeAnimal(s,e.zone,e.paddock,0,e.trait||'Standard DNA');if(e.natural)a.pedigree=e.pedigree;animals.push(a);changed=true;
         logMessage(`HATCH COMPLETE: ${individualLabel(a)} arrived in ${e.paddock}.`);
     }
     if(parkSeconds%DAY_SECONDS===0){animals.forEach(updateNeeds);changed=true;}
@@ -269,7 +358,7 @@ function tickBiosphere() {
     // Keep critical transitions and completed business days durable immediately.
     // Routine movement/vitals checkpoints every 5 seconds avoid synchronously
     // serializing the full park every second during a long active breach.
-    if(rosterChanged||financialChanged||oldIncident!==incidentStamp())saveGame();
+    if(rosterChanged||breedingChanged||financialChanged||oldIncident!==incidentStamp())saveGame();
     else if(parkSeconds%5===0)queueRoutineSave();
 }
 function startBiosphereClock() {
@@ -285,7 +374,7 @@ function moveAnimal(a,zone,pad) {
     const s=speciesFor(a.speciesId);
     if(!suitable(s,zone)){logMessage('Transfer rejected: unsuitable habitat for this species.');updateTelemetry(a);return false;}
     if(!safeAssignment(s,zone,pad,a.id)){logMessage('Transfer rejected: incompatible wildlife. Choose a separate paddock.');updateTelemetry(a);return false;}
-    a.zone=zone;a.paddock=pad;ecologySync();
+    Breeding.cancelFor(a.id,'Parent transferred');a.zone=zone;a.paddock=pad;ecologySync();
     updateTelemetry(a);renderSectorCensus(activeSectorFilter);renderBiosphereRegistry();
     logMessage(`${individualLabel(a)} transferred to ${zone}, ${pad}.`);saveGame();return true;
 }
@@ -309,7 +398,7 @@ function careForAnimal(a,action) {
 function spriteStyle(s) { return SpecimenArt.portraitStyle(s); }
 function animalCard(a) {
     const s=speciesFor(a.speciesId),card=document.createElement('div');card.className='card animal-card';
-    card.innerHTML=`<div class="animal-portrait" data-specimen-art="${s.id}" style="${spriteStyle(s)}" role="img" aria-label="${SpecimenArt.portraitLabel(s)}"></div><div class="sector-details"><strong>${individualLabel(a)}</strong><span class="stage-tag">${stage(a)} · Day ${a.ageDays} · ${a.temperament}</span><p>${a.zone} · ${actualPaddock(a)}${isEscaped(a)?' · ASSIGNED: '+a.paddock+' · '+animalMood(a):''}</p><div class="vital-row"><span>Health ${a.health}%</span><progress value="${a.health}" max="100"></progress></div><div class="vital-row"><span>Hunger ${a.hunger}%</span><progress value="${a.hunger}" max="100"></progress></div><div class="vital-row"><span>Stress ${a.stress}%</span><progress value="${a.stress}" max="100"></progress></div><p>Trait: ${a.trait}</p>${s.hybrid?`<p>Donors: ${s.donor1} + ${s.donor2}</p>`:''}<button class="sector-btn" onclick="jumpToFeed(${animals.indexOf(a)})">🌐 Live Optic Feed</button></div>`;
+    card.innerHTML=`<div class="animal-portrait" data-specimen-art="${s.id}" style="${spriteStyle(s)}" role="img" aria-label="${SpecimenArt.portraitLabel(s)}"></div><div class="sector-details"><strong>${individualLabel(a)}</strong><span class="stage-tag">${stage(a)} · ${a.sex} · Day ${a.ageDays} · ${a.temperament}</span><p>${a.zone} · ${actualPaddock(a)}${isEscaped(a)?' · ASSIGNED: '+a.paddock+' · '+animalMood(a):''}</p><div class="vital-row"><span>Health ${a.health}%</span><progress value="${a.health}" max="100"></progress></div><div class="vital-row"><span>Hunger ${a.hunger}%</span><progress value="${a.hunger}" max="100"></progress></div><div class="vital-row"><span>Stress ${a.stress}%</span><progress value="${a.stress}" max="100"></progress></div><p>Trait: ${a.trait}</p><p>${pedigreeLabel(a)}</p>${s.hybrid?`<p>Donors: ${s.donor1} + ${s.donor2}</p>`:''}<button class="sector-btn" onclick="jumpToFeed(${animals.indexOf(a)})">🌐 Live Optic Feed</button></div>`;
     return card;
 }
 const animalAtlas=typeof Image==='undefined'?null:new Image();

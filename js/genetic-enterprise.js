@@ -190,7 +190,7 @@ function geneSellAnimal(){
     const price=GeneticEnterprise.salePrice(a,s);if(!confirm('Transfer '+individualLabel(a)+' permanently to a simulated partner park for '+Business.money(price)+'?'))return false;
     const selected=activeAnimal()?.id,paid=Math.min(price,1000000000-businessState.cash);if(paid<price)return false;
     Business.earn(businessState,paid,businessDay(),'Specimen export · G'+GeneticEnterprise.generation(s));geneticsMarket.sales=GeneticEnterprise.add(geneticsMarket.sales,1);geneticsMarket.saleRevenue=GeneticEnterprise.add(geneticsMarket.saleRevenue,paid);
-    animals=animals.filter(x=>x.id!==a.id);activeFeedIndex=Math.max(0,animals.findIndex(x=>x.id===selected));refreshGameUI();updateFeedSelectors();
+    Breeding.cancelFor(a.id,'Parent exported');animals=animals.filter(x=>x.id!==a.id);activeFeedIndex=Math.max(0,animals.findIndex(x=>x.id===selected));refreshGameUI();updateFeedSelectors();
     logMessage('SPECIMEN EXPORTED · '+individualLabel(a)+' · +'+Business.money(paid),'Business');saveGame();return true;
 }
 function geneDay(day){

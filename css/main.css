@@ -427,3 +427,9 @@ body::before,body::after{display:none!important}
 
 /* Expanded 8×8 districts, with short parcel labels and compact status. */
 .development-tiles{grid-template-columns:repeat(8,minmax(45px,1fr));gap:4px;overflow-x:auto}.development-tiles .land-tile{min-height:48px;padding:5px 2px;font-size:.75rem}.development-tiles .land-tile small{font-size:.64rem;line-height:1.15}.canopy-inspector #canopyPlotPicker{width:100%;max-width:100%}
+
+/* Managed breeding: two compact selectors collapse together on narrow HUDs. */
+.breeding-card .split-layout { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.breeding-card .split-layout label { display: block; margin-bottom: 5px; }
+.breeding-card .split-layout select { width: 100%; }
+.breeding-card #breedStatus { margin: 12px 0 6px; }

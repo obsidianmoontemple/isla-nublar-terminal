@@ -334,12 +334,13 @@ const CanopyReserves=(()=>{
    if(raw==null)return;const fail=()=>{throw Error('Invalid wildlife reserve archive.');};
    if(!Array.isArray(raw)||raw.length>9)fail();
    for(const r of raw){
-     if(r&&/^custom-[1-6]$/.test(r.site)){if(!Array.isArray(r.points)||!Number.isInteger(r.edge)||r.edge<0||r.edge>=r.points.length||typeof r.name!=='string'||r.name.length>32||!addCustom(s,r.zone,r.points,r.edge,r.pad,r.name,r.site))fail();continue;}
+     if(r?.enrichment!==undefined&&(!Number.isInteger(r.enrichment)||r.enrichment<0||r.enrichment>2))fail();
+     if(r&&/^custom-[1-6]$/.test(r.site)){if(!Array.isArray(r.points)||!Number.isInteger(r.edge)||r.edge<0||r.edge>=r.points.length||typeof r.name!=='string'||r.name.length>32||!addCustom(s,r.zone,r.points,r.edge,r.pad,r.name,r.site))fail();if(r.enrichment)s.canopy.reserves.at(-1).enrichment=r.enrichment;continue;}
      if(!r||!Object.hasOwn(sites,r.site)||!zones.includes(r.zone)||!sizes.includes(r.size)||!validPad(r.pad)||s.canopy.reserves.some(p=>p.site===r.site||p.zone===r.zone&&p.pad===r.pad)||('legacyGallery' in r&&typeof r.legacyGallery!=='boolean'))fail();
      const legacyEast=legacyLayout&&r.site==='east',oldDeck=legacyEast||r.legacyGallery===true;
      if(oldDeck&&(r.zone===6||r.site!=='east'||[7,11].some(i=>s.districts[0][i]===null)||!clearGallery(s,oldGallery())))fail();
      if(legacyEast)connectEast(s);
-     const saved=add(s,r.site,r.zone,r.size,r.pad);if(!saved)fail();if(oldDeck)saved.legacyGallery=true;
+     const saved=add(s,r.site,r.zone,r.size,r.pad);if(!saved)fail();if(oldDeck)saved.legacyGallery=true;if(r.enrichment)saved.enrichment=r.enrichment;
    }
  }
  function residents(s,r){return typeof parkDevelopment!=='undefined'&&s===parkDevelopment?animals.filter(a=>a.zone===sectorList[r.zone]&&a.paddock===r.pad):[];}

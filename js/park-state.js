@@ -1,5 +1,6 @@
 // Shared game-state, UI synchronization and versioned local save support.
-const SAVE_KEY = 'isla-terminal-v109-save';
+const SAVE_KEY = 'isla-terminal-v1010-save';
+const VERSION_11_SAVE_KEY = 'isla-terminal-v109-save';
 const VERSION_10_SAVE_KEY = 'isla-terminal-v108-save';
 const VERSION_9_SAVE_KEY = 'isla-terminal-v107-save';
 const VERSION_8_SAVE_KEY = 'isla-terminal-v106-save';
@@ -75,7 +76,7 @@ function updateTelemetry(a) {
     text('telemetryName',individualLabel(a)); text('telemetrySector',a.zone);text('telemetryPaddock',actualPaddock(a)+(isEscaped(a)?' · Home: '+a.paddock:''));
     text('telemetryDiet',s.diet);text('telemetryStatusTag',animalMood(a));text('telemetryType',s.type.toUpperCase()+' PHYSIOLOGY');
     text('telemetryThreat',s.threat);text('telemetryTrait',a.trait+(s.hybrid?' · G'+GeneticEnterprise.generation(s)+' '+s.genome.pattern:''));
-    text('telemetryAge',`${stage(a)} · ${a.ageDays} days`); text('telemetryTemperament',a.temperament);
+    text('telemetryAge',`${stage(a)} · ${a.ageDays} days`);text('telemetrySex',a.sex);text('telemetryPedigree',pedigreeLabel(a)); text('telemetryTemperament',a.temperament);
     updateEcologyTelemetry(a);
     text('telemetryHealth',a.health+'%');text('telemetryHunger',a.hunger+'%');text('telemetryStress',a.stress+'%');
     text('telemetryHabitat',!suitable(s,a.zone)?'Mismatched biome':risk.mixed?'Mixed predators/prey':risk.territorial?'Territorial conflict':risk.alone?'Herd companion recommended':'Compatible habitat');
@@ -168,7 +169,7 @@ function snapshotGame() {
     const specimens = dinoDatabase.map(d => ({id: d.id, zone: d.zone, paddock: d.paddock, trait: d.trait,
         mood: d.baseMood === MOODS.feed.baseMood ? 'feed' : d.baseMood === MOODS.agitate.baseMood ? 'agitate' : 'default',
         ...(d.hybrid ? {baseId: d.baseId, donor1: d.donor1, donor2: d.donor2,...(d.lineage?{lineage:d.lineage}: {})} : {})}));
-    return {version: 11, amber, dna, labLevel, drillLevel, splicedTotal, zoneVoltages: [...zoneVoltages],
+    return {version: 12, amber, dna, labLevel, drillLevel, splicedTotal, zoneVoltages: [...zoneVoltages],
         paddockCounts: sectorList.map(zone => paddocksBySector[zone].length),
         shards: baseSpecies.map(d => genomeVault[d.name].count), specimens, animals: animals.map(a=>({...a})), eggs: eggs.map(e=>({...e})), nextAnimalId,nextEggId,parkSeconds,ecology:{settings:ecologySettings||Ecology.settings(null),state:Ecology.exportState(ecologyEngine)},containment:Containment.exportState(containmentState),business:JSON.parse(JSON.stringify(businessState||Business.create(parkSeconds,containmentState))),geneticsMarket:JSON.parse(JSON.stringify(geneticsMarket)),parkDevelopment:JSON.parse(JSON.stringify(parkDevelopment))};
 }
@@ -225,14 +226,14 @@ function validateCatalog(data) {
 }
 // v8.8 migration preserves every previously unlocked species as an adult animal.
 function validateGame(data) {
-    if(!data || ![1,2,3,4,5,6,7,8,9,10,11].includes(data.version))throw Error('Unsupported saved game version.');
+    if(!data || ![1,2,3,4,5,6,7,8,9,10,11,12].includes(data.version))throw Error('Unsupported saved game version.');
     const result=validateCatalog(data);
     const {restored,pads}=result;
     const unlocked=id=>restored.some(s=>s.id===id&&(s.hybrid||result.data.shards[baseSpecies.findIndex(b=>b.id===id)]===s.requiredShards));
     if(data.version===1){
         let id=1;
         const migrated=restored.filter(s=>unlocked(s.id)).map(s=>({
-            id:id++,speciesId:s.id,zone:s.zone,paddock:s.paddock,ageDays:12,health:100,hunger:20,
+            ...Breeding.initial(id),id:id++,speciesId:s.id,zone:s.zone,paddock:s.paddock,ageDays:12,health:100,hunger:20,
             stress:s.moodState==='agitated'?65:10,temperament:'Calm',trait:s.trait
         }));
         return {...result,individuals:migrated,pending:[],nextIndividualId:id,nextIncubatorId:1,parkTime:0,migrated:true};
@@ -246,15 +247,29 @@ function validateGame(data) {
             !validInt(e.health,5,100)||!validInt(e.hunger,0,100)||!validInt(e.stress,0,100)||!TRAITS.includes(e.trait)||
             !['Calm','Curious','Watchful'].includes(e.temperament))throw Error('Invalid individual specimen.');
         animalIds.add(e.id);
-        return {id:e.id,speciesId:e.speciesId,zone:e.zone,paddock:e.paddock,ageDays:e.ageDays,health:e.health,hunger:e.hunger,stress:e.stress,trait:e.trait,temperament:e.temperament};
+        const meta=data.version<12?{...Breeding.initial(e.id),...(e.sex!=null?{sex:e.sex,pedigree:e.pedigree,breedReadyAt:e.breedReadyAt}:{})}:e;
+        if(!['Female','Male'].includes(meta.sex)||!validInt(meta.breedReadyAt,0,data.parkSeconds+Breeding.cooldown))throw Error('Invalid breeding profile.');
+        return {id:e.id,sex:meta.sex,pedigree:Breeding.validate(meta.pedigree,e.id),breedReadyAt:meta.breedReadyAt,speciesId:e.speciesId,zone:e.zone,paddock:e.paddock,ageDays:e.ageDays,health:e.health,hunger:e.hunger,stress:e.stress,trait:e.trait,temperament:e.temperament};
     });
     const pending=data.eggs.map(e=>{
         const template=restored.find(s=>s.id===e?.speciesId);
         if(!validLocation(e)||!validInt(e.id,1,data.nextEggId-1)||eggIds.has(e.id)||!template||!suitable(template,e.zone)||e.duration!==hatchDuration(template)||!validInt(e.remaining,1,e.duration))throw Error('Invalid incubator record.');
         eggIds.add(e.id);
-        return {id:e.id,speciesId:e.speciesId,zone:e.zone,paddock:e.paddock,duration:e.duration,remaining:e.remaining};
+        const result={id:e.id,speciesId:e.speciesId,zone:e.zone,paddock:e.paddock,duration:e.duration,remaining:e.remaining};
+        if(e.natural===true){
+            if(data.version<12||!TRAITS.includes(e.trait)||!validInt(e.courtship,0,Breeding.duration)||!validInt(e.deadline,0,data.parkSeconds+Breeding.window)||e.courtship<Breeding.duration&&e.remaining!==e.duration)throw Error('Invalid natural incubation.');
+            const pedigree=Breeding.validate(e.pedigree,data.nextAnimalId);if(!pedigree.generation)throw Error('Invalid natural pedigree.');
+            Object.assign(result,{natural:true,trait:e.trait,pedigree,courtship:e.courtship,deadline:e.deadline});
+        }else if(e.natural!==undefined)throw Error('Invalid incubation origin.');
+        return result;
     });
+    const paired=new Set();
     for(const e of pending){
+        if(Breeding.active(e)){
+            const [a,b]=e.pedigree.parents.map(id=>individuals.find(x=>x.id===id));
+            if(!a||!b||a.sex===b.sex||a.speciesId!==e.speciesId||b.speciesId!==e.speciesId||!Breeding.sameHabitat(a,b)||a.zone!==e.zone||a.paddock!==e.paddock||Breeding.related(a,b)||paired.has(a.id)||paired.has(b.id)||JSON.stringify(Breeding.child(a,b))!==JSON.stringify(e.pedigree))throw Error('Invalid active courtship.');
+            paired.add(a.id);paired.add(b.id);
+        }
         const reserved=pending.filter(x=>x.zone===e.zone&&x.paddock===e.paddock).length;
         const present=individuals.filter(x=>x.zone===e.zone&&x.paddock===e.paddock).length;
         if(reserved+present>capacity(e.zone))throw Error('Incubator destination over capacity.');
@@ -269,11 +284,11 @@ function validateGame(data) {
     for(const r of development.canopy.reserves)if(!pads[sectorList[r.zone]].includes(r.pad))throw Error("Reserve paddock missing from catalogue.");
     for(const a of [...individuals,...pending])if(CanopyReserves.marine(CanopyReserves.find(development,sectorList.indexOf(a.zone),a.paddock))&&lookup(a.speciesId)?.type!=='aquatic')throw Error('Non-aquatic specimen in a deep-water reserve.');
     for(const a of [...individuals,...pending])if(CanopyReserves.aviary(CanopyReserves.find(development,sectorList.indexOf(a.zone),a.paddock))&&!CanopyReserves.flightSpecies(lookup(a.speciesId)))throw Error('Non-flying specimen in a flight reserve.');
-    const security=Containment.restore(data.containment,baseEcologyRecords(individuals,lookup,development),securityPads(pads),data.parkSeconds,id=>Boolean(lookup(id)),data.nextAnimalId);
+    const security=Containment.restore(data.containment,baseEcologyRecords(individuals,lookup,development,pending),securityPads(pads),data.parkSeconds,id=>Boolean(lookup(id)),data.nextAnimalId);
     const business=Business.restore(data.business,data.parkSeconds,security);
     const market=GeneticEnterprise.restoreMarket(data.geneticsMarket,Math.floor(data.parkSeconds/DAY_SECONDS),individuals,lookup,data.nextAnimalId);
-    const options=Ecology.settings(data.ecology?.settings),engine=Ecology.restore(data.ecology?.state,ecologyRecords(individuals,lookup,security,development),data.parkSeconds);
-    return {...result,options,engine,security,business,market,development,individuals,pending,nextIndividualId:data.nextAnimalId,nextIncubatorId:data.nextEggId,parkTime:data.parkSeconds,migrated:data.version<11};
+    const options=Ecology.settings(data.ecology?.settings),engine=Ecology.restore(data.ecology?.state,ecologyRecords(individuals,lookup,security,development,pending),data.parkSeconds);
+    return {...result,options,engine,security,business,market,development,individuals,pending,nextIndividualId:data.nextAnimalId,nextIncubatorId:data.nextEggId,parkTime:data.parkSeconds,migrated:data.version<12};
 }
 function applyValidatedGame({data,pads,restored,individuals,pending,nextIndividualId,nextIncubatorId,parkTime,options,engine,security,business,market,development}) {
     containmentState=security||Containment.create();
@@ -321,7 +336,7 @@ function saveGame() {
 }
 function loadGame() {
     try {
-        const raw = localStorage.getItem(SAVE_KEY) || localStorage.getItem(VERSION_10_SAVE_KEY) || localStorage.getItem(VERSION_9_SAVE_KEY) || localStorage.getItem(VERSION_8_SAVE_KEY) || localStorage.getItem(VERSION_7_SAVE_KEY) || localStorage.getItem(VERSION_6_SAVE_KEY) || localStorage.getItem(VERSION_5_SAVE_KEY) || localStorage.getItem(VERSION_4_SAVE_KEY) || localStorage.getItem(VERSION_3_SAVE_KEY) || localStorage.getItem(PREVIOUS_SAVE_KEY) || localStorage.getItem(LEGACY_SAVE_KEY);
+        const raw = localStorage.getItem(SAVE_KEY) || localStorage.getItem(VERSION_11_SAVE_KEY) || localStorage.getItem(VERSION_10_SAVE_KEY) || localStorage.getItem(VERSION_9_SAVE_KEY) || localStorage.getItem(VERSION_8_SAVE_KEY) || localStorage.getItem(VERSION_7_SAVE_KEY) || localStorage.getItem(VERSION_6_SAVE_KEY) || localStorage.getItem(VERSION_5_SAVE_KEY) || localStorage.getItem(VERSION_4_SAVE_KEY) || localStorage.getItem(VERSION_3_SAVE_KEY) || localStorage.getItem(PREVIOUS_SAVE_KEY) || localStorage.getItem(LEGACY_SAVE_KEY);
         if (!raw) { text('saveStatus', 'New game — not saved yet'); return false; }
         const validated=validateGame(JSON.parse(raw));
         applyValidatedGame(validated);

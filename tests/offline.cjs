@@ -34,7 +34,7 @@ async function main(){
     const fixture=new Function('require','__dirname','offlineHTML','inlineScripts',source+'\nreturn fixture;')(require,__dirname,html,scripts);
     const f=fixture(new Map(),{URL,Blob,atob});
     assert.equal(f.ids.walletCash.textContent,'$25,000');assert.equal(f.ids.executiveIslandArt.src,refs['assets/park-masterplan.webp']);
-    assert.equal(f.run('animals.length'),demo?8:1);assert.equal(f.run('labLevel'),1);assert.equal(f.ids.demoWelcome.hidden,!demo);assert.equal(f.run('parkDevelopment.districts[0][5]'),'');
+    assert.equal(f.run('animals.length'),demo?9:1);assert.equal(f.run('labLevel'),1);assert.equal(f.ids.demoWelcome.hidden,!demo);assert.equal(f.run('parkDevelopment.districts[0][5]'),'');
     f.run("switchTab('sectors');jumpToFeed(0);for(let i=0;i<30;i++)tickBiosphere();switchTab('business');saveGame()");
     assert.equal(f.run('parkSeconds'),30);
     assert.equal(f.frames.size,0);

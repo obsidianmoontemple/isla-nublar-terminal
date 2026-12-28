@@ -1,6 +1,15 @@
-# Prehistoric Park Control — v10.9.0 The Living Skies
+# Prehistoric Park Control — v10.10.0 Living Ecosystems
 
 Static browser park-management simulation. Open `index.html` through a static HTTP server or GitHub Pages; no build step or backend is required.
+
+## v10.10.0 — Living Ecosystems (draft)
+
+- Managed wildlife breeding: choose two healthy adults of the same registered genome in a secure compatible habitat. The $250 care fee reserves an incubator and actual paddock space. A successful courtship needs eight seconds of close, collision-checked approach; land, deep-water and roofed-flight simulation all support it. Emergency, transfer, cancellation or timeout releases the reservation. Parents recover for four park minutes.
+- Offspring are actual juvenile specimens with a stored sex, bounded three-generation family record and one inherited parental trait. Shared ancestry is blocked. Registered hybrid lines can breed within the same template; cross-template synthesis remains in the genetic lab. Pairings and pedigrees persist through schema-12 saves; v11 and earlier saves migrate into a new storage slot.
+- Habitat enrichment is a two-level optional upgrade on purchased fixed or custom reserves. Each tier grants two additional points of daily stress relief, costs $4 daily upkeep and adds two appeal points when the gallery is connected. Visible low-profile care-site, nest or seabed additions do not obstruct paths. 
+- The demo includes two breeding-ready Brachiosaurus in Jade Basin; use **Manage breeding**, authorize courtship, and watch the pair. Both carry the same fictional camouflage trait, so their offspring inherits it.
+- This release uses existing skeletal approach/swim/fly actions, not bespoke mating animations or new mixed shore-water navigation.
+- Build: `node tools/build-offline.cjs /path/to/Living-Ecosystems-v10.10.0.html` (add `--demo` for the funded example). Run `node tests/living-ecosystems.cjs` and all existing tests.
 
 ## v10.9.0 — The Living Skies (draft)
 - A new north development deed is dedicated to a roofed flight reserve. Buy the two gallery parcels, build a 104m, 132m or 160m aviary with 30m, 40m or 50m internal height, attach a public promenade, and assign eligible flying specimens. Costs include the structure; upkeep scales with roof height. Existing east/west reserves and custom terrestrial sanctuaries remain intact.

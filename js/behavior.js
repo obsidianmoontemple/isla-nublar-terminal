@@ -122,7 +122,7 @@ const Ecology=(()=>{
         wildlife:defaults,
         survival:Object.freeze({...defaults,injuries:true,waterStress:true})
     });
-    const keys=Object.keys(defaults),states=['hide','breach','guided','secure','roam','herd','water','drink','food','graze','ration','feed','shelter','rest','stalk','pursuit','flee','display','recover'];
+    const keys=Object.keys(defaults),states=['hide','breach','guided','secure','roam','herd','water','drink','food','graze','ration','feed','shelter','rest','stalk','pursuit','flee','display','recover','courtship'];
     function settings(value){
         if(value==null)return {...defaults};
         if(typeof value!=='object'||Array.isArray(value)||keys.some(k=>typeof value[k]!=='boolean'))throw Error('Invalid ecology settings.');
@@ -307,6 +307,7 @@ const Ecology=(()=>{
             for(const r of [...group].sort((a,b)=>a.id-b.id)){
                 const s=engine.items.get(r.id),prev=old.get(r.id);
                 let goal=marineGoal(r,s);if(marineDistance(prev,goal)<1||tick-s.goalSince>80){s.waypoint++;s.goalSince=tick;goal=marineGoal(r,s);}
+                const partner=group.find(q=>q.id===r.courtship),feeding=prev.ration||prev.mode==='feed'&&prev.until>tick;if(partner&&!feeding)goal=old.get(partner.id);
                 const ns=group.filter(q=>q.id!==r.id).map(q=>({start:old.get(q.id),end:accepted.get(q.id)||old.get(q.id),radius:marineRadius(q)}));
                 const dx=goal.x-prev.x,dy=goal.y-prev.y,dz=goal.z-prev.z,az=Math.atan2(dz,dx),len=marineDistance(prev,goal),speed=Math.min(1.65,len);
                 let best={x:prev.x,y:prev.y,z:prev.z},score=-Infinity;
@@ -316,9 +317,9 @@ const Ecology=(()=>{
                     if(quality>score){best=p;score=quality;}
                     if(off===0&&lift===0&&quality>0)break;
                 }
-                const moved=marineDistance(prev,best),feeding=prev.ration||prev.mode==='feed'&&prev.until>tick;
+                const moved=marineDistance(prev,best);
                 if(prev.ration){s.since=tick;s.until=tick+5;}
-                Object.assign(s,{px:prev.x,py:prev.y,pz:prev.z,pyaw:prev.yaw,ppitch:prev.pitch,pstride:prev.stride,pmoving:prev.moving,thirst:0,ration:false,moving:clamp(moved/1.65),mode:feeding?'feed':'roam'});
+                Object.assign(s,{px:prev.x,py:prev.y,pz:prev.z,pyaw:prev.yaw,ppitch:prev.pitch,pstride:prev.stride,pmoving:prev.moving,thirst:0,ration:false,moving:clamp(moved/1.65),mode:feeding?'feed':partner?'courtship':'roam'});
                 if(moved>epsilon){s.yaw=Math.atan2(-(best.z-prev.z),best.x-prev.x);s.pitch=clamp(Math.atan2(best.y-prev.y,Math.hypot(best.x-prev.x,best.z-prev.z)),-.34,.34);s.stride+=moved*2;Object.assign(s,best);}
                 accepted.set(r.id,s);
             }
@@ -384,10 +385,11 @@ const Ecology=(()=>{
                     mode='shelter';goal=nest;
                     if(landed){mode=ration?'feed':'rest';s.since=tick;s.until=tick+22;ration=false;}
                 }else{
-                    if(mode!=='roam'){mode='roam';s.since=tick;s.waypoint++;s.goalSince=tick;goal=flightGoal(r,s);}
+                    if(mode!=='roam'&&mode!=='courtship'){mode='roam';s.since=tick;s.waypoint++;s.goalSince=tick;goal=flightGoal(r,s);}
                     if(marineDistance(prev,goal)<1||tick-s.goalSince>90){s.waypoint++;s.goalSince=tick;goal=flightGoal(r,s);}
                     // Rise vertically first, then cruise. Keep wings folded
                     // until there is sufficient floor clearance.
+                    const partner=ordered.find(q=>q.id===r.courtship);mode=partner?'courtship':'roam';if(partner)goal=old.get(partner.id);
                     if(prev.y<flightRadius(r)+1.5)goal={x:prev.x,y:flightRadius(r)+2,z:prev.z};
                     energy=clamp(energy-(prefs.enabled?.29:0),0,100);
                 }
@@ -432,8 +434,8 @@ const Ecology=(()=>{
         return fallback||findVacancy(r,p,[],solids)||limitCenter(r,p);
     }
     const holding=new Set(['hide','secure','drink','graze','feed','rest','display','recover']);
-    const modeAction={hide:'rest',breach:'run',guided:'walk',secure:'rest',roam:'walk',herd:'walk',water:'walk',drink:'drink',food:'walk',graze:'graze',ration:'walk',feed:'feed',shelter:'walk',rest:'rest',stalk:'stalk',pursuit:'run',flee:'run',display:'display',recover:'alert'};
-    const activity={hide:'TIRED · SHELTERING',breach:'CONTAINMENT BREACH · MOVING TO GATE',guided:'RECOVERY ESCORT · RETURNING HOME',secure:'SECURED · RECOVERY HOLD',roam:'ROAMING',herd:'FOLLOWING HERD',water:'SEEKING WATER',drink:'DRINKING AT WATER SITE',food:'SEEKING FORAGE',graze:'BROWSING / CHEWING',ration:'APPROACHING FEED STATION',feed:'FEEDING ON RATION',shelter:'SEEKING REST CLEARING',rest:'RESTING · BODY LOWERED',stalk:'STALKING PREY',pursuit:'PURSUING PREY',flee:'FLEEING PREDATOR',display:'TERRITORIAL / THREAT DISPLAY',recover:'WATCHFUL / RECOVERING'};
+    const modeAction={hide:'rest',breach:'run',guided:'walk',secure:'rest',roam:'walk',courtship:'walk',herd:'walk',water:'walk',drink:'drink',food:'walk',graze:'graze',ration:'walk',feed:'feed',shelter:'walk',rest:'rest',stalk:'stalk',pursuit:'run',flee:'run',display:'display',recover:'alert'};
+    const activity={hide:'TIRED · SHELTERING',breach:'CONTAINMENT BREACH · MOVING TO GATE',guided:'RECOVERY ESCORT · RETURNING HOME',secure:'SECURED · RECOVERY HOLD',roam:'ROAMING',courtship:'COURTSHIP · APPROACHING PARTNER',herd:'FOLLOWING HERD',water:'SEEKING WATER',drink:'DRINKING AT WATER SITE',food:'SEEKING FORAGE',graze:'BROWSING / CHEWING',ration:'APPROACHING FEED STATION',feed:'FEEDING ON RATION',shelter:'SEEKING REST CLEARING',rest:'RESTING · BODY LOWERED',stalk:'STALKING PREY',pursuit:'PURSUING PREY',flee:'FLEEING PREDATOR',display:'TERRITORIAL / THREAT DISPLAY',recover:'WATCHFUL / RECOVERING'};
     function step(engine,records,tick,prefs=defaults,extraSolids=new Map()){
         // A duplicate tick must never apply a meal or an injury twice.
         if(tick<=engine.time)return {events:[],effects:[]};
@@ -461,7 +463,8 @@ const Ecology=(()=>{
             if(r.control){
                 const c=r.control;decisions.set(r.id,{mode:c.mode,target:c.goal||s,related:0,targetId:0,until:['secure','hide'].includes(c.mode)?tick+4:0});continue;
             }
-            if(!prefs.enabled){decisions.set(r.id,{mode:'roam',target,related:0,targetId:0,until:0});continue;}
+            const mate=group.find(p=>p.id===r.courtship&&!p.control&&!p.drill);
+            if(!prefs.enabled){decisions.set(r.id,mate?{mode:'courtship',target:old.get(mate.id),related:mate.id,targetId:mate.id,until:0}:{mode:'roam',target,related:0,targetId:0,until:0});continue;}
             const threat=group.filter(p=>hunters.get(p.id)===r.id||prefs.pursuit&&r.diet!=='Carnivore'&&s.eventUntil>=tick&&s.event==='ESCAPING ENCOUNTER'&&s.related===p.id||p.diet==='Carnivore'&&hunters.has(p.id)&&r.diet!=='Carnivore'&&dist(s,old.get(p.id))<9)
                 .map(p=>({r:p,s:old.get(p.id)})).filter(p=>dist(s,p.s)<(old.get(p.r.id).mode==='pursuit'?26:16))
                 .sort((a,b)=>dist(s,a.s)-dist(s,b.s)||a.r.id-b.r.id)[0];
@@ -493,6 +496,7 @@ const Ecology=(()=>{
                 const goal=siteGoal(r,'shelter',group,old);
                 pick(dist(s,goal)<1.2?'rest':'shelter',goal,0,0,dist(s,goal)<1.2?tick+12:0);
             }else {
+                if(mate){pick('courtship',limitCenter(r,old.get(mate.id)),mate.id,mate.id);decisions.set(r.id,{mode,target,targetId,related,until});continue;}
                 const rival=prefs.territoryStress&&r.diet==='Carnivore'&&s.cooldown<=tick&&group.find(p=>p.id!==r.id&&p.diet==='Carnivore'&&p.speciesId!==r.speciesId&&dist(s,old.get(p.id))<7);
                 if(rival)pick('display',s,rival.id,rival.id,tick+4);
                 else if(r.herd&&r.diet!=='Carnivore'){
@@ -596,10 +600,10 @@ const Ecology=(()=>{
         const x=lerp(s.px,s.x),z=lerp(s.pz,s.z),yaw=s.pyaw+Math.atan2(Math.sin(s.yaw-s.pyaw),Math.cos(s.yaw-s.pyaw))*alpha;
         const moving=lerp(s.pmoving,s.moving,blend),rest=lerp(s.prest,s.rest,blend),run=lerp(s.prun,s.run,blend);
         if(r.aviary){const y=lerp(s.py,s.y),fold=y<=landingHeight(r)+.14?1:clamp((flightRadius(r)+1.3-y)/Math.max(.1,flightRadius(r)+1.3-landingHeight(r))),pitch=lerp(s.ppitch,s.pitch,blend)*(1-fold),landed=y<=landingHeight(r)+.14;
-            return {x,y,z,yaw,pitch,heading:Math.cos(yaw),aviary:true,airborne:!landed,aquatic:false,wingFold:fold,glide:r.type!=='insect_flyer'&&s.waypoint%3!==1?1:0,moving,stride:lerp(s.pstride,s.stride),phase:hash(r.id)%6283/1000,action:landed&&s.mode==='feed'?'feed':landed?'rest':'fly',activity:landed?s.mode==='feed'?'FEEDING AT NEST':'RESTING AT NEST':s.mode==='shelter'?'RETURNING TO NEST':pitch>.1?'CLIMBING':pitch<-.1?'DESCENDING':s.waypoint%3!==1&&r.type!=='insect_flyer'?'SOARING':'FLYING',terrainZone:5,energy:Math.round(s.energy),collisionRadius:flightRadius(r)};}
-        if(r.marine){const pitch=lerp(s.ppitch,s.pitch,blend);return {x,y:lerp(s.py,s.y),z,yaw,pitch,heading:Math.cos(yaw),airborne:false,aquatic:true,submerged:true,swimBlend:1,moving,stride:lerp(s.pstride,s.stride),phase:hash(r.id)%6283/1000,action:s.mode==='feed'?'feed':'swim',activity:s.mode==='feed'?'FEEDING · RATION':moving<.03?'HOLDING POSITION':pitch>.08?'ASCENDING':pitch<-.08?'DIVING':'CRUISING',terrainZone:6,energy:Math.round(s.energy),collisionRadius:marineRadius(r)};}
+            return {x,y,z,yaw,pitch,heading:Math.cos(yaw),aviary:true,airborne:!landed,aquatic:false,wingFold:fold,glide:r.type!=='insect_flyer'&&s.waypoint%3!==1?1:0,moving,stride:lerp(s.pstride,s.stride),phase:hash(r.id)%6283/1000,action:landed&&s.mode==='feed'?'feed':landed?'rest':'fly',activity:s.mode==='courtship'?'COURTSHIP FLIGHT':landed?s.mode==='feed'?'FEEDING AT NEST':'RESTING AT NEST':s.mode==='shelter'?'RETURNING TO NEST':pitch>.1?'CLIMBING':pitch<-.1?'DESCENDING':s.waypoint%3!==1&&r.type!=='insect_flyer'?'SOARING':'FLYING',terrainZone:5,energy:Math.round(s.energy),collisionRadius:flightRadius(r)};}
+        if(r.marine){const pitch=lerp(s.ppitch,s.pitch,blend);return {x,y:lerp(s.py,s.y),z,yaw,pitch,heading:Math.cos(yaw),airborne:false,aquatic:true,submerged:true,swimBlend:1,moving,stride:lerp(s.pstride,s.stride),phase:hash(r.id)%6283/1000,action:s.mode==='feed'?'feed':'swim',activity:s.mode==='courtship'?'COURTSHIP · SWIMMING TO PARTNER':s.mode==='feed'?'FEEDING · RATION':moving<.03?'HOLDING POSITION':pitch>.08?'ASCENDING':pitch<-.08?'DIVING':'CRUISING',terrainZone:6,energy:Math.round(s.energy),collisionRadius:marineRadius(r)};}
         return {x,y:ground(r.zone,x,z)+.08,z,yaw,heading:Math.cos(yaw),airborne:false,aquatic:false,moving,runBlend:run,restBlend:rest,stride:lerp(s.pstride,s.stride),phase:hash(r.id)%6283/1000,
-            action:moving<.03&&!holding.has(s.mode)?'alert':modeAction[s.mode],activity:moving<.03&&!holding.has(s.mode)?activity[s.mode]+' · WAITING FOR CLEAR PATH':activity[s.mode],postureBlend:s.mode==='stalk'?moving:0,terrainZone:r.zone,groundHeight:ground,interaction:s.mode,relatedId:s.related,thirst:Math.round(s.thirst),energy:Math.round(s.energy),site:['drink','graze','feed'].includes(s.mode)?s.mode:null,siteProgress:clamp(((source?.time??seconds)-s.since)/Math.max(1,s.until-s.since)),collisionRadius:footprint(r)};
+            action:moving<.03&&!holding.has(s.mode)?'alert':modeAction[s.mode],activity:s.mode==='courtship'&&moving<.03?'COURTSHIP · HOLDING NEAR PARTNER':moving<.03&&!holding.has(s.mode)?activity[s.mode]+' · WAITING FOR CLEAR PATH':activity[s.mode],postureBlend:s.mode==='stalk'?moving:0,terrainZone:r.zone,groundHeight:ground,interaction:s.mode,relatedId:s.related,thirst:Math.round(s.thirst),energy:Math.round(s.energy),site:['drink','graze','feed'].includes(s.mode)?s.mode:null,siteProgress:clamp(((source?.time??seconds)-s.since)/Math.max(1,s.until-s.since)),collisionRadius:footprint(r)};
     }
     function exportState(engine){
         return engine?{time:engine.time,items:[...engine.items.values()].sort((a,b)=>a.id-b.id).map(s=>({...s}))}:null;

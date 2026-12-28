@@ -6,7 +6,7 @@ const demo=()=>fixture(new Map(),{DEMO_RESEARCH_SCENARIO:true});
 const test=(name,fn)=>{fn();console.log('PASS '+name);};
 test('marine deed, compatible assignments, connected viewing gallery and expansion',()=>{
  const f=demo(),r=f.run;
- assert.equal(r('animals.length'),8);assert.equal(r('CanopyGuests.analyse(parkDevelopment).reserveAccess.has("west")'),true);
+ assert.equal(r('animals.length'),9);assert.equal(r('CanopyGuests.analyse(parkDevelopment).reserveAccess.has("west")'),true);
  assert.ok(r('CanopyReserves.occupied(parkDevelopment,parkDevelopment.canopy.reserves[2]).length===2'));
  assert.equal(r('CanopyReserves.marine(parkDevelopment.canopy.reserves[2]).depth'),24);
  assert.equal(r('safeAssignment(speciesFor(1),sectorList[6],"Paddock 5")'),false);
@@ -26,7 +26,7 @@ test('2,000 seconds of three-dimensional swept collision checks, actual dives an
 test('save and reload genuine depth; invalid records rejected; v9 migration preserves park',()=>{
  const f=demo(),r=f.run;r('for(let i=0;i<35;i++)tickBiosphere();saveGame()');const y=r('ecologyEngine.items.get(4).y'),g=fixture(f.storage);assert.equal(g.run('ecologyEngine.items.get(4).y'),y);
  const bad=JSON.parse(JSON.stringify(g.run('snapshotGame()')));bad.ecology.state.items.find(s=>s.id===4).y=2;assert.throws(()=>g.run('validateGame('+JSON.stringify(bad)+')'),/Invalid ecology position/);
- const old=JSON.parse(JSON.stringify(fixture().run('snapshotGame()')));old.version=9;const migrated=fixture(new Map([['isla-terminal-v107-save',JSON.stringify(old)]]));assert.equal(migrated.run('snapshotGame().version'),11);assert.equal(migrated.run('animals.length'),1);assert.ok(migrated.storage.has('isla-terminal-v107-save'));
+ const old=JSON.parse(JSON.stringify(fixture().run('snapshotGame()')));old.version=9;const migrated=fixture(new Map([['isla-terminal-v107-save',JSON.stringify(old)]]));assert.equal(migrated.run('snapshotGame().version'),12);assert.equal(migrated.run('animals.length'),1);assert.ok(migrated.storage.has('isla-terminal-v107-save'));
  g.run("animals[3].hunger=80;careForAnimal(animals[3],'feed');tickBiosphere()");assert.equal(g.run('ecologyEngine.items.get(4).mode'),'feed');assert.equal(g.run('animals[3].hunger'),35);
  assert.ok(g.run('moveAnimal(animals[3],sectorList[6],paddocksBySector[sectorList[6]][0])'));assert.ok(!g.run('ecologyEngine.items.has(4)'));
 });

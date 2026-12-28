@@ -45,6 +45,6 @@ test('real Three.js custom floor, ten fence sides, animated skeletal resident an
 });
 test('v7 saves migrate without adding demo features or discarding old storage',()=>{
  const f=fixture(),raw=JSON.parse(JSON.stringify(f.run('snapshotGame()')));raw.version=7;
- const g=fixture(new Map([['isla-terminal-v105-save',JSON.stringify(raw)]]));assert.equal(g.run('snapshotGame().version'),11);assert.equal(g.run('animals.length'),1);assert.ok(g.storage.has('isla-terminal-v105-save'));assert.ok(g.storage.has('isla-terminal-v109-save'));
+ const g=fixture(new Map([['isla-terminal-v105-save',JSON.stringify(raw)]]));assert.equal(g.run('snapshotGame().version'),12);assert.equal(g.run('animals.length'),1);assert.ok(g.storage.has('isla-terminal-v105-save'));assert.ok(g.storage.has('isla-terminal-v1010-save'));
 });
 console.log('5 Custom Sanctuaries groups passed.');

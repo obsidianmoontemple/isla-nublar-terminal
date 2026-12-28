@@ -221,6 +221,7 @@ function initApp() {
             const lagoon=CanopyReserves.add(d,'west',6,104,'Paddock 5');if(lagoon){paddocksBySector[sectorList[6]].push(lagoon.pad);for(const id of [14,1006])animals.push(makeAnimal(speciesFor(id),sectorList[6],lagoon.pad,12));CanopyWorks.addPath(d,[{x:27,z:31.75},{x:15,z:33.5},{x:2,z:40}]);}
             for(const p of [[70,10],[90,10]])ParkDevelopment.acquire(d,0,CanopyPlan.cell(...p));
             const aviary=CanopyReserves.add(d,'north',5,104,'Paddock 5');if(aviary){paddocksBySector[sectorList[5]].push(aviary.pad);for(const id of [12,1011,1015])animals.push(makeAnimal(speciesFor(id),sectorList[5],aviary.pad,12));CanopyWorks.addPath(d,[{x:77,z:40},{x:76,z:20},{x:80,z:2}]);}
+            if(basin){const mother=animals.find(a=>a.paddock===basin.pad&&a.speciesId===1);mother.trait='Cuttlefish Camouflage';const father=makeAnimal(speciesFor(1),sectorList[0],basin.pad,12,mother.trait);father.sex='Male';animals.push(father);}
             containmentState??=Containment.create();businessSync();businessState.guests=Math.min(18,CanopyGuests.analyse(d).capacity);
         }
     }
@@ -239,7 +240,7 @@ function initApp() {
     refreshGameUI();
     byId('demoWelcome').hidden=!(typeof DEMO_RESEARCH_SCENARIO!=='undefined'&&DEMO_RESEARCH_SCENARIO);
     switchTab('business');
-    logMessage(restored ? 'Saved park restored. Terminal v10.9.0 online.' : 'Terminal v10.9.0 online.');
+    logMessage(restored ? 'Saved park restored. Terminal v10.10.0 online.' : 'Terminal v10.10.0 online.');
     if(typeof DEMO_RESEARCH_SCENARIO!=='undefined'&&DEMO_RESEARCH_SCENARIO&&!restored)logMessage('Demo research grant: 600 Amber, 850 DNA and 8 additional starter genomes and a G1 showcase resident. Upgrade your lab and discover more in Expeditions.','Genetics');
     startBiosphereClock();
     document.addEventListener('visibilitychange', () => {
@@ -247,6 +248,7 @@ function initApp() {
     });
 }
 
+function viewDemoBreeding(){switchTab('hatchery');const a=animals.find(a=>a.sex==='Female'&&animals.some(b=>b.sex==='Male'&&a.speciesId===b.speciesId&&Breeding.sameHabitat(a,b)));if(a){byId('breedMother').value=String(a.id);refreshBreeding();}}
 function viewDemoShowcase(){const i=animals.findIndex(a=>speciesFor(a.speciesId)?.hybrid);if(i>=0)jumpToFeed(i);else switchTab('biosphere');}
 function getUnlockedDinos() {
     return dinoDatabase.filter(d => d.hybrid || genomeVault[d.name]?.count >= d.requiredShards);

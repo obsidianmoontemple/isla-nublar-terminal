@@ -4,7 +4,7 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),vm=require('node:vm'),{execFileSync}=require('node:child_process');
 const root=path.resolve(__dirname,'..'),tmp=fs.mkdtempSync(path.join(os.tmpdir(),'park-offline-')),file=path.join(tmp,'review.html'),demo=process.argv.includes('--demo');
 async function main(){
-    execFileSync(process.execPath,[path.join(root,'tools/build-offline.cjs'),file,...(demo?['--demo']:[])]);
+    execFileSync(process.execPath,[path.join(root,'tools/build-offline.cjs'),file,...(demo?['--demo']:[]),...(process.argv.includes('--economy-preview')?['--economy-preview']:[])]);
     const html=fs.readFileSync(file,'utf8'),scripts=[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m=>m[1]);
     const cssNodes=[],doc={createElement:()=>({}),head:{appendChild:n=>cssNodes.push(n)}};
     const context=vm.createContext({URL,Blob,atob,document:doc});
@@ -51,7 +51,13 @@ async function main(){
     if(demo){const cash=f.run('businessState.cash');assert.ok(f.run('claimPrestige("first-land")'));assert.equal(f.run('businessState.cash'),cash+450);assert.equal(f.run('claimPrestige("first-land")'),false);const resumed=fixture(f.storage,{URL,Blob,atob});assert.ok(resumed.run('prestigeState.claimed.includes("first-land")'));}
     else assert.equal(f.run('claimPrestige("first-land")'),false);
     assert.equal(f.frames.size,0);
-    assert.ok([...f.storage.keys()].every(k=>k.startsWith(demo?'park-control-offline-demo':'park-control-offline-review')));
+    const namespace=(demo?'park-control-offline-demo':'park-control-offline-review')+(process.argv.includes('--economy-preview')?'-v119-economy':'');
+    assert.ok([...f.storage.keys()].every(k=>k.startsWith(namespace)));
+    if(process.argv.includes('--economy-preview')){
+        f.run("switchTab('business');businessSection('overview');businessSetting('revenueModel','development');businessSection('finance')");
+        const before=f.run('JSON.stringify(snapshotGame())');assert.ok(f.run('businessForecast()'));assert.equal(f.run('JSON.stringify(snapshotGame())'),before);
+        assert.match(f.ids.businessForecastNote.textContent,/does not spend funds/);
+    }
     assert.match(f.run("OFFLINE_ASSETS['assets/biome-atlas.png']"),/^blob:/);
     assert.match(f.run('SpecimenArt.sheets[0].file'),/^blob:/);
     f.run("switchTab('parkMap')");assert.equal(f.ids.canopyStudio.hidden,false);assert.equal(f.run('IslandWorld.allParcels.length'),128);f.run("developmentMode('masterplan')");assert.equal(f.ids.parkMapArt.src,refs['assets/park-masterplan.webp']);assert.match(f.ids.mapCount0.textContent,demo?/3 living/:/1 living/);

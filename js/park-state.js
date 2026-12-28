@@ -611,6 +611,17 @@ function resumeLocalSaves(){
     if(!ok){saveBlocked=true;return false;}
     showSaveRecovery(damagedRaw!==null?'Local saving resumed. You can still download the damaged data during this session.':'Local saving resumed.');return true;
 }
+function exportCheckpoint(){
+    try{
+        const raw=localStorage.getItem(SAVE_CHECKPOINT_KEY);
+        if(raw===null){logMessage('No saved checkpoint yet. Export the current park instead.');return false;}
+        validateGame(JSON.parse(raw));
+        // Download the original verified archive, not current or migrated state.
+        const url=URL.createObjectURL(new Blob([raw],{type:'application/json'}));
+        const a=document.createElement('a');a.href=url;a.download='prehistoric-park-checkpoint.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+        logMessage('Verified checkpoint exported. Current park is unchanged.');return true;
+    }catch{logMessage('Checkpoint unavailable or unreadable. Export the current park instead.');return false;}
+}
 function exportGame() {
     const blob = new Blob([JSON.stringify(snapshotGame(), null, 2)], {type:'application/json'});
     const url = URL.createObjectURL(blob);

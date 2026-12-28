@@ -6,6 +6,8 @@ const root=path.resolve(__dirname,'..');
 const read=p=>fs.readFileSync(path.join(root,p),'utf8');
 const out=path.resolve(process.argv[2]||'The-Living-Park-v11.8.0.html');
 const demo=process.argv.includes('--demo');
+// Optional isolated preview storage avoids replacing an earlier offline build's save.
+const storageNamespace=(demo?'park-control-offline-demo':'park-control-offline-review')+(process.argv.includes('--economy-preview')?'-v119-economy':'');
 const names=fs.readdirSync(path.join(root,'assets')).filter(n=>/\.(png|webp)$/.test(n));
 const assets=Object.fromEntries(names.map(n=>['assets/'+n,[n.endsWith('.png')?'image/png':'image/webp',fs.readFileSync(path.join(root,'assets',n)).toString('base64')]]));
 let html=read('index.html');
@@ -43,8 +45,8 @@ html=html.replace(/<script src="([^?]+)\?[^"]+"><\/script>/g,(_m,file)=>{
     let js=read(file);
     if(file==='js/specimen-art.js')js=js.replace("'assets/specimens-'+(i+1)+'.webp'","OFFLINE_ASSETS['assets/specimens-'+(i+1)+'.webp']");
     if(file!=='vendor/three.min.js')js=js.replace(/'assets\/[^']+\.(png|webp)'/g,match=>'OFFLINE_ASSETS['+match+']');
-    if(file==='js/park-state.js')js=js.replaceAll('isla-terminal-v',demo?'park-control-offline-demo-v':'park-control-offline-review-v');
-    if(file==='js/pbr-environment.js')js=js.replace(/const preferenceKey\s*=\s*'([^']+)'/,'const preferenceKey = "park-control-offline-'+(demo?'demo':'review')+'-graphics"').replace(/const atmosphereKey\s*=\s*'([^']+)'/,'const atmosphereKey = "park-control-offline-'+(demo?'demo':'review')+'-atmosphere"');
+    if(file==='js/park-state.js')js=js.replaceAll('isla-terminal-v',storageNamespace+'-v');
+    if(file==='js/pbr-environment.js')js=js.replace(/const preferenceKey\s*=\s*'([^']+)'/,'const preferenceKey = "'+storageNamespace+'-graphics"').replace(/const atmosphereKey\s*=\s*'([^']+)'/,'const atmosphereKey = "'+storageNamespace+'-atmosphere"');
     return '<script>\n'+js.replace(/<\/script/gi,'<\\/script')+'\n</script>';
 });
 html=html.replace('</body>',()=> '<!-- Three.js license:\n'+read('vendor/three.LICENSE.txt')+'\n-->\n</body>');

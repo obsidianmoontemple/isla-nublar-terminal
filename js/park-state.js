@@ -531,34 +531,85 @@ function queueRoutineSave(){
     }
     return true;
 }
+// Keep a known-good checkpoint separately from the main slot. Never silently
+// replace an unreadable current save with a fresh park.
+const SAVE_CHECKPOINT_KEY=SAVE_KEY+'-checkpoint',SAVE_DAMAGED_KEY=SAVE_KEY+'-damaged';
+let lastGoodSave=null,lastCheckpointAt=-Infinity,saveBlocked=false,damagedRaw=null,saveRecoveryMessage='';
+function showSaveRecovery(message=''){
+    saveRecoveryMessage=message;const panel=byId('saveRecovery');if(!panel)return;
+    panel.hidden=!message;text('saveRecoveryMessage',message);
+    byId('saveRecoveryExport').hidden=damagedRaw===null;
+    byId('saveRecoveryResume').hidden=!saveBlocked;
+}
+function storeDamagedSave(raw){
+    damagedRaw=raw;
+    try{const existing=localStorage.getItem(SAVE_DAMAGED_KEY);
+        // Keep an earlier, different unreadable save instead of overwriting it.
+        if(existing!==null&&existing!==raw)return false;
+        localStorage.setItem(SAVE_DAMAGED_KEY,raw);return localStorage.getItem(SAVE_DAMAGED_KEY)===raw;
+    }catch{return false;}
+}
 function saveGame() {
     if(routineSaveHandle!==null){
         routineSaveToken++;
         if(typeof window.cancelIdleCallback==='function')window.cancelIdleCallback(routineSaveHandle);
         routineSaveHandle=null;
     }
+    if(saveBlocked){text('saveStatus','Autosave paused — protect your existing progress');return false;}
     try {
-        localStorage.setItem(SAVE_KEY, JSON.stringify(snapshotGame()));
-        text('saveStatus', 'Saved locally');
-        return true;
+        const raw=JSON.stringify(snapshotGame()),previous=lastGoodSave,now=Date.now();
+        localStorage.setItem(SAVE_KEY,raw);lastGoodSave=raw;
+        // A checkpoint is best-effort and rate limited; the main save must still
+        // work under storage pressure. Keep the previous in-memory valid save.
+        if(now-lastCheckpointAt>=60000||now<lastCheckpointAt){lastCheckpointAt=now;
+            try{if(previous!==null||localStorage.getItem(SAVE_CHECKPOINT_KEY)===null)localStorage.setItem(SAVE_CHECKPOINT_KEY,previous??raw);}catch(_){}
+        }
+        text('saveStatus','Saved locally');return true;
     } catch {
-        text('saveStatus', 'Local save unavailable — export a backup');
-        return false;
+        text('saveStatus','Local save unavailable — export a backup');return false;
     }
 }
 function loadGame() {
+    let candidates=[],primaryBad=false,primaryProtected=false,firstBad=null,original=null;
     try {
-        const raw = localStorage.getItem(SAVE_KEY) || localStorage.getItem(VERSION_17_SAVE_KEY) || localStorage.getItem(VERSION_16_SAVE_KEY) || localStorage.getItem(VERSION_15_SAVE_KEY) || localStorage.getItem(VERSION_14_SAVE_KEY) || localStorage.getItem(VERSION_13_SAVE_KEY) || localStorage.getItem(VERSION_12_SAVE_KEY) || localStorage.getItem(VERSION_11_SAVE_KEY) || localStorage.getItem(VERSION_10_SAVE_KEY) || localStorage.getItem(VERSION_9_SAVE_KEY) || localStorage.getItem(VERSION_8_SAVE_KEY) || localStorage.getItem(VERSION_7_SAVE_KEY) || localStorage.getItem(VERSION_6_SAVE_KEY) || localStorage.getItem(VERSION_5_SAVE_KEY) || localStorage.getItem(VERSION_4_SAVE_KEY) || localStorage.getItem(VERSION_3_SAVE_KEY) || localStorage.getItem(PREVIOUS_SAVE_KEY) || localStorage.getItem(LEGACY_SAVE_KEY);
-        if (!raw) { text('saveStatus', 'New game — not saved yet'); return false; }
-        const validated=validateGame(JSON.parse(raw));
-        applyValidatedGame(validated);
-        if(validated.migrated){saveGame();text('saveStatus','Older progress migrated; original backup retained');}
-        else text('saveStatus', 'Saved game loaded');
-        return true;
+        for(const key of [SAVE_KEY,SAVE_CHECKPOINT_KEY,VERSION_17_SAVE_KEY,VERSION_16_SAVE_KEY,VERSION_15_SAVE_KEY,VERSION_14_SAVE_KEY,VERSION_13_SAVE_KEY,VERSION_12_SAVE_KEY,VERSION_11_SAVE_KEY,VERSION_10_SAVE_KEY,VERSION_9_SAVE_KEY,VERSION_8_SAVE_KEY,VERSION_7_SAVE_KEY,VERSION_6_SAVE_KEY,VERSION_5_SAVE_KEY,VERSION_4_SAVE_KEY,VERSION_3_SAVE_KEY,PREVIOUS_SAVE_KEY,LEGACY_SAVE_KEY]){
+            const raw=localStorage.getItem(key);if(raw!==null)candidates.push({key,raw});
+        }
+        for(const {key,raw} of candidates){
+            let validated;
+            try{validated=validateGame(JSON.parse(raw));}catch{
+                firstBad??=raw;if(key===SAVE_KEY){primaryBad=true;primaryProtected=storeDamagedSave(raw);}continue;
+            }
+            applyValidatedGame(validated);lastGoodSave=raw;
+            if(primaryBad&&!primaryProtected){
+                saveBlocked=true;showSaveRecovery('A damaged local save could not be backed up safely. Recovered a playable park, but autosave is paused. Download the damaged save or import a known-good backup.');text('saveStatus','Recovered backup — autosave paused');return true;
+            }
+            if(key!==SAVE_KEY||validated.migrated){
+                if(primaryBad||key===SAVE_CHECKPOINT_KEY)showSaveRecovery('Recovered from '+(key===SAVE_CHECKPOINT_KEY?'the last known-good checkpoint':'an older valid save')+'. '+(primaryBad?'The damaged original was preserved for download. ':'')+'Your progress may be slightly earlier.');
+                if(saveGame())text('saveStatus',primaryBad?'Backup recovered — original preserved':key===SAVE_CHECKPOINT_KEY?'Checkpoint recovered':'Older progress migrated; original backup retained');
+            }else{
+                text('saveStatus','Saved game loaded');
+                try{original=localStorage.getItem(SAVE_DAMAGED_KEY);if(original!==null){damagedRaw=original;showSaveRecovery('A previously damaged save is preserved. Download it if you need help recovering it.');}}catch(_){}
+            }
+            return true;
+        }
+        if(!candidates.length){text('saveStatus','New game — not saved yet');return false;}
+        damagedRaw=firstBad;saveBlocked=true;
+        showSaveRecovery('No readable local save was found. Your original data has not been overwritten. You can play temporarily, export the damaged file, or import a valid backup.');
+        text('saveStatus','Unreadable save — autosave paused');return false;
     } catch {
-        text('saveStatus', 'Save unavailable or invalid; new game loaded');
-        return false;
+        saveBlocked=true;showSaveRecovery('Browser storage cannot be read. Play is available, but autosave is paused. Export a backup to preserve this session.');text('saveStatus','Storage unavailable — autosave paused');return false;
     }
+}
+function exportDamagedSave(){
+    if(damagedRaw===null)return false;const url=URL.createObjectURL(new Blob([damagedRaw],{type:'application/octet-stream'}));
+    const a=document.createElement('a');a.href=url;a.download='prehistoric-park-damaged-save.txt';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);return true;
+}
+function resumeLocalSaves(){
+    if(!saveBlocked||!confirm('Resume saving this park and replace the unreadable current slot? Export your damaged data first if you want to keep it.'))return false;
+    saveBlocked=false;lastGoodSave=JSON.stringify(snapshotGame());lastCheckpointAt=-Infinity;const ok=saveGame();
+    if(!ok){saveBlocked=true;return false;}
+    showSaveRecovery(damagedRaw!==null?'Local saving resumed. You can still download the damaged data during this session.':'Local saving resumed.');return true;
 }
 function exportGame() {
     const blob = new Blob([JSON.stringify(snapshotGame(), null, 2)], {type:'application/json'});
@@ -574,9 +625,10 @@ async function importGame(file) {
         const validated = validateGame(JSON.parse(await file.text()));
         if (!confirm('Replace your current park progress with this saved game?')) return;
         stopMiningSession();
-        applyValidatedGame(validated);
-        refreshGameUI(); switchTab('sectors'); saveGame();
-        logMessage('Game backup imported.');
+        FieldExplorer.close();
+        applyValidatedGame(validated);saveBlocked=false;lastGoodSave=JSON.stringify(snapshotGame());lastCheckpointAt=-Infinity;
+        refreshGameUI(); switchTab('sectors'); const ok=saveGame();if(ok)showSaveRecovery(damagedRaw!==null?'Imported a valid backup. The damaged data remains available for download.':'');
+        logMessage(ok?'Game backup imported.':'Game backup loaded in memory; local save failed. Export the current park to preserve this session.');
     } catch (error) { logMessage(`Import rejected: ${error.message}`); }
     finally { byId('importSaveFile').value = ''; }
 }

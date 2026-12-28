@@ -17,7 +17,7 @@ means functional in development builds, not necessarily merged or deployed.
 | 11.6 | The Lost Ages | Expeditions, discoveries, collectible artifacts, earned decor, genomes |
 | 11.7 | Park Prestige | Prestige, missions, progression, achievements and rewards |
 | 11.8 | The Living Park | Explorable 3D field sites, regional construction blueprints, shared PBR atmosphere implemented; wildlife/visitor visual polish and GPU/device acceptance outstanding |
-| 11.9 | The Grand Opening | Single-player commercial readiness, tutorials, balance, mobile, accessibility, save reliability, Kickstarter demo |
+| 11.9 | The Grand Opening | Single-player commercial readiness; save recovery and optional guided walkthrough foundation implemented; balance, mobile/accessibility acceptance, Kickstarter polish outstanding |
 | 12.0 | A Connected World | Accounts, online parks, gifting, opt-in controlled sabotage, trading, secure Cloudflare/Stripe commerce |
 
 Currencies: Cash ($), Amber, DNA, Diamonds (premium or exceptional rare finds).

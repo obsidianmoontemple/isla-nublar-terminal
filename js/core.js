@@ -126,6 +126,29 @@ let activeFeedIndex = 0;
 let activeSectorFilter = "Zone A: Canopy / Jungle";
 let animationFrameId = null;
 
+// The optional guide is a walkthrough, not a quest or a source of currency.
+// Store only its navigation position, independent of park progress and saves.
+const ParkGuide=(()=>{
+    const key=SAVE_KEY+'-guide',steps=[
+        {title:'Take charge of your island',tab:'business',button:'Executive desk',text:'Your park has four resources: Cash for construction and operations, Amber for upgrades, DNA for genetics and rare Diamonds. Use Finance for costs and revenue, and Operations to manage the simulation.',hint:()=>Business.money(businessState.cash)+' available · '+amber+' Amber · '+dna+' DNA'},
+        {title:'Choose your park experience',tab:'ops',button:'Open operations',text:'Choose how much pressure you want. Independently adjust hunger, stress, breaches and other difficulty options. A relaxing sanctuary and a high-stakes containment park use the same controls.',hint:()=>'Your difficulty settings can be changed at any time.'},
+        {title:'Build your district',tab:'parkMap',button:'Open park map',text:'Use the builder to place available decor, paths and facilities on owned land. Visitor attractions need connected paths. Buy adjacent land only when you need room.',hint:()=>parkDevelopment.canopy.items.length+' placed objects · '+ParkDevelopment.owned(parkDevelopment,0)+' owned parcels'},
+        {title:'Watch your residents',tab:'parkView',button:'Open live cameras',text:'Select an animal, inspect its needs, and watch its behavior. Use graphics quality and atmosphere to tune the view. Marine and aerial residents have their own habitat views.',hint:()=>animals.length+' living specimens'},
+        {title:'Explore a dig site',tab:'miningScreen',button:'Open expeditions',text:'Choose a site and purchase a permit with Cash. Survey before excavating; use the 3D site or the excavation grid. Fossils advance genomes, and rare finds can unlock buildable decor.',hint:()=>expeditionState.active?'A field permit is active. Resume it anytime.':expeditionState.finds+' discoveries recorded'},
+        {title:'Grow your genetic collection',tab:'genomeVault',button:'Open genome vault',text:'Collect enough shards to unlock a genome, then use the Hatchery to incubate a compatible specimen. The Genetics Lab allows traits and later-generation hybrids with operational costs.',hint:()=>getUnlockedDinos().length+' unlocked genomes'},
+        {title:'Prepare for opening day',tab:'business',button:'Review guest operations',text:'Monitor staff, visitor experiences, reputation, complaints, and daily operating results. Use Prestige for optional goals and Operations to export a backup of your progress.',hint:()=>businessState.reputation+'% park reputation'}
+    ];
+    let position=0,shown=false,finished=false;
+    function persist(){try{localStorage.setItem(key,JSON.stringify({position,shown,finished}));}catch(_){}}
+    function restore(newPark){try{const raw=localStorage.getItem(key),v=raw?JSON.parse(raw):null;if(v&&Number.isInteger(v.position)&&v.position>=0&&v.position<steps.length&&typeof v.shown==='boolean'&&typeof v.finished==='boolean'){position=v.position;shown=v.shown&&!v.finished;finished=v.finished;}else shown=newPark;}catch(_){shown=newPark;}render();}
+    function render(){const panel=byId('parkGuide');if(!panel)return;panel.hidden=!shown;if(!shown)return;const step=steps[position];text('guideProgress','Step '+(position+1)+' of '+steps.length);text('guideTitle',step.title);text('guideText',step.text);text('guideHint',step.hint());text('guideOpenScreen',step.button);byId('guidePrevious').disabled=position===0;text('guideNext',position===steps.length-1?'Finish guide':'Next');}
+    function open(){if(finished){finished=false;position=0;}shown=true;persist();switchTab('business');render();}
+    function hide(){shown=false;persist();render();}
+    function finish(){finished=true;shown=false;persist();render();}
+    function move(delta){if(delta===1&&position===steps.length-1){finish();return;}position=Math.max(0,Math.min(steps.length-1,position+(delta<0?-1:1)));persist();render();}
+    function visit(){const s=steps[position];switchTab(s.tab);if(position===steps.length-1)businessSection('relations');else if(position===0)businessSection('overview');}
+    return {restore,render,open,hide,finish,move,visit,position:()=>position,shown:()=>shown};
+})();
 function switchTab(tabId, event) {
     const panel = document.getElementById(tabId);
     if (!panel) return;
@@ -141,6 +164,7 @@ function switchTab(tabId, event) {
         b.setAttribute('aria-current', active ? 'page' : 'false');
     });
     panel.classList.add('active');
+    if(tabId==='business')ParkGuide.render();
     document.body?.classList.add('clean-screen');
     if(byId('terminalScreen'))byId('terminalScreen').value=tabId==='sectorDetailView'?'sectors':tabId;
     if(tabId==='business')refreshBusiness();
@@ -245,7 +269,7 @@ function initApp() {
     initMiningCanvas();
     refreshGameUI();capturePrestige();EnvironmentPBR.setAtmosphere(EnvironmentPBR.getAtmosphere());
     byId('demoWelcome').hidden=!(typeof DEMO_RESEARCH_SCENARIO!=='undefined'&&DEMO_RESEARCH_SCENARIO);
-    switchTab('business');
+    switchTab('business');ParkGuide.restore(!restored&&!(typeof DEMO_RESEARCH_SCENARIO!=='undefined'&&DEMO_RESEARCH_SCENARIO));
     logMessage(restored ? 'Saved park restored. Terminal v11.8.0 online.' : 'Terminal v11.8.0 online.');
     if(typeof DEMO_RESEARCH_SCENARIO!=='undefined'&&DEMO_RESEARCH_SCENARIO&&!restored)logMessage('Demo research grant: 600 Amber, 850 DNA and 8 additional starter genomes and a G1 showcase resident. Upgrade your lab and discover more in Expeditions.','Genetics');
     startBiosphereClock();

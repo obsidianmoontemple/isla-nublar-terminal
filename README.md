@@ -1,6 +1,14 @@
-# Prehistoric Park Control — v11.7.0 Park Prestige
+# Prehistoric Park Control — v11.8.0 The Living Park
 
 Static browser park-management simulation. Open `index.html` through a static HTTP server or GitHub Pages; no build step or backend is required.
+
+## v11.8.0 — The Living Park (draft)
+
+- Explore six original 3D expedition regions on foot: Verdant Formation, Cinder Basin, Tidal Shale, Frostbound Moraine, Skyfall Escarpment and Ancient Amber Grove. A real first-person camera, mouse/touch look, WASD/arrow movement, assisted routes, selectable survey markers and minimap share the existing 30-tile permits. Survey and excavation require physical proximity in this view. Rock, tent, marker and shoreline collision uses the same deterministic layout as rendering. The excavation grid remains available as an accessible alternative and fallback on devices without WebGL.
+- Discover six regional construction blueprint recipes, plus extra recoverable decorations. Blueprint caches occur on roughly 52% of permits, on one hidden productive layer, not guaranteed to be uncovered within the budget. Earned recipes unlock six original buildable models, including four visitor attractions. Unlocks do not grant free construction: the normal owned-land, placement, wallet and inventory checks apply. Two additional Prestige goals track actual discovery and construction.
+- Shared atmosphere settings: clear, overcast, rain, dusk, moonlit night or automatic. Auto cycles every 90 simulated seconds. Weather changes lighting, fog, reflections, wet surface roughness, wind, water and quality-scaled precipitation; underwater cameras preserve their distinct palette and do not show rain. All settings are cosmetic and independent of stress, finance and animal health. Existing PBR materials and geometry are reused; the new landscapes are procedural rather than photographed or scanned assets.
+- Save schema 18 preserves earlier wallets, permits, animals, construction and Prestige data. New fields store field position and the blueprint archive; old completed tiles cannot retroactively pay rewards. Local editing and play remain offline, not a secure online economy.
+- Build `node tools/build-offline.cjs /path/to/The-Living-Park-v11.8.0.html` with optional `--demo`. Run `node tests/living-park.cjs` and existing regression suites. Automated checks use actual Three.js geometry and camera math with a mock renderer, not a GPU rasterization or subjective art review. Final visual polish, animation consistency and device-performance acceptance remain separate from these checks.
 
 ## v11.7.0 — Park Prestige (draft)
 

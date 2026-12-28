@@ -3,14 +3,18 @@
 const ParkDevelopment=(()=>{
     const width=CanopyPlan.WIDTH,tiles=CanopyPlan.TILES,entry=5;
     const catalog=CanopyPlan.catalog;
-    const create=()=>({districts:Array.from({length:8},(_,z)=>Array.from({length:tiles},(_,i)=>z===0&&i===entry?'':null)),inventory:Object.fromEntries(Object.keys(catalog).map(k=>[k,k==='trail'?2:k==='garden'?1:0])),finds:0,canopy:CanopyPlan.newState()});
+    const create=()=>({blueprints:{},districts:Array.from({length:8},(_,z)=>Array.from({length:tiles},(_,i)=>z===0&&i===entry?'':null)),inventory:Object.fromEntries(Object.keys(catalog).map(k=>[k,k==='trail'?2:k==='garden'?1:0])),finds:0,canopy:CanopyPlan.newState()});
     const valid=(z,i)=>Number.isInteger(z)&&z>=0&&z<8&&Number.isInteger(i)&&i>=0&&i<tiles;
     const neighbors=i=>{const {col,row}=CanopyPlan.grid(i);return [[col-1,row],[col+1,row],[col,row-1],[col,row+1]].filter(([x,z])=>x>=0&&x<width&&z>=0&&z<width).map(([x,z])=>CanopyPlan.index(x,z));};
     const owned=(s,z)=>s.districts[z].filter(x=>x!==null).length;
     const canBuy=(s,z,i)=>valid(z,i)&&s.districts[z][i]===null&&(owned(s,z)===0?i===entry:neighbors(i).some(n=>s.districts[z][n]!==null));
     const landCost=(s,z)=>1800+owned(s,z)*360+z*90;
     function acquire(s,z,i){if(!canBuy(s,z,i))return false;s.districts[z][i]='';return true;}
-    function addItem(s,k){if(!Object.hasOwn(catalog,k)||s.inventory[k]>=128)return false;s.inventory[k]++;return true;}
+    function addItem(s,k){if(!Object.hasOwn(catalog,k)||!CanopyPlan.unlocked(s,k)||s.inventory[k]>=128)return false;s.inventory[k]++;return true;}
+    function unlockBlueprint(s,k,permit,day){
+        if(!CanopyPlan.isBlueprint(k)||CanopyPlan.unlocked(s,k)||!Number.isSafeInteger(permit)||permit<1||permit>=1000000||!Number.isSafeInteger(day)||day<0||day>1000000)return false;
+        s.blueprints??={};s.blueprints[k]={permit,day,site:CanopyPlan.blueprintSites[k]};return true;
+    }
     function place(s,z,i,k){if(!valid(z,i)||!CanopyPlan.legacy.includes(k)||s.districts[z][i]!==''||s.inventory[k]<=0)return false;if(z===0){const p=CanopyPlan.center(i);return Boolean(CanopyPlan.add(s,k,p.x,p.z,0));}s.inventory[k]--;s.districts[z][i]=k;return true;}
     function remove(s,z,i){if(!valid(z,i))return false;if(z===0){const p=CanopyPlan.center(i),item=CanopyPlan.pointAt(s,p.x,p.z);if(item)return CanopyPlan.store(s,item.id);}const k=s.districts[z][i];if(!Object.hasOwn(catalog,k)||!addItem(s,k))return false;s.districts[z][i]='';return true;}
     function stats(s){
@@ -39,10 +43,11 @@ const ParkDevelopment=(()=>{
             const seen=new Set([entry]),queue=[entry];while(queue.length){for(const n of neighbors(queue.shift()))if(n<d.length&&d[n]!==null&&!seen.has(n)){seen.add(n);queue.push(n);}}
             if(seen.size!==all.length)invalid();return [...d,...Array(tiles-d.length).fill(null)];
         });
-        const inventory={};for(const k of Object.keys(catalog)){const n=v.inventory[k]??(!CanopyPlan.legacy.includes(k)&&v.canopy==null?0:undefined);if(!Number.isSafeInteger(n)||n<0||n>128)invalid();inventory[k]=n;}
-        const state={districts,inventory,finds:v.finds};CanopyPlan.restore(state,v.canopy,v.districts[0].length===16);return state;
+        const blueprints={};if(v.blueprints!=null){if(typeof v.blueprints!=='object'||Array.isArray(v.blueprints))invalid();for(const [k,b] of Object.entries(v.blueprints)){if(!CanopyPlan.isBlueprint(k)||!b||b.site!==CanopyPlan.blueprintSites[k]||!Number.isSafeInteger(b.permit)||b.permit<1||b.permit>=1000000||!Number.isSafeInteger(b.day)||b.day<0||b.day>1000000)invalid();blueprints[k]={permit:b.permit,day:b.day,site:b.site};}}
+        const inventory={};for(const k of Object.keys(catalog)){const n=v.inventory[k]??((!CanopyPlan.legacy.includes(k)&&v.canopy==null||CanopyPlan.isBlueprint(k)&&v.blueprints==null)?0:undefined);if(!Number.isSafeInteger(n)||n<0||n>128||n>0&&!CanopyPlan.unlocked({blueprints},k))invalid();inventory[k]=n;}
+        const state={districts,inventory,blueprints,finds:v.finds};CanopyPlan.restore(state,v.canopy,v.districts[0].length===16);return state;
     }
-    return {catalog,create,restore,canBuy,landCost,acquire,addItem,place,remove,stats,discover,owned,tiles,entry};
+    return {catalog,create,restore,canBuy,landCost,acquire,addItem,unlockBlueprint,place,remove,stats,discover,owned,tiles,entry};
 })();
 let parkDevelopment=ParkDevelopment.create(),developmentZone=1,developmentTile=5,parkMapMode='build';
 function developmentMode(mode){

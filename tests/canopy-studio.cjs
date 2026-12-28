@@ -4,9 +4,9 @@ const ctx=vm.createContext({T,console});
 for(const k of ['canopy-plan','park-development','canopy-models'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../js',k+'.js'),'utf8'),ctx);
 const C=vm.runInContext('CanopyPlan',ctx),P=vm.runInContext('ParkDevelopment',ctx),M=vm.runInContext('CanopyModels',ctx);
 const test=(name,fn)=>{fn();console.log('PASS '+name);};
-test('all 24 original models have finite geometry and conservative footprint bounds',()=>{
+test('all 30 original models have finite geometry and conservative footprint bounds',()=>{
  const mats=M.materials(T,'medium',false);for(const k of C.keys){const o=C.catalog[k],g=M.create(T,k,mats),b=new T.Box3().setFromObject(g);assert.ok(g.children.length>=2,k);assert.ok(b.max.y>.05,k);assert.ok(Math.max(Math.abs(b.min.x),Math.abs(b.max.x))<=o.w/2+.001,k);assert.ok(Math.max(Math.abs(b.min.z),Math.abs(b.max.z))<=o.d/2+.001,k);for(const m of g.children){assert.ok(m.geometry.attributes.position.array.every(Number.isFinite),k);assert.ok(m.geometry.attributes.normal.array.every(Number.isFinite),k);m.geometry.dispose();}}
- assert.equal(C.keys.length,24);assert.ok(fs.statSync(path.join(__dirname,'../assets/canopy-catalog.webp')).size>100000);
+ assert.equal(C.keys.length,30);assert.ok(fs.statSync(path.join(__dirname,'../assets/canopy-catalog.webp')).size>100000);
 });
 test('rotation, cross-parcel placement, inventory, overlap and rollback',()=>{
  const s=P.create();assert.ok(!C.check(s,'lodge',39,30,0).ok);assert.ok(P.acquire(s,0,6));assert.ok(C.check(s,'hotel',39,30,15).ok);

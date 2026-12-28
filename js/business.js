@@ -15,7 +15,7 @@ const VisitorOperations=(()=>{
     ];
     const profileNames=profiles.map(p=>p.name);
     const venues={
-        cafe:['meal',48],hotel:['lodging',24],museum:['exhibit',48],conservatory:['exhibit',32],
+        cafe:['meal',48],hotel:['lodging',24],museum:['exhibit',48],conservatory:['exhibit',32],bp_gallery:['exhibit',44],bp_tidal:['exhibit',50],bp_frost:['rest',18],bp_sky:['view',32],
         lodge:['view',24],tower:['view',20],bench:['rest',12],pergola:['rest',18],garden:['rest',15],fountain:['rest',12],pond:['rest',12]
     };
     const int=(v,min,max)=>Number.isSafeInteger(v)&&v>=min&&v<=max;

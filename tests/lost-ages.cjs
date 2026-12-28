@@ -34,7 +34,7 @@ test('action exhaustion closes permit; archive rejects impossible steps, scan du
 test('v15 migration retains currency, specimens and construction, no new permits or free currency; quick drill remains accessible',()=>{
  const g=fixture(),a=JSON.parse(g.run('JSON.stringify(snapshotGame())'));a.version=15;delete a.expeditions;
  const raw=JSON.stringify(a),storage=new Map([['isla-terminal-v115-save',raw]]),h=fixture(storage),z=h.run;
- assert.equal(z('snapshotGame().version'),17);assert.equal(z('businessState.cash'),a.business.cash);assert.equal(z('animals.length'),a.animals.length);assert.equal(z('expeditionState.nextId'),1);assert.equal(storage.get('isla-terminal-v115-save'),raw);assert.ok(storage.has('isla-terminal-v117-save'));
+ assert.equal(z('snapshotGame().version'),18);assert.equal(z('businessState.cash'),a.business.cash);assert.equal(z('animals.length'),a.animals.length);assert.equal(z('expeditionState.nextId'),1);assert.equal(storage.get('isla-terminal-v115-save'),raw);assert.ok(storage.has('isla-terminal-v118-save'));
  z('switchTab("miningScreen");startMiningDrill()');assert.equal(z('miningActive'),true);assert.equal(h.ids.fieldPanel.hidden,true);assert.equal(h.ids.quickSurveyPanel.hidden,false);z('setExpeditionMode("field")');assert.equal(z('miningActive'),false);assert.equal(h.ids.fieldPanel.hidden,false);
 });
 console.log(checks+' Lost Ages groups passed.');

@@ -1,10 +1,10 @@
 // Build a portable review copy, with short object URLs for all embedded original assets.
-// Usage: node tools/build-offline.cjs /path/to/Park-Prestige-v11.7.0.html
+// Usage: node tools/build-offline.cjs /path/to/The-Living-Park-v11.8.0.html
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const root=path.resolve(__dirname,'..');
 const read=p=>fs.readFileSync(path.join(root,p),'utf8');
-const out=path.resolve(process.argv[2]||'Park-Prestige-v11.7.0.html');
+const out=path.resolve(process.argv[2]||'The-Living-Park-v11.8.0.html');
 const demo=process.argv.includes('--demo');
 const names=fs.readdirSync(path.join(root,'assets')).filter(n=>/\.(png|webp)$/.test(n));
 const assets=Object.fromEntries(names.map(n=>['assets/'+n,[n.endsWith('.png')?'image/png':'image/webp',fs.readFileSync(path.join(root,'assets',n)).toString('base64')]]));
@@ -44,12 +44,12 @@ html=html.replace(/<script src="([^?]+)\?[^"]+"><\/script>/g,(_m,file)=>{
     if(file==='js/specimen-art.js')js=js.replace("'assets/specimens-'+(i+1)+'.webp'","OFFLINE_ASSETS['assets/specimens-'+(i+1)+'.webp']");
     if(file!=='vendor/three.min.js')js=js.replace(/'assets\/[^']+\.(png|webp)'/g,match=>'OFFLINE_ASSETS['+match+']');
     if(file==='js/park-state.js')js=js.replaceAll('isla-terminal-v',demo?'park-control-offline-demo-v':'park-control-offline-review-v');
-    if(file==='js/pbr-environment.js')js=js.replace(/const preferenceKey\s*=\s*'([^']+)'/,'const preferenceKey = "park-control-offline-graphics"');
+    if(file==='js/pbr-environment.js')js=js.replace(/const preferenceKey\s*=\s*'([^']+)'/,'const preferenceKey = "park-control-offline-'+(demo?'demo':'review')+'-graphics"').replace(/const atmosphereKey\s*=\s*'([^']+)'/,'const atmosphereKey = "park-control-offline-'+(demo?'demo':'review')+'-atmosphere"');
     return '<script>\n'+js.replace(/<\/script/gi,'<\\/script')+'\n</script>';
 });
 html=html.replace('</body>',()=> '<!-- Three.js license:\n'+read('vendor/three.LICENSE.txt')+'\n-->\n</body>');
 const scripts=[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
-if(scripts.length!==20)throw Error('Expected 20 inline scripts, got '+scripts.length);
+if(scripts.length!==21)throw Error('Expected 21 inline scripts, got '+scripts.length);
 for(const s of scripts)new vm.Script(s[1]);
 if(/<script\s+src=|<link rel="stylesheet"/.test(html))throw Error('External asset remains');
 fs.writeFileSync(out,html);

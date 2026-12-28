@@ -1,6 +1,14 @@
-# Prehistoric Park Control — v10.8.0 The Deep
+# Prehistoric Park Control — v10.9.0 The Living Skies
 
 Static browser park-management simulation. Open `index.html` through a static HTTP server or GitHub Pages; no build step or backend is required.
+
+## v10.9.0 — The Living Skies (draft)
+- A new north development deed is dedicated to a roofed flight reserve. Buy the two gallery parcels, build a 104m, 132m or 160m aviary with 30m, 40m or 50m internal height, attach a public promenade, and assign eligible flying specimens. Costs include the structure; upkeep scales with roof height. Existing east/west reserves and custom terrestrial sanctuaries remain intact.
+- Authentic three-axis flight with climb, descent, soaring, flapping, deterministic destinations, low-energy return to one of five separate nesting/feeding clearings, folded wings at rest and real feeding animation. Conservative body envelopes and analytic simultaneous swept-distance checks prevent crossed flight paths, roof/wall penetration and overlapping bodies. Vertical clearance includes separately measured posed skin near the ground.
+- The original 3D scene renders a continuous steel-framed roof and wall net, textured meadow, shallow ornamental pool, five nest clearings and a connected eye-level viewing deck. The resident camera follows real altitude; the status reports activity and altitude. All original eight flying rigs are supported (including birds, pterosaurs and Meganeura).
+- Save schema 11 migrates v10 without discarding marine positions, and validates aerial coordinates and species suitability. Fresh demo: 47 of 64 parcels, seven connected paths, 44 guest capacity and eight residents, including Pteranodon, Quetzalcoatlus and Meganeura. Select **Explore aviary** or use the reserve's viewing and tracking controls.
+- Build `node tools/build-offline.cjs /path/to/Living-Skies-v10.9.0.html` (optional `--demo`). Run `node tests/living-skies.cjs`, prior regression and offline tests. New suite covers purchases, expansion, 3,000 five-resident flight ticks, actual wing folding, landing/feeding, eight sampled skinned-mesh envelopes, archive migration and Three.js scene/camera logic.
+- Scope: fixed northern flight enclosure and ground nesting/feeding clearings; no reproductive nesting, elevated branch perching, aerial escape and manned recovery, custom aviary shapes or fully photorealistic asset overhaul yet. Existing broad weather, needs, security settings and land recovery remain available. Actual browser/GPU visual acceptance still required.
 
 ## v10.8.0 — The Deep (draft)
 - Develop either external coastal deed as a fully aquatic lagoon: 104, 132 or 160 metres wide, with 24, 32 or 40 metres of water depth respectively. Excavation costs are included in the quote and expansion preserves the paddock and residents. The overhead plan distinguishes water and land; the visitor deck connects to the existing park network.

@@ -202,7 +202,7 @@ function initApp() {
         seedAnimals();
         if(typeof DEMO_RESEARCH_SCENARIO!=='undefined'&&DEMO_RESEARCH_SCENARIO){
             amber=600;dna=850;
-            for(const id of [2,3,4,14,17,1001,1006,1011,1015]){const sp=baseSpecies.find(x=>x.id===id);genomeVault[sp.name].count=sp.requiredShards;}
+            for(const id of [2,3,4,12,14,17,1001,1006,1011,1015]){const sp=baseSpecies.find(x=>x.id===id);genomeVault[sp.name].count=sp.requiredShards;}
             // One showcase resident lets a potential backer see and sponsor an
             // expressed phenotype immediately; all further research costs apply.
             const host=geneUnlocked(4),q=GeneticEnterprise.quote(host,['m:2','m:6'],geneUnlocked);
@@ -219,6 +219,8 @@ function initApp() {
             const basin=CanopyReserves.addCustom(d,0,corners,0,'Paddock 6','Jade Basin');if(basin){paddocksBySector[sectorList[0]].push(basin.pad);animals.push(makeAnimal(speciesFor(1),sectorList[0],basin.pad,12));CanopyWorks.addPath(d,[{x:77,z:40},{x:77,z:49},{x:68,z:58.5}]);}
             for(const i of [4,8])ParkDevelopment.acquire(d,0,i);
             const lagoon=CanopyReserves.add(d,'west',6,104,'Paddock 5');if(lagoon){paddocksBySector[sectorList[6]].push(lagoon.pad);for(const id of [14,1006])animals.push(makeAnimal(speciesFor(id),sectorList[6],lagoon.pad,12));CanopyWorks.addPath(d,[{x:27,z:31.75},{x:15,z:33.5},{x:2,z:40}]);}
+            for(const p of [[70,10],[90,10]])ParkDevelopment.acquire(d,0,CanopyPlan.cell(...p));
+            const aviary=CanopyReserves.add(d,'north',5,104,'Paddock 5');if(aviary){paddocksBySector[sectorList[5]].push(aviary.pad);for(const id of [12,1011,1015])animals.push(makeAnimal(speciesFor(id),sectorList[5],aviary.pad,12));CanopyWorks.addPath(d,[{x:77,z:40},{x:76,z:20},{x:80,z:2}]);}
             containmentState??=Containment.create();businessSync();businessState.guests=Math.min(18,CanopyGuests.analyse(d).capacity);
         }
     }
@@ -237,7 +239,7 @@ function initApp() {
     refreshGameUI();
     byId('demoWelcome').hidden=!(typeof DEMO_RESEARCH_SCENARIO!=='undefined'&&DEMO_RESEARCH_SCENARIO);
     switchTab('business');
-    logMessage(restored ? 'Saved park restored. Terminal v10.8.0 online.' : 'Terminal v10.8.0 online.');
+    logMessage(restored ? 'Saved park restored. Terminal v10.9.0 online.' : 'Terminal v10.9.0 online.');
     if(typeof DEMO_RESEARCH_SCENARIO!=='undefined'&&DEMO_RESEARCH_SCENARIO&&!restored)logMessage('Demo research grant: 600 Amber, 850 DNA and 8 additional starter genomes and a G1 showcase resident. Upgrade your lab and discover more in Expeditions.','Genetics');
     startBiosphereClock();
     document.addEventListener('visibilitychange', () => {
@@ -553,6 +555,7 @@ function syncHabitatControls() {
 // Custom habitats are viewed in the real park geometry; never pretend the
 // generic climate-scene camera is live inside a player-drawn enclosure.
 function viewDemoLagoon(){const a=animals.find(a=>CanopyReserves.marine(CanopyReserves.find(parkDevelopment,sectorList.indexOf(a.zone),a.paddock)));if(!a){switchTab('parkMap');logMessage('Marine lagoon has no residents. Add a compatible marine specimen.');return;}parkMapMode='build';switchTab('parkMap');CanopyStudio.openResident(a.id);}
+function viewDemoAviary(){const a=animals.find(a=>CanopyReserves.aviary(CanopyReserves.find(parkDevelopment,sectorList.indexOf(a.zone),a.paddock)));if(!a){switchTab('parkMap');logMessage('The aviary has no flying residents yet.');return;}parkMapMode='build';switchTab('parkMap');CanopyStudio.openResident(a.id);}
 function actualReserveCamera(){const a=activeAnimal(),r=a&&CanopyReserves.find(parkDevelopment,sectorList.indexOf(a.zone),actualPaddock(a));if(!a||!CanopyReserves.realCamera(r)||isEscaped(a)||CanopyReserves.incident(r))return false;parkMapMode='build';switchTab('parkMap');return CanopyStudio.openResident(a.id);}
 function loadOpticFeed(index) {
     const initial=animals[index];if(!initial)return;

@@ -226,6 +226,8 @@ function initApp() {
             for(const z of [70,90,110,130,150])ParkDevelopment.acquire(d,0,CanopyPlan.cell(150,z));
             const wetland=CanopyReserves.add(d,'south',4,104,'Paddock 5');if(wetland){paddocksBySector[sectorList[4]].push(wetland.pad);animals.push(makeAnimal(speciesFor(17),sectorList[4],wetland.pad,12));
                 for(const route of [[{x:118,z:40},{x:148,z:40},{x:150,z:61}],[{x:150,z:61},{x:150,z:86},{x:150,z:111}],[{x:150,z:111},{x:150,z:152},{x:141,z:158}]])CanopyWorks.addPath(d,route);}
+            // Connected examples, using the same placement and access validator as regular parks.
+            CanopyPlan.add(d,'hotel',94,32,0,false);CanopyPlan.add(d,'museum',108,48,180,false);CanopyPlan.add(d,'bench',11,31,0,false);
             containmentState??=Containment.create();businessSync();businessState.guests=Math.min(18,CanopyGuests.analyse(d).capacity);
         }
     }
@@ -244,7 +246,7 @@ function initApp() {
     refreshGameUI();
     byId('demoWelcome').hidden=!(typeof DEMO_RESEARCH_SCENARIO!=='undefined'&&DEMO_RESEARCH_SCENARIO);
     switchTab('business');
-    logMessage(restored ? 'Saved park restored. Terminal v10.11.0 online.' : 'Terminal v10.11.0 online.');
+    logMessage(restored ? 'Saved park restored. Terminal v10.12.0 online.' : 'Terminal v10.12.0 online.');
     if(typeof DEMO_RESEARCH_SCENARIO!=='undefined'&&DEMO_RESEARCH_SCENARIO&&!restored)logMessage('Demo research grant: 600 Amber, 850 DNA and 8 additional starter genomes and a G1 showcase resident. Upgrade your lab and discover more in Expeditions.','Genetics');
     startBiosphereClock();
     document.addEventListener('visibilitychange', () => {

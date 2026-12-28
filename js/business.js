@@ -1,3 +1,107 @@
+// District service economy. Six business windows are resolved once on the
+// park-day boundary, independent of render rate and the representative crowd.
+const VisitorOperations=(()=>{
+    const bounds=Object.freeze({meal:[4,35,12],lodging:[25,150,65],exhibit:[0,30,8],limit:[1,900,900]});
+    const kinds=['meal','lodging','exhibit','view','rest'],paid=['meal','lodging','exhibit'];
+    const costs={meal:4,lodging:15,exhibit:1,view:0,rest:0};
+    const labels={meal:'Dining',lodging:'Accommodation',exhibit:'Paid attractions',view:'Wildlife viewing',rest:'Rest & shade'};
+    const caseKinds={meal:'Dining service complaint',lodging:'Accommodation complaint',exhibit:'Attraction access complaint',view:'Viewing access complaint',rest:'Rest area complaint'};
+    const profiles=[
+        {name:'Families',weights:[.88,.16,.43,.88,.66],budgets:[19,85,13]},
+        {name:'Wildlife enthusiasts',weights:[.70,.18,.62,.99,.46],budgets:[23,100,19]},
+        {name:'Holidaymakers',weights:[.83,.43,.41,.75,.72],budgets:[27,125,17]},
+        {name:'Researchers',weights:[.66,.21,.82,.93,.32],budgets:[20,95,23]}
+    ];
+    const profileNames=profiles.map(p=>p.name);
+    const venues={
+        cafe:['meal',48],hotel:['lodging',24],museum:['exhibit',48],conservatory:['exhibit',32],
+        lodge:['view',24],tower:['view',20],bench:['rest',12],pergola:['rest',18],garden:['rest',15],fountain:['rest',12],pond:['rest',12]
+    };
+    const int=(v,min,max)=>Number.isSafeInteger(v)&&v>=min&&v<=max;
+    const defaultPolicy=()=>Object.fromEntries(Object.entries(bounds).map(([k,v])=>[k,v[2]]));
+    function policy(raw){const out=defaultPolicy();if(raw===undefined)return out;for(const k of Object.keys(bounds)){const [min,max]=bounds[k];if(!int(raw?.[k],min,max))throw Error('Invalid visitor policy archive.');out[k]=raw[k];}return out;}
+    function configure(s,k,value){if(!Object.hasOwn(bounds,k)||!int(value,bounds[k][0],bounds[k][1]))return false;s.visitorPolicy[k]=value;return true;}
+    function definition(key){if(typeof key!=='string')return null;return Object.hasOwn(venues,key)?venues[key]:/^reserve-(east|west|north|south|custom-[1-6])$/.test(key)?['view',36]:null;}
+    function validId(id,key){if(!int(id,-10,999999)||id===0)return false;if(!key.startsWith('reserve-'))return id>0;const site=key.slice(8),fixed={east:-1,west:-2,north:-9,south:-10};return id===(Object.hasOwn(fixed,site)?fixed[site]:-2-Number(site.slice(7)));}
+    const price=(p,k)=>paid.includes(k)?p[k]:0;
+    // Stable integer pseudorandom values; a report is reproducible without RNG
+    // state. Each visitor gets a cohort and at most one request of each type.
+    function unit(day,i,j){let a=Math.imul(day+1,0x9e3779b1)^Math.imul(i+7,0x85ebca6b)^Math.imul(j+11,0xc2b2ae35);a=Math.imul(a^(a>>>16),0x7feb352d);a=Math.imul(a^(a>>>15),0x846ca68b);return ((a^(a>>>16))>>>0)/4294967296;}
+    const slotChoices=[[2,2,3,3,4],[0,1,1,2,4],[1,2,3,4,5],[0,1,2,3,4],[2,3,4,5]];
+    function report(s,day,demand,guests,development){
+        const p={...s.visitorPolicy},districtGuests=Math.min(guests,development.guestCapacity||0);
+        const services=Object.fromEntries(kinds.map(k=>[k,{requested:0,served:0,pricedOut:0,wait:0,revenue:0}]));
+        const cohorts=profiles.map(()=>0),list=[],ids=new Set();
+        for(const v of development.visitorVenues||[]){const def=definition(v.key);if(!def||!validId(v.id,v.key)||ids.has(v.id)||!Number.isFinite(v.distance))continue;ids.add(v.id);
+            list.push({id:v.id,key:v.key,kind:def[0],capacity:def[1],distance:Math.max(0,v.distance),requested:0,served:0,wait:0,revenue:0,queue:[]});}
+        list.sort((a,b)=>a.id-b.id);
+        const byKind=Object.fromEntries(kinds.map(k=>[k,list.filter(v=>v.kind===k)]));
+        const requests=Array.from({length:6},()=>[]);
+        for(let i=0;i<districtGuests;i++){
+            const n=unit(day,i,0),pi=n<.39?0:n<.69?1:n<.88?2:3,profile=profiles[pi];cohorts[pi]++;
+            for(let j=0;j<kinds.length;j++){
+                const k=kinds[j],a=services[k];if(unit(day,i,10+j)>=profile.weights[j])continue;
+                if(j<3&&price(p,k)>Math.round(profile.budgets[j]*(.7+.6*unit(day,i,20+j)))){a.pricedOut++;continue;}
+                a.requested++;
+                const slots=slotChoices[j],slot=slots[Math.floor(unit(day,i,30+j)*slots.length)];requests[slot].push({k,slot,i});
+            }
+        }
+        // A shift yields two paid transactions per employee per window. Free
+        // galleries/rest areas have their own throughput, not checkout labor.
+        for(let w=0;w<6;w++){
+            for(const v of list)v.queue=v.queue.filter(r=>w-r.slot<=1);
+            for(const r of requests[w]){
+                let selected=null,best=Infinity;
+                for(const v of byKind[r.k]){
+                    if(v.served>=v.capacity)continue;
+                    const score=v.distance/155+v.queue.length/Math.max(1,v.capacity/6)*3+v.served/v.capacity+unit(day,r.i,Math.imul(v.id,7)+77)*2.4;
+                    if(score<best){best=score;selected=v;}
+                }
+                if(selected){selected.requested++;selected.queue.push(r);}
+            }
+            let labour=s.staff.guest*2;
+            const slots=list.map(v=>Math.min(v.capacity-v.served,v.kind==='lodging'?v.capacity:Math.floor((w+1)*v.capacity/6)-Math.floor(w*v.capacity/6)));
+            // Rotate venues each window; no fixed café wins every shared shift.
+            const shiftCapacity=slots.slice();
+            const serve=(v,i)=>{const r=v.queue.shift(),a=services[v.kind],wait=(w-r.slot)*90+Math.min(80,Math.round((shiftCapacity[i]-slots[i])*90/Math.max(1,shiftCapacity[i])));
+                v.served++;v.wait+=wait;v.revenue+=price(p,v.kind);a.served++;a.wait+=wait;a.revenue+=price(p,v.kind);slots[i]--;};
+            for(let i=0;i<list.length;i++){const v=list[i];if(paid.includes(v.kind))continue;while(v.queue.length&&slots[i]>0)serve(v,i);}
+            while(labour>0){let progress=false;for(let q=0;q<list.length&&labour>0;q++){const i=(q+day+w)%list.length,v=list[i];if(!paid.includes(v.kind)||!v.queue.length||slots[i]<=0)continue;serve(v,i);labour--;progress=true;}if(!progress)break;}
+        }
+        const revenue=kinds.reduce((n,k)=>n+services[k].revenue,0),supplyCost=kinds.reduce((n,k)=>n+costs[k]*services[k].served,0);
+        return {day,demand,admitted:guests,turnedAway:Math.max(0,demand-guests),districtGuests,guestStaff:s.staff.guest,ticket:s.ticket,policy:p,cohorts,services,revenue,supplyCost,
+            venues:list.map(({id,key,kind,capacity,requested,served,wait,revenue})=>({id,key,kind,capacity,requested,served,wait,revenue}))};
+    }
+    function impact(r){
+        if(!r.districtGuests)return 0;
+        let want=0,served=0,priced=0,wait=0;
+        for(const k of kinds){const a=r.services[k];want+=a.requested+a.pricedOut;served+=a.served;priced+=a.pricedOut;wait+=a.wait;}
+        return want?Math.round(6*served/want-24*(want-served-priced*.45)/want-Math.min(9,wait/Math.max(1,served)/10)):0;
+    }
+    function complaint(r){
+        if(!r.districtGuests)return null;
+        let selected=null;
+        for(const k of kinds){const a=r.services[k],miss=a.requested-a.served;if(miss>=3&&miss>=a.requested*.3&&(!selected||miss>selected.count))selected={kind:caseKinds[k],count:miss,cost:Math.min(450,60+miss*8)};}
+        return selected;
+    }
+    function restoreReport(raw,day){
+        if(raw===undefined||raw===null)return null;
+        const fail=()=>{throw Error('Invalid visitor operations archive.');};
+        if(!raw||raw.day!==day||!int(raw.day,1,33333334)||!int(raw.demand,0,100000)||!int(raw.admitted,0,900)||raw.admitted>raw.demand||
+            !int(raw.districtGuests,0,raw.admitted)||!int(raw.guestStaff,0,30)||raw.turnedAway!==raw.demand-raw.admitted||!int(raw.ticket,5,100))fail();
+        if(!raw.policy)fail();const p=policy(raw.policy);if(raw.admitted>p.limit||!Array.isArray(raw.cohorts)||raw.cohorts.length!==4||raw.cohorts.some(n=>!int(n,0,raw.districtGuests))||raw.cohorts.reduce((n,v)=>n+v,0)!==raw.districtGuests)fail();
+        const services={};
+        for(const k of kinds){const a=raw.services?.[k];if(!a||!int(a.requested,0,raw.districtGuests)||!int(a.pricedOut,0,paid.includes(k)?raw.districtGuests-a.requested:0)||!int(a.served,0,a.requested)||!int(a.wait,0,a.served*170)||a.revenue!==a.served*price(p,k))fail();services[k]={requested:a.requested,pricedOut:a.pricedOut,served:a.served,wait:a.wait,revenue:a.revenue};}
+        const revenue=kinds.reduce((n,k)=>n+services[k].revenue,0),supplyCost=kinds.reduce((n,k)=>n+costs[k]*services[k].served,0);
+        if(paid.reduce((n,k)=>n+services[k].served,0)>raw.guestStaff*12)fail();
+        if(raw.revenue!==revenue||raw.supplyCost!==supplyCost||!Array.isArray(raw.venues)||raw.venues.length>970)fail();
+        const ids=new Set(),venues=raw.venues.map(v=>{const def=definition(v?.key);if(!v||!def||!validId(v.id,v.key)||ids.has(v.id)||v.kind!==def[0]||v.capacity!==def[1]||!int(v.requested,0,raw.districtGuests)||!int(v.served,0,Math.min(v.requested,v.capacity))||!int(v.wait,0,v.served*170)||v.revenue!==v.served*price(p,v.kind))fail();ids.add(v.id);return {id:v.id,key:v.key,kind:v.kind,capacity:v.capacity,requested:v.requested,served:v.served,wait:v.wait,revenue:v.revenue};});
+        for(const k of kinds){const vs=venues.filter(v=>v.kind===k),a=services[k];if(vs.reduce((n,v)=>n+v.requested,0)>a.requested||['served','wait','revenue'].some(f=>vs.reduce((n,v)=>n+v[f],0)!==a[f]))fail();}
+        return {day:raw.day,demand:raw.demand,admitted:raw.admitted,turnedAway:raw.turnedAway,districtGuests:raw.districtGuests,guestStaff:raw.guestStaff,ticket:raw.ticket,policy:p,cohorts:[...raw.cohorts],services,revenue,supplyCost,venues};
+    }
+    return {defaultPolicy,policy,configure,definition,report,impact,complaint,restoreReport,kinds,labels,profileNames,caseKinds};
+})();
+
 // Executive economy: deterministic local simulation, independent of graphical rendering.
 // No real-money transactions or authoritative premium balances are implemented here.
 const Business = (() => {
@@ -16,7 +120,7 @@ const Business = (() => {
         return {cash:25000,diamonds:0,finds:0,open:!(security.incident&&!security.incident.drill),ticket:35,insured:false,settings:{...defaults},
             staff:Object.fromEntries(Object.entries(departments).map(([k,v])=>[k,v.start])),rations:0,medical:0,marketing:0,
             arrears:0,reputation:80,guests:0,satisfaction:85,lastDay:Math.floor(time/30),ledger:[],cases:[],nextCase:1,
-            income:0,outgo:0,lastReport:null,seenInjuries:security.humanInjuries||0,seenLosses:security.humanLosses||0,lastBreach:security.incident?.id||0,injuredUntil:0};
+            income:0,outgo:0,lastReport:null,visitorPolicy:VisitorOperations.defaultPolicy(),visitorReport:null,seenInjuries:security.humanInjuries||0,seenLosses:security.humanLosses||0,lastBreach:security.incident?.id||0,injuredUntil:0};
     }
     const formatter=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0});
     const money=n=>formatter.format(n);
@@ -68,23 +172,25 @@ const Business = (() => {
         const priceFactor=limit(1-(s.ticket-35)/90,.15,1.4);
         const demandFactor={relaxed:1.3,normal:1,hard:.72}[s.settings.demand];
         const demand=Math.round((60+diversity*15+Math.min(world.animals.length,60)*2+development.appeal*2)*(s.reputation/100)*priceFactor*demandFactor*(s.marketing>0?1.45:1));
-        s.guests=s.open&&!real?Math.max(0,Math.min(demand,capacity)):0;
-        s.satisfaction=Math.round(limit(45+welfare*.36+service*.22-(s.ticket>60?12:0)-(demand>capacity?8:0)+(s.staff.guest>0?limit(development.guestService||0,0,12):0),0,100));
+        const operating=s.open&&!real;
+        s.guests=operating?Math.max(0,Math.min(demand,capacity,s.visitorPolicy.limit)):0;
+        s.visitorReport=VisitorOperations.report(s,day,operating?demand:0,s.guests,development);
+        s.satisfaction=Math.round(limit(45+welfare*.36+service*.22-(s.ticket>60?12:0)-(demand>capacity&&s.guests===capacity?8:0)+(s.staff.guest>0?limit(development.guestService||0,0,12):0)+VisitorOperations.impact(s.visitorReport),0,100));
         if(s.guests)s.reputation=limit(s.reputation+(s.satisfaction>=76?1:s.satisfaction<55?-3:0),0,100);
-        const districtGuests=Math.min(s.guests,development.guestCapacity||0),extra=Math.min(districtGuests*5,development.guestConcessions||0);
-        const admissions=s.guests*s.ticket,concessions=s.guests*7+extra;
+        const admissions=s.guests*s.ticket,baseConcessions=s.guests*7,extra=s.visitorReport.revenue,concessions=baseConcessions+extra;
         const sponsorships=Math.max(0,Math.min(world.sponsorships||0,cap-s.cash));
         if(sponsorships)earn(s,sponsorships,day,'Genetic sponsorships');
         const contracts=world.animals.length?Math.min(5,s.staff.research)*180:0;
         const payroll=Object.entries(departments).reduce((n,[k,d])=>n+s.staff[k]*d.salary,0);
         const utilities=120+world.paddocks*12+world.boosts*45+development.upkeep,feed=world.animals.length*18,insurance=s.insured?210:0;
-        const expenses=s.settings.expenses?payroll+utilities+feed+insurance:0;
-        if(admissions)earn(s,admissions,day,'Admissions');if(concessions)earn(s,concessions,day,'Concessions');if(contracts)earn(s,contracts,day,'Research contract');
-        if(s.settings.expenses){for(const [label,cost] of [['Payroll',payroll],['Utilities & upkeep',utilities],['Animal upkeep',feed],['Insurance premium',insurance]])if(cost)charge(s,cost,day,label,true);}
-        if(s.settings.complaints&&s.guests&&s.satisfaction<76&&day%3===0)addCase(s,'Guest service complaint',day,120);
+        const guestSupplies=s.settings.expenses?s.visitorReport.supplyCost:0;
+        const expenses=s.settings.expenses?payroll+utilities+feed+insurance+guestSupplies:0;
+        if(admissions)earn(s,admissions,day,'Admissions');if(baseConcessions)earn(s,baseConcessions,day,'General park concessions');if(extra)earn(s,extra,day,'District venue sales');if(contracts)earn(s,contracts,day,'Research contract');
+        if(s.settings.expenses){for(const [label,cost] of [['Payroll',payroll],['Utilities & upkeep',utilities],['Animal upkeep',feed],['Insurance premium',insurance],['District service supplies',guestSupplies]])if(cost)charge(s,cost,day,label,true);}
+        if(s.settings.complaints&&s.guests&&day%3===0){const c=VisitorOperations.complaint(s.visitorReport);if(c)addCase(s,c.kind,day,c.cost);else if(s.satisfaction<76)addCase(s,'Guest service complaint',day,120);}
         if(s.marketing>0)s.marketing--;
         s.cases=s.cases.filter(c=>c.status==='open'||day-c.day<8);
-        s.lastReport={day,admissions,concessions,contracts,sponsorships,payroll:s.settings.expenses?payroll:0,utilities:s.settings.expenses?utilities:0,feed:s.settings.expenses?feed:0,insurance:s.settings.expenses?insurance:0,net:admissions+concessions+contracts+sponsorships-expenses};
+        s.lastReport={day,admissions,concessions,contracts,sponsorships,payroll:s.settings.expenses?payroll:0,utilities:s.settings.expenses?utilities:0,feed:s.settings.expenses?feed:0,insurance:s.settings.expenses?insurance:0,guestSupplies,net:admissions+concessions+contracts+sponsorships-expenses};
         s.lastDay=day;return true;
     }
     function restore(v,time,security){
@@ -104,11 +210,14 @@ const Business = (() => {
         if(!['relaxed','normal','hard'].includes(v.settings.demand))bad();s.settings.demand=v.settings.demand;
         if(!Array.isArray(v.ledger)||v.ledger.length>40||!Array.isArray(v.cases)||v.cases.length>30)bad();
         s.ledger=v.ledger.map(e=>{if(!e||!int(e.day,0,day)||typeof e.label!=='string'||e.label.length>120||!int(e.amount,-cap,cap))bad();return {day:e.day,label:e.label,amount:e.amount};});
-        const ids=new Set();s.cases=v.cases.map(c=>{if(!c||!int(c.id,1,s.nextCase-1)||ids.has(c.id)||!int(c.day,0,day)||!['Guest service complaint','Responder liability claim'].includes(c.kind)||!['open','resolved'].includes(c.status)||!int(c.cost,0,cap))bad();ids.add(c.id);return {id:c.id,kind:c.kind,day:c.day,status:c.status,cost:c.cost};});
+        const ids=new Set();s.cases=v.cases.map(c=>{if(!c||!int(c.id,1,s.nextCase-1)||ids.has(c.id)||!int(c.day,0,day)||!['Guest service complaint','Responder liability claim',...Object.values(VisitorOperations.caseKinds)].includes(c.kind)||!['open','resolved'].includes(c.status)||!int(c.cost,0,cap))bad();ids.add(c.id);return {id:c.id,kind:c.kind,day:c.day,status:c.status,cost:c.cost};});
         if(v.lastReport!==null){const r=v.lastReport;if(!r||!int(r.day,1,day)||r.day!==s.lastDay)bad();s.lastReport={day:r.day};
             for(const k of ['admissions','concessions','contracts','payroll','utilities','feed','insurance','net']){if(!int(r[k],k==='net'?-cap:0,cap))bad();s.lastReport[k]=r[k];}
             if(r.sponsorships!==undefined&&!int(r.sponsorships,0,cap))bad();s.lastReport.sponsorships=r.sponsorships||0;
-            if(r.net!==r.admissions+r.concessions+r.contracts+s.lastReport.sponsorships-r.payroll-r.utilities-r.feed-r.insurance)bad();}
+            if(r.guestSupplies!==undefined&&!int(r.guestSupplies,0,cap))bad();s.lastReport.guestSupplies=r.guestSupplies||0;
+            if(r.net!==r.admissions+r.concessions+r.contracts+s.lastReport.sponsorships-r.payroll-r.utilities-r.feed-r.insurance-s.lastReport.guestSupplies)bad();}
+        s.visitorPolicy=VisitorOperations.policy(v.visitorPolicy);s.visitorReport=VisitorOperations.restoreReport(v.visitorReport,s.lastDay);
+        if(s.visitorReport){const r=s.visitorReport,b=s.lastReport;if(!b||b.admissions!==r.admitted*r.ticket||b.concessions!==r.admitted*7+r.revenue||![0,r.supplyCost].includes(b.guestSupplies))bad();}
         return s;
     }
     return {create,restore,departments,supplies,money,charge,earn,hire,release,purchase,discover,addCase,settle,payArrears,observe,closeDay};
@@ -123,7 +232,7 @@ function businessTick(){
     const s=businessState,day=businessDay(),wasOpen=s.open;
     let changed=Business.observe(s,containmentState,day);
     if(wasOpen&&!s.open)logMessage('EXECUTIVE ALERT · Admissions suspended during real containment breach.');
-    if(day>s.lastDay){Business.closeDay(s,day,{animals,paddocks:Object.values(paddocksBySector).reduce((n,p)=>n+p.length,0),boosts:zoneVoltages.filter((v,i)=>v>baseVoltages[i]).length,breach:Boolean(containmentState.incident&&!containmentState.incident.drill),sponsorships:geneDay(day),development:ParkDevelopment.stats(parkDevelopment)});const r=s.lastReport;logMessage('PARK DAY CLOSED · '+s.guests+' guests · operating result '+Business.money(r.net)+(r.sponsorships?' · '+Business.money(r.sponsorships)+' sponsorships':''),'Business');changed=true;}
+    if(day>s.lastDay){Business.closeDay(s,day,{animals,paddocks:Object.values(paddocksBySector).reduce((n,p)=>n+p.length,0),boosts:zoneVoltages.filter((v,i)=>v>baseVoltages[i]).length,breach:Boolean(containmentState.incident&&!containmentState.incident.drill),sponsorships:geneDay(day),development:ParkDevelopment.stats(parkDevelopment)});const r=s.lastReport;logMessage('PARK DAY CLOSED · '+s.guests+' guests · operating result '+Business.money(r.net)+(r.sponsorships?' · '+Business.money(r.sponsorships)+' sponsorships':'')+(s.visitorReport.revenue?' · '+Business.money(s.visitorReport.revenue)+' district sales':''),'Business');changed=true;}
     if(changed){updateResourceUI();if(byId('parkMap').classList.contains('active')&&parkMapMode==='build')CanopyStudio.refreshFunds();if(byId('business').classList.contains('active'))refreshBusiness();if(byId('genetics').classList.contains('active'))geneLabRefresh();refreshContainment();}
     return changed;
 }
@@ -149,6 +258,34 @@ function businessSetting(k,v){
     else if(k==='demand'&&['relaxed','normal','hard'].includes(v))s.settings.demand=v;
     else return;
     refreshBusiness();saveGame();
+}
+function visitorSetting(k,v){
+    businessSync();const ok=typeof v==='string'&&v.trim()!==''&&VisitorOperations.configure(businessState,k,Number(v));
+    if(!ok){if(Object.hasOwn(businessState.visitorPolicy,k))byId('visitor_'+k).value=String(businessState.visitorPolicy[k]);return;}
+    refreshVisitorOperations();saveGame();
+}
+function visitorVenueName(v){
+    if(v.id>0)return (CanopyPlan.catalog[v.key]?.name||v.key)+' #'+v.id;
+    const site=v.key.slice(8),r=parkDevelopment?.canopy.reserves.find(p=>p.site===site);
+    return (r?CanopyReserves.label(r):site.startsWith('custom-')?'Custom sanctuary '+site.slice(7):site.charAt(0).toUpperCase()+site.slice(1)+' reserve')+' · gallery';
+}
+function refreshVisitorOperations(){
+    if(!businessState||!byId('guestReportNote'))return;
+    const s=businessState,r=s.visitorReport,m=Business.money;
+    for(const [k,v] of Object.entries(s.visitorPolicy)){const el=byId('visitor_'+k);if(document.activeElement!==el)el.value=String(v);}
+    text('guestReportNote',r?'Completed park day '+r.day+' · '+r.admitted+' admissions, '+r.turnedAway+' turned away at admissions. '+(s.open?'Next report at the next park day.':'Admissions currently closed.'):'No district report yet. Your first report arrives at the next park-day settlement.');
+    const total=r?VisitorOperations.kinds.reduce((a,k)=>{const v=r.services[k];a.requested+=v.requested;a.served+=v.served;a.wait+=v.wait;return a;},{requested:0,served:0,wait:0}):null;
+    text('guestDistrict',r?r.districtGuests:'—');text('guestRevenue',r?m(r.revenue):'—');
+    text('guestFulfilled',total?(total.requested?Math.round(100*total.served/total.requested)+'%':'No orders'):'—');
+    text('guestWait',total?(total.served?Math.round(total.wait/total.served)+' min':'—'):'—');
+    businessRows('guestServiceRows',r?VisitorOperations.kinds.map(k=>{const a=r.services[k];return [VisitorOperations.labels[k],a.served+' / '+a.requested+' served'+(a.pricedOut?' · '+a.pricedOut+' priced out':'')+(a.revenue?' · '+m(a.revenue):'')];}):[['Awaiting report','—']]);
+    const trouble=r&&VisitorOperations.complaint(r),priced=r?VisitorOperations.kinds.reduce((n,k)=>n+r.services[k].pricedOut,0):0;
+    text('guestServiceAdvice',!r?'Connect a café, hotel, attraction, rest area or occupied wildlife gallery to the arrival path.':!r.districtGuests?'No district attendance. Open admissions, staff Guest Services and connect venues to the arrival pavilion.':trouble?trouble.kind.replace(' complaint','')+' · '+trouble.count+' missed requests. Connect another venue, recruit Guest Services staff or reduce admissions.':priced?priced+' potential service orders were declined at the current prices.':'Demand is being met without a major service backlog.');
+    businessRows('guestCohortRows',r?[['Park-wide demand',String(r.demand)],['Admitted / turned away',r.admitted+' / '+r.turnedAway],['Guest Services staff',String(r.guestStaff)],...VisitorOperations.profileNames.map((n,i)=>[n,String(r.cohorts[i])])]:[['No settled visitor mix','—']]);
+    businessOptions('guestVenue',r?r.venues.map(v=>[String(v.id),visitorVenueName(v)]):[]);
+    const v=r?.venues.find(v=>String(v.id)===byId('guestVenue').value);
+    byId('guestVenue').disabled=!v;
+    businessRows('guestVenueRows',v?[['Service',VisitorOperations.labels[v.kind]],['Requests / served',v.requested+' / '+v.served],['Daily throughput',String(v.capacity)],['Average wait',v.served?Math.round(v.wait/v.served)+' virtual min':'—'],['Revenue',m(v.revenue)]]:[['No available venue report','—']]);
 }
 function businessSection(value){
     if(!['overview','staff','finance','acquisitions','relations'].includes(value))return;
@@ -178,8 +315,8 @@ function refreshBusiness(){
     const k=byId('businessDepartment').value,d=Business.departments[k];
     text('businessDepartmentInfo',d?m(d.hire)+' hiring cost · '+m(d.salary)+'/day per employee':'Select a department');
     byId('businessHire').disabled=!d||s.staff[k]>=30||s.cash<d.hire;byId('businessRelease').disabled=!d||s.staff[k]<=0;
-    text('businessStaffNote',s.injuredUntil>businessDay()?'One responder is temporarily on medical leave.':'No active medical leave. Guest staffing sets capacity; engineering, veterinary and ranger coverage affect satisfaction; researchers generate contracts.');
-    businessRows('businessReport',r?[['Admissions',m(r.admissions)],['Concessions',m(r.concessions)],['Research contracts',m(r.contracts)],['Genetic sponsorships',m(r.sponsorships||0)],['Payroll',m(-r.payroll)],['Utilities & upkeep',m(-r.utilities)],['Animal upkeep',m(-r.feed)],['Insurance',m(-r.insurance)],['Operating result',m(r.net)]]:[['First operating report','At the next park day']]);
+    text('businessStaffNote',s.injuredUntil>businessDay()?'One responder is temporarily on medical leave.':'No active medical leave. Guest staffing sets admission capacity and district checkout throughput; engineering, veterinary and ranger coverage affect satisfaction; researchers generate contracts.');
+    businessRows('businessReport',r?[['Admissions',m(r.admissions)],...(s.visitorReport?[['General concessions',m(r.concessions-s.visitorReport.revenue)],['District venue sales',m(s.visitorReport.revenue)]]:[['Concessions',m(r.concessions)]]),['Research contracts',m(r.contracts)],['Genetic sponsorships',m(r.sponsorships||0)],['Payroll',m(-r.payroll)],['Utilities & upkeep',m(-r.utilities)],['Animal upkeep',m(-r.feed)],['Insurance',m(-r.insurance)],['District service supplies',m(-(r.guestSupplies||0))],['Operating result',m(r.net)]]:[['First operating report','At the next park day']]);
     businessRows('businessLedger',s.ledger.slice(0,12).map(e=>['Day '+(e.day+1)+' · '+e.label,m(e.amount)]));
     byId('businessPayArrears').disabled=!s.arrears||!s.cash;
     businessOptions('businessSupply',Object.entries(Business.supplies).map(([k,d])=>[k,d.name+' · '+m(d.cost)]));
@@ -191,4 +328,5 @@ function refreshBusiness(){
     text('businessCaseInfo',c?'Day '+(c.day+1)+' · '+m(c.cost)+' settlement.':'No open cases.');
     byId('businessSettle').disabled=!c||s.cash<c.cost;
     businessRows('businessCaseHistory',s.cases.slice(0,12).map(c=>[c.kind+' · day '+(c.day+1),c.status==='open'?'Open · '+m(c.cost):'Resolved']));
+    refreshVisitorOperations();
 }

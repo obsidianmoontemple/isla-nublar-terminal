@@ -34,9 +34,9 @@ test('narrow notches reject large bodies but admit smaller bodies when their act
 });
 test('v8 migration, valid outlying position roundtrip, and forged outside-fence coordinate rejection',()=>{
  const f=fixture(new Map(),{DEMO_RESEARCH_SCENARIO:true}),r=f.run;
- const old=JSON.parse(JSON.stringify(r('snapshotGame()')));old.version=8;
+ const old=JSON.parse(JSON.stringify(r('snapshotGame()')));old.version=8;old.parkDevelopment.canopy.reserves=old.parkDevelopment.canopy.reserves.filter(r=>r.site!=='west');old.parkDevelopment.canopy.paths=old.parkDevelopment.canopy.paths.filter(p=>p.id<6);old.animals=old.animals.filter(a=>a.id<=3);old.paddockCounts[6]=4;old.ecology.state.items=old.ecology.state.items.filter(a=>a.id<=3);
  const g=fixture(new Map([['isla-terminal-v106-save',JSON.stringify(old)]])),q=g.run;
- assert.equal(q('snapshotGame().version'),9);assert.equal(q('animals.length'),3);assert.ok(g.storage.has('isla-terminal-v106-save')&&g.storage.has('isla-terminal-v107-save'));
+ assert.equal(q('snapshotGame().version'),10);assert.equal(q('animals.length'),3);assert.ok(g.storage.has('isla-terminal-v106-save')&&g.storage.has('isla-terminal-v108-save'));
  q("let a=animals[2],rec=ecologyRecord(a),pose=ecologyEngine.items.get(a.id);Object.assign(pose,{x:45,z:15,px:45,pz:15});ecologySync();saveGame()");
  const h=fixture(g.storage),x=h.run;assert.equal(x('ecologyEngine.items.get(3).x'),45);assert.equal(x('ecologyEngine.items.get(3).z'),15);assert.ok(x('Ecology.inBounds(ecologyRecord(animals[2]),ecologyEngine.items.get(3))'));
  const bad=JSON.parse(JSON.stringify(x('snapshotGame()')));bad.ecology.state.items.find(s=>s.id===3).x=999;assert.throws(()=>x('validateGame('+JSON.stringify(bad)+')'),/Invalid ecology position/);

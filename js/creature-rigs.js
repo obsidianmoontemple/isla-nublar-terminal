@@ -1034,7 +1034,7 @@ const CreatureRigs=(()=>{
         const maxY=Math.max(box.max.y+.42,canFly?depth*.35:0),minY=Math.min(box.min.y-.22,canFly?-depth*.39:0);
         function swimAmount(pose){return clamp(pose.swimBlend??(pose.aquatic?1:0));}
         function immersion(pose,size){
-            if(!swimOffset)return 0;
+            if(!swimOffset||pose.submerged)return 0;
             const desired=swimOffset*size*swimAmount(pose);
             return pose.amphibious?Math.min(desired,Math.max(0,pose.y-pose.bed-.08)):desired;
         }
@@ -1085,7 +1085,7 @@ const CreatureRigs=(()=>{
             const bob=articulatedWalk?Math.sin(wave*2)*move*(.035+.04*run)*(1-swim):0;
             lastPose=pose;coastalLift=0;coastalPitch=0;postureDrop=0;postureRise=0;
             const settled=grounded&&!pose.airborne&&swim<.05&&pose.action==='rest'?clamp(rest):0;
-            const eating=grounded&&!pose.airborne&&swim<.05&&['graze','feed','drink'].includes(pose.action)?clamp(rest):0;
+            const eating=pose.submerged&&pose.action==='feed'?.65:grounded&&!pose.airborne&&swim<.05&&['graze','feed','drink'].includes(pose.action)?clamp(rest):0;
             const stalk=grounded&&!pose.airborne&&swim<.05&&pose.action==='stalk'?clamp(pose.postureBlend??1):0;
             const display=grounded&&!pose.airborne&&swim<.05&&pose.action==='display'?clamp(rest):0;
             const hip=limbs.length?Math.min(...limbs.map(l=>bind[l.a].y)):0;
@@ -1102,7 +1102,7 @@ const CreatureRigs=(()=>{
                 const blend=clamp(1-Math.max(0,pose.waterDepth-2.2)/4.0);
                 coastalPitch=clamp(Math.atan2(f-b,2*r)*blend,-.55,.55);
             }
-            root.position.set(pose.x,pose.y-immersion(pose,size)+(bob-drop)*size,pose.z);root.rotation.set(0,pose.yaw||0,coastalPitch);root.scale.setScalar(size);
+            root.position.set(pose.x,pose.y-immersion(pose,size)+(bob-drop)*size,pose.z);root.rotation.set(0,pose.yaw||0,pose.aquatic&&!pose.amphibious&&Number.isFinite(pose.pitch)?pose.pitch:coastalPitch);root.scale.setScalar(size);
             for(const b of bones)b.rotation.set(0,0,0);
             const longneck=c.family==='sauropod',drink=pose.action==='drink',feed=pose.action==='feed';
             // Family-specific performance: relaxed head, deliberate bites,

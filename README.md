@@ -1,6 +1,13 @@
-# Prehistoric Park Control — v10.7.0 Living Territories
+# Prehistoric Park Control — v10.8.0 The Deep
 
 Static browser park-management simulation. Open `index.html` through a static HTTP server or GitHub Pages; no build step or backend is required.
+
+## v10.8.0 — The Deep (draft)
+- Develop either external coastal deed as a fully aquatic lagoon: 104, 132 or 160 metres wide, with 24, 32 or 40 metres of water depth respectively. Excavation costs are included in the quote and expansion preserves the paddock and residents. The overhead plan distinguishes water and land; the visitor deck connects to the existing park network.
+- Genuine three-axis swimming, deterministic dive and observation-window goals, conservative full-body collision envelopes and analytic swept separation on every movement segment. The skeletal rig follows its actual location and pitch; the terrain and exterior ocean surface have precisely bounded holes. A textured seabed, reinforced side walls, safety rails and a dry panoramic underwater gallery create a real navigable visual habitat. Track each assigned resident or use the fixed gallery camera. Feeding uses existing economy/care with a brief jaw animation, not extra free food.
+- Save schema 10 migrates schema 9 under a new storage key, persists vertical position and supports legacy climate feeds. The optional demo has 45 of 64 parcels, 6 paths, 38 guest capacity, five residents including Mosasaurus and Elasmosaurus, and an **Explore marine lagoon** shortcut.
+- Build `node tools/build-offline.cjs /path/to/The-Deep-v10.8.0.html` (optional `--demo`). Run `node tests/the-deep.cjs`, existing regression and offline suites. The new tests cover 2,000 multi-resident movement ticks, true 3D clearance, deep save roundtrip, invalid archive rejection, construction, expansion, connected guest deck, care and real Three.js geometry/camera through a mock renderer.
+- Scope: first fixed coastal marine basins only; custom-shaped marine habitats, mixed shore-and-water species, marine-specific ecology and recovery, underwater guest movement and production-quality water optics remain future features. Original procedural materials, not final photorealism. Actual GPU visual acceptance and balance testing still required.
 
 ## v10.7.0 — Living Territories (draft)
 - Custom terrestrial paddocks now use their actual fence geometry in the authoritative ecology engine. A derived, body-radius-aware connected navigation lattice supplies routes around concave corners; every accepted movement segment is independently checked against the full fence, solid obstacles and other moving specimens. Movement remains speed-limited; no visual-only wandering or projection across a notch. Narrow extensions are accessible only when the body clearance fits, and isolated pockets are not roam targets.

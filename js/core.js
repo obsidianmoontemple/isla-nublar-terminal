@@ -202,7 +202,7 @@ function initApp() {
         seedAnimals();
         if(typeof DEMO_RESEARCH_SCENARIO!=='undefined'&&DEMO_RESEARCH_SCENARIO){
             amber=600;dna=850;
-            for(const id of [2,3,4,17,1001,1006,1011,1015]){const sp=baseSpecies.find(x=>x.id===id);genomeVault[sp.name].count=sp.requiredShards;}
+            for(const id of [2,3,4,14,17,1001,1006,1011,1015]){const sp=baseSpecies.find(x=>x.id===id);genomeVault[sp.name].count=sp.requiredShards;}
             // One showcase resident lets a potential backer see and sponsor an
             // expressed phenotype immediately; all further research costs apply.
             const host=geneUnlocked(4),q=GeneticEnterprise.quote(host,['m:2','m:6'],geneUnlocked);
@@ -217,6 +217,8 @@ function initApp() {
             for(const z of [90,110,130,150])ParkDevelopment.acquire(d,0,CanopyPlan.cell(130,z));
             const corners=[{x:28,z:64},{x:108,z:64},{x:116,z:76},{x:116,z:96},{x:136,z:96},{x:136,z:142},{x:126,z:152},{x:34,z:152},{x:24,z:140},{x:24,z:78}];
             const basin=CanopyReserves.addCustom(d,0,corners,0,'Paddock 6','Jade Basin');if(basin){paddocksBySector[sectorList[0]].push(basin.pad);animals.push(makeAnimal(speciesFor(1),sectorList[0],basin.pad,12));CanopyWorks.addPath(d,[{x:77,z:40},{x:77,z:49},{x:68,z:58.5}]);}
+            for(const i of [4,8])ParkDevelopment.acquire(d,0,i);
+            const lagoon=CanopyReserves.add(d,'west',6,104,'Paddock 5');if(lagoon){paddocksBySector[sectorList[6]].push(lagoon.pad);for(const id of [14,1006])animals.push(makeAnimal(speciesFor(id),sectorList[6],lagoon.pad,12));CanopyWorks.addPath(d,[{x:27,z:31.75},{x:15,z:33.5},{x:2,z:40}]);}
             containmentState??=Containment.create();businessSync();businessState.guests=Math.min(18,CanopyGuests.analyse(d).capacity);
         }
     }
@@ -235,7 +237,7 @@ function initApp() {
     refreshGameUI();
     byId('demoWelcome').hidden=!(typeof DEMO_RESEARCH_SCENARIO!=='undefined'&&DEMO_RESEARCH_SCENARIO);
     switchTab('business');
-    logMessage(restored ? 'Saved park restored. Terminal v10.7.0 online.' : 'Terminal v10.7.0 online.');
+    logMessage(restored ? 'Saved park restored. Terminal v10.8.0 online.' : 'Terminal v10.8.0 online.');
     if(typeof DEMO_RESEARCH_SCENARIO!=='undefined'&&DEMO_RESEARCH_SCENARIO&&!restored)logMessage('Demo research grant: 600 Amber, 850 DNA and 8 additional starter genomes and a G1 showcase resident. Upgrade your lab and discover more in Expeditions.','Genetics');
     startBiosphereClock();
     document.addEventListener('visibilitychange', () => {
@@ -550,7 +552,8 @@ function syncHabitatControls() {
 
 // Custom habitats are viewed in the real park geometry; never pretend the
 // generic climate-scene camera is live inside a player-drawn enclosure.
-function actualReserveCamera(){const a=activeAnimal(),r=a&&CanopyReserves.find(parkDevelopment,sectorList.indexOf(a.zone),actualPaddock(a));if(!a||!r?.points||isEscaped(a)||CanopyReserves.incident(r))return false;parkMapMode='build';switchTab('parkMap');return CanopyStudio.openResident(a.id);}
+function viewDemoLagoon(){const a=animals.find(a=>CanopyReserves.marine(CanopyReserves.find(parkDevelopment,sectorList.indexOf(a.zone),a.paddock)));if(!a){switchTab('parkMap');logMessage('Marine lagoon has no residents. Add a compatible marine specimen.');return;}parkMapMode='build';switchTab('parkMap');CanopyStudio.openResident(a.id);}
+function actualReserveCamera(){const a=activeAnimal(),r=a&&CanopyReserves.find(parkDevelopment,sectorList.indexOf(a.zone),actualPaddock(a));if(!a||!CanopyReserves.realCamera(r)||isEscaped(a)||CanopyReserves.incident(r))return false;parkMapMode='build';switchTab('parkMap');return CanopyStudio.openResident(a.id);}
 function loadOpticFeed(index) {
     const initial=animals[index];if(!initial)return;
     activeFeedIndex=index;updateTelemetry(initial);
@@ -566,7 +569,7 @@ function loadOpticFeed(index) {
         const a=activeAnimal(),s=a&&speciesFor(a.speciesId);if(!a||!s)return;
         if(document.hidden){Habitat3D.resetFramePacing();presentationClock={};animationFrameId=requestAnimationFrame(frame);return;}
         const clock=cameraPresentationTime(presentationClock,now);
-        const custom=CanopyReserves.find(parkDevelopment,sectorList.indexOf(a.zone),actualPaddock(a)),actual=!!(custom?.points&&!isEscaped(a)&&!CanopyReserves.incident(custom)),field=byId('habitatCameraMode').value==='field'&&containmentState?.incident;
+        const custom=CanopyReserves.find(parkDevelopment,sectorList.indexOf(a.zone),actualPaddock(a)),actual=!!(CanopyReserves.realCamera(custom)&&!isEscaped(a)&&!CanopyReserves.incident(custom)),field=byId('habitatCameraMode').value==='field'&&containmentState?.incident;
         byId('opticActualReserve').hidden=!actual;
         const redirect=actual&&!field;
         if(redirect&&!customLast)Habitat3D.unloadHabitat();customLast=redirect;

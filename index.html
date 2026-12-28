@@ -3,14 +3,14 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>PREHISTORIC PARK // CONTROL TERMINAL v10.12.0 - THE VISITOR ENTERPRISE</title>
-    <link rel="stylesheet" href="css/main.css?v=10.12.0">
-    <link rel="stylesheet" href="css/crt.css?v=10.12.0">
+    <title>PREHISTORIC PARK // CONTROL TERMINAL v11.5.0 - THE CORPORATION</title>
+    <link rel="stylesheet" href="css/main.css?v=11.5.0">
+    <link rel="stylesheet" href="css/crt.css?v=11.5.0">
 </head>
 <body>
     <header class="terminal-header">
         <div class="terminal-top">
-            <button class="logo" onclick="switchTab('business', event)" aria-label="Park Control executive desk"><span class="brand-emblem" aria-hidden="true">◈</span><span>PREHISTORIC PARK <small>Control center <span class="terminal-version">v10.12.0</span></small></span></button>
+            <button class="logo" onclick="switchTab('business', event)" aria-label="Park Control executive desk"><span class="brand-emblem" aria-hidden="true">◈</span><span>PREHISTORIC PARK <small>Control center <span class="terminal-version">v11.5.0</span></small></span></button>
             <button class="notice-button" id="noticeToggle" onclick="toggleNotifications()" aria-expanded="false" aria-controls="noticeDrawer">Activity <span id="noticeCount">0</span></button>
             <div class="terminal-wallet" aria-label="Park currencies">
                 <div><span>Cash</span><strong id="walletCash">$25,000</strong></div>
@@ -78,12 +78,14 @@
         <section id="business_overview" class="business-content">
             <article class="business-card"><h2>Admissions &amp; service</h2><div class="business-row"><span>Guest satisfaction</span><strong id="businessSatisfaction">85%</strong></div><label for="businessTicket">Ticket price ($5–$100)</label><input id="businessTicket" type="number" min="5" max="100" step="1" onchange="businessSetting('ticket',this.value)"><p>Higher prices reduce demand. Guest services staffing limits daily attendance.</p><button class="business-secondary" onclick="businessSection('relations')">Review guest relations</button></article>
             <article class="business-card"><h2>Management preferences</h2><label for="businessDemand">Visitor demand</label><select id="businessDemand" onchange="businessSetting('demand',this.value)"><option value="relaxed">Relaxed · higher demand</option><option value="normal">Standard</option><option value="hard">Challenging · lower demand</option></select>
-                <label class="business-check"><input id="business_expenses" type="checkbox" onchange="businessSetting('expenses',this.checked)"> Recurring operating expenses</label><label class="business-check"><input id="business_complaints" type="checkbox" onchange="businessSetting('complaints',this.checked)"> Guest complaints</label><label class="business-check"><input id="business_liability" type="checkbox" onchange="businessSetting('liability',this.checked)"> Breach costs and responder liability</label><p>These controls are independent of wildlife and ranger risk settings.</p></article>
+                <label class="business-check"><input id="business_expenses" type="checkbox" onchange="businessSetting('expenses',this.checked)"> Recurring operating expenses</label><label class="business-check"><input id="business_complaints" type="checkbox" onchange="businessSetting('complaints',this.checked)"> Guest complaints</label><label class="business-check"><input id="business_facilityWear" type="checkbox" onchange="businessSetting('facilityWear',this.checked)"> Facility wear &amp; repairs</label><label class="business-check"><input id="business_liability" type="checkbox" onchange="businessSetting('liability',this.checked)"> Breach costs and responder liability</label><p>These controls are independent of wildlife and ranger risk settings.</p></article>
             <article class="business-card"><h2>Park command</h2><p id="businessAlerts"></p><div class="business-links"><button class="business-secondary" onclick="switchTab('ops')">Containment &amp; safety</button><button class="business-secondary" onclick="switchTab('parkView')">Live cameras</button><button class="business-secondary" onclick="switchTab('sectors')">Paddock management</button></div></article>
         </section>
         <section id="business_staff" class="business-content" hidden>
             <article class="business-card"><h2>Departments</h2><div id="businessStaffRows"></div><p id="businessStaffNote"></p></article>
-            <article class="business-card"><h2>Manage staffing</h2><label for="businessDepartment">Department</label><select id="businessDepartment" onchange="refreshBusiness()"></select><p id="businessDepartmentInfo"></p><div class="business-links"><button id="businessHire" class="business-primary" onclick="businessAction('hire')">Hire employee</button><button id="businessRelease" class="business-secondary" onclick="businessAction('release')">Release employee</button></div><p>Staffing is tracked by department. Individual personnel records and shifts are planned later.</p></article>
+            <article class="business-card"><h2>Manage staffing</h2><label for="businessDepartment">Department</label><select id="businessDepartment" onchange="refreshBusiness()"></select><p id="businessDepartmentInfo"></p><div class="business-links"><button id="businessHire" class="business-primary" onclick="businessAction('hire')">Hire employee</button><button id="businessRelease" class="business-secondary" onclick="businessAction('release')">Release employee</button></div><p>Staffing is tracked by department. Engineering performs preventative repairs; Guest Services shifts distribute a fixed daily labor budget.</p></article>
+            <article class="business-card"><h2>Guest Services shifts</h2><label for="guestShift">Checkout coverage</label><select id="guestShift" onchange="setGuestShift(this.value)"><option value="balanced">Balanced · all day</option><option value="peak">Midday peak</option><option value="morning">Early arrivals</option></select><div id="guestShiftRows"></div><p>Redistribute paid-service labor without increasing payroll. Changes apply at the next report.</p></article>
+            <article class="business-card"><h2>Facilities &amp; maintenance</h2><label for="facilitySelect">Facility</label><select id="facilitySelect" onchange="refreshFacilityOperations()"></select><div id="facilityRows"></div><button class="business-primary" id="facilityRepair" onclick="businessAction('repairVenue')">Repair facility</button><p id="facilityAdvice"></p></article>
         </section>
         <section id="business_finance" class="business-content" hidden>
             <article class="business-card"><h2>Last operating report</h2><div id="businessReport"></div><p>Reports settle once per park day. One-time purchases and emergency costs appear in the ledger.</p></article>
@@ -105,6 +107,7 @@
             <article class="business-card"><h2>Service performance</h2><div id="guestServiceRows"></div><p id="guestServiceAdvice"></p></article>
             <article class="business-card"><h2>Attendance &amp; visitor mix</h2><div id="guestCohortRows"></div><p>Visitor types have different interests and spending budgets. The district is one portion of the park-wide attendance.</p></article>
             <article class="business-card"><h2>Venue report</h2><label for="guestVenue">Connected venue at settlement</label><select id="guestVenue" onchange="refreshVisitorOperations()"></select><div id="guestVenueRows"></div><p>Reports describe the last settled operating day; moving or closing buildings applies to the next one.</p></article>
+            <article class="business-card business-wide"><h2>Individual guest journey</h2><div class="visitor-policy"><label for="guestIndividual">Guest number in last day's cohort</label><input id="guestIndividual" type="number" min="1" max="900" step="1" onchange="selectGuestJourney(this.value)"></div><div id="guestIndividualRows"></div><div class="business-links"><button id="guestJourneyReplay" class="business-primary" onclick="replayGuestJourney()">Replay in park</button></div><p id="guestJourneyNote">After the next settled day, inspect real modeled orders and replay the reachable destinations on your current park map.</p></article>
             <article class="business-card"><h2>Case resolution</h2><label for="businessCase">Outstanding case</label><select id="businessCase" onchange="refreshBusiness()"></select><p id="businessCaseInfo"></p><button id="businessSettle" class="business-primary" onclick="businessAction('settle')">Resolve case / pay settlement</button><p>Specific guest complaints reflect missed service requests; other complaints reflect poor overall satisfaction. Real responder losses may create liability claims if enabled; safe drills do not.</p></article>
             <article class="business-card"><h2>Case history</h2><div id="businessCaseHistory"></div></article>
         </section>
@@ -125,7 +128,7 @@
                 <canvas id="canopyCanvas" width="960" height="540" aria-label="Three dimensional Canopy district. Click to select or place items. Drag to orbit." onpointerdown="CanopyStudio.down(event)" onpointermove="CanopyStudio.pointerMove(event)" onpointerup="CanopyStudio.up(event)" onpointercancel="CanopyStudio.abort()" onwheel="CanopyStudio.wheel(event)"></canvas>
                 <canvas id="canopyFlat" width="960" height="540" hidden aria-label="Overhead construction plan, select a location, drag to pan or zoom" onpointerdown="CanopyStudio.down(event)" onpointermove="CanopyStudio.pointerMove(event)" onwheel="CanopyStudio.wheel(event)" onpointerup="CanopyStudio.up(event)" onpointercancel="CanopyStudio.abort()"></canvas>
               </div>
-              <p class="canopy-status" id="canopyViewStatus" role="status">Preparing district…</p>
+              <p class="canopy-status" id="canopyViewStatus" role="status">Preparing district…</p><div class="canopy-status" id="canopyJourneyBar" hidden><span id="canopyJourneyStatus"></span> <button class="business-secondary" onclick="CanopyStudio.stopJourney()">End replay</button></div>
             </div>
             <aside class="canopy-inspector">
               <div class="canopy-inspector-section"><h2>Build tools</h2><div class="canopy-row"><button id="canopyPathTool" onclick="CanopyStudio.startTool('path')">Draw path</button><button id="canopyLandTool" onclick="CanopyStudio.startTool('land')">Landscape</button></div></div>
@@ -762,28 +765,28 @@
     <!-- SYSTEM LOG -->
     <div class="log-container">
         <small style="color: var(--neon-cyan);">SYSTEM EVENT LOG: <span id="parkDay" style="color:var(--neon-cyan);margin-left:10px;">Park day 1</span><span id="saveStatus" role="status" style="color:var(--neon-green);margin-left:10px;">Loading save…</span></small>
-        <details class="log-details"><summary>Technical event log</summary><div id="logOutput" class="log-box" role="log">[SYS_INIT] Terminal v10.12.0 online. Optic feeds dynamically sync with sector assignments.</div></details>
+        <details class="log-details"><summary>Technical event log</summary><div id="logOutput" class="log-box" role="log">[SYS_INIT] Terminal v11.5.0 online. Optic feeds dynamically sync with sector assignments.</div></details>
     </div>
 
-    <script src="js/business.js?v=10.12.0"></script>
-    <script src="js/genetic-enterprise.js?v=10.12.0"></script>
-    <script src="js/canopy-plan.js?v=10.12.0"></script>
-    <script src="js/park-development.js?v=10.12.0"></script>
-    <script src="js/park-state.js?v=10.12.0"></script>
-    <script src="js/biosphere.js?v=10.12.0"></script>
-    <script src="vendor/three.min.js?v=10.12.0"></script>
-    <script src="js/specimen-art.js?v=10.12.0"></script>
-    <script src="js/pbr-environment.js?v=10.12.0"></script>
-    <script src="js/behavior.js?v=10.12.0"></script>
-    <script src="js/containment.js?v=10.12.0"></script>
-    <script src="js/rig-catalog.js?v=10.12.0"></script>
-    <script src="js/refined-brachiosaurus.js?v=10.12.0"></script>
-    <script src="js/creature-rigs.js?v=10.12.0"></script>
-    <script src="js/habitat-3d.js?v=10.12.0"></script>
-    <script src="js/island-world.js?v=10.12.0"></script>
-    <script src="js/canopy-models.js?v=10.12.0"></script>
-    <script src="js/canopy-studio.js?v=10.12.0"></script>
-    <script src="js/core.js?v=10.12.0"></script>
+    <script src="js/business.js?v=11.5.0"></script>
+    <script src="js/genetic-enterprise.js?v=11.5.0"></script>
+    <script src="js/canopy-plan.js?v=11.5.0"></script>
+    <script src="js/park-development.js?v=11.5.0"></script>
+    <script src="js/park-state.js?v=11.5.0"></script>
+    <script src="js/biosphere.js?v=11.5.0"></script>
+    <script src="vendor/three.min.js?v=11.5.0"></script>
+    <script src="js/specimen-art.js?v=11.5.0"></script>
+    <script src="js/pbr-environment.js?v=11.5.0"></script>
+    <script src="js/behavior.js?v=11.5.0"></script>
+    <script src="js/containment.js?v=11.5.0"></script>
+    <script src="js/rig-catalog.js?v=11.5.0"></script>
+    <script src="js/refined-brachiosaurus.js?v=11.5.0"></script>
+    <script src="js/creature-rigs.js?v=11.5.0"></script>
+    <script src="js/habitat-3d.js?v=11.5.0"></script>
+    <script src="js/island-world.js?v=11.5.0"></script>
+    <script src="js/canopy-models.js?v=11.5.0"></script>
+    <script src="js/canopy-studio.js?v=11.5.0"></script>
+    <script src="js/core.js?v=11.5.0"></script>
 </body>
 </html>
 

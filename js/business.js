@@ -315,6 +315,10 @@ function availableRangers(){return Math.max(0,(businessState?.staff.ranger??3)-(
 function businessWorld(sponsorships=0){
     return {animals,paddocks:Object.values(paddocksBySector).reduce((n,p)=>n+p.length,0),boosts:zoneVoltages.filter((v,i)=>v>baseVoltages[i]).length,breach:Boolean(containmentState.incident&&!containmentState.incident.drill),sponsorships,development:ParkDevelopment.stats(parkDevelopment)};
 }
+function clearBusinessForecast(){
+    businessRows('businessForecastRows',[]);
+    text('businessForecastNote','Preview expected revenue, expenses and attendance without spending money or advancing time.');
+}
 function businessForecast(){
     businessSync();const p=Business.forecast(businessState,Math.max(businessDay(),businessState.lastDay)+1,businessWorld());
     if(!p)return false;const r=p.report,v=p.visitors,m=Business.money;
@@ -348,7 +352,7 @@ function businessAction(action){
 function moneyForNotice(n){return Business.money(n);}
 function businessSetting(k,v){
     businessSync();const s=businessState;
-    if(k==='ticket'){const n=Number(v);if(!Number.isInteger(n)||n<5||n>100){refreshBusiness();return;}s.ticket=n;}
+    if(k==='ticket'){const n=Number(v);if(!Number.isInteger(n)||n<5||n>100){byId('businessTicket').value=String(s.ticket);refreshBusiness();return;}s.ticket=n;byId('businessTicket').value=String(n);}
     else if(k==='insured'&&typeof v==='boolean')s.insured=v;
     else if(['expenses','complaints','liability','facilityWear'].includes(k)&&typeof v==='boolean')s.settings[k]=v;
     else if(k==='demand'&&['relaxed','normal','hard'].includes(v))s.settings.demand=v;
@@ -436,7 +440,7 @@ function refreshBusiness(){
     byId('businessOpen').disabled=!s.open&&Boolean(containmentState?.incident&&!containmentState.incident.drill);
     text('businessSatisfaction',s.satisfaction+'%');text('businessDay',String(businessDay()+1));text('businessArrears',m(s.arrears));text('businessAlerts',s.cases.filter(c=>c.status==='open').length+' outstanding cases');
     text('businessNotice',containmentState?.incident&&!containmentState.incident.drill?'Containment breach: admissions suspended. See Operations to recover the asset.':s.arrears?'Operating expenses have created arrears. Pay outstanding obligations in Finance.':s.open?'Park is accepting visitors. Daily reports settle every 30 seconds of active play.':'Admissions paused. Research contracts may still generate revenue.');
-    byId('businessTicket').value=String(s.ticket);byId('businessInsured').checked=s.insured;byId('businessDemand').value=s.settings.demand;
+    if(document.activeElement!==byId('businessTicket'))byId('businessTicket').value=String(s.ticket);byId('businessInsured').checked=s.insured;byId('businessDemand').value=s.settings.demand;
     byId('businessRevenueModel').value=s.settings.revenueModel??'classic';
     text('businessRevenueModelNote',s.settings.revenueModel==='development'?'Basic research tours allow early income; connected, operational venues increase admission capacity and generate actual sales. No automatic concession income.':'Existing admission and concession rules. Change models any time; the next settlement uses the selected model.');
     for(const k of ['expenses','complaints','liability','facilityWear'])byId('business_'+k).checked=s.settings[k];

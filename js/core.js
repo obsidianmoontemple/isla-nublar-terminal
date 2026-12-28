@@ -142,16 +142,19 @@ const ParkGuide=(()=>{
     function persist(){try{localStorage.setItem(key,JSON.stringify({position,shown,finished}));}catch(_){}}
     function restore(newPark){try{const raw=localStorage.getItem(key),v=raw?JSON.parse(raw):null;if(v&&Number.isInteger(v.position)&&v.position>=0&&v.position<steps.length&&typeof v.shown==='boolean'&&typeof v.finished==='boolean'){position=v.position;shown=v.shown&&!v.finished;finished=v.finished;}else shown=newPark;}catch(_){shown=newPark;}render();}
     function render(){const panel=byId('parkGuide');if(!panel)return;panel.hidden=!shown;if(!shown)return;const step=steps[position];text('guideProgress','Step '+(position+1)+' of '+steps.length);text('guideTitle',step.title);text('guideText',step.text);text('guideHint',step.hint());text('guideOpenScreen',step.button);byId('guidePrevious').disabled=position===0;text('guideNext',position===steps.length-1?'Finish guide':'Next');}
-    function open(){if(finished){finished=false;position=0;}shown=true;persist();switchTab('business');render();}
-    function hide(){shown=false;persist();render();}
-    function finish(){finished=true;shown=false;persist();render();}
+    function open(){if(finished){finished=false;position=0;}shown=true;persist();switchTab('business');render();focusControl(byId('guideTitle'));}
+    function hide(){const move=byId('parkGuide')?.contains?.(document.activeElement);shown=false;persist();render();if(move)focusControl(byId('guideToggle'));}
+    function finish(){const move=byId('parkGuide')?.contains?.(document.activeElement);finished=true;shown=false;persist();render();if(move)focusControl(byId('guideToggle'));}
     function move(delta){if(delta===1&&position===steps.length-1){finish();return;}position=Math.max(0,Math.min(steps.length-1,position+(delta<0?-1:1)));persist();render();}
     function visit(){const s=steps[position];switchTab(s.tab);if(position===steps.length-1)businessSection('relations');else if(position===0)businessSection('overview');}
     return {restore,render,open,hide,finish,move,visit,position:()=>position,shown:()=>shown};
 })();
+function focusControl(el){el?.focus?.({preventScroll:true});}
 function switchTab(tabId, event) {
     const panel = document.getElementById(tabId);
-    if (!panel) return;
+    if (!panel?.classList.contains('view-panel')) return false;
+    const previous=[...document.querySelectorAll('.view-panel')].find(p=>p.classList.contains('active'));
+    const moveFocus=Boolean(previous&&previous!==panel&&(event?.currentTarget||previous.contains?.(document.activeElement)));
     if (tabId !== 'miningScreen') {FieldExplorer.close();stopMiningSession('Mining paused: leaving facility.');}
     if (animationFrameId !== null) cancelAnimationFrame(animationFrameId);
     animationFrameId = null;
@@ -181,6 +184,8 @@ function switchTab(tabId, event) {
     else if (tabId === 'genetics') updateLabUI();
     else if (tabId === 'hatchery') {updateHatcherySelect();renderHatchery();}
     else if (tabId === 'miningScreen') { updateMiningUI(); drawMiningCanvas(); setExpeditionMode(expeditionMode); }
+    if(moveFocus)focusControl(panel);
+    return true;
 }
 
 let notices=[],noticeUnread=0,extractionTotals={amber:0,dna:0,diamonds:0,decor:0,shards:0,nodes:0};
@@ -204,9 +209,25 @@ function renderNotifications(){
 }
 function markNotificationsRead(){noticeUnread=0;text('noticeCount',noticeUnread);byId('noticeCritical').hidden=true;}
 function openContainmentNotice(){byId('noticeFilter').value='Containment';toggleNotifications(true);}
+let noticeReturnFocus=null;
 function toggleNotifications(show){
-    const d=byId('noticeDrawer');d.hidden=typeof show==='boolean'?!show:!d.hidden;byId('noticeToggle').setAttribute('aria-expanded',String(!d.hidden));
-    if(!d.hidden){markNotificationsRead();renderNotifications();}
+    const d=byId('noticeDrawer'),wasOpen=!d.hidden;
+    d.hidden=typeof show==='boolean'?!show:!d.hidden;byId('noticeToggle').setAttribute('aria-expanded',String(!d.hidden));
+    if(!d.hidden){
+        if(!wasOpen)noticeReturnFocus=document.activeElement;
+        markNotificationsRead();renderNotifications();
+        if(!wasOpen)focusControl(byId('noticeClose'));
+    }else if(wasOpen){
+        // Reading a critical alert hides its opening button. Restore focus to
+        // the header instead of focusing a hidden or removed element.
+        const original=noticeReturnFocus;noticeReturnFocus=null;
+        focusControl(original&&original!==document.body&&original.isConnected!==false&&!original.hidden&&!original.closest?.('[hidden], .view-panel:not(.active)')?original:byId('noticeToggle'));
+    }
+}
+function noticeDrawerKey(event){
+    if(event.key==='Escape'&&!byId('noticeDrawer').hidden){
+        event.preventDefault();event.stopPropagation();toggleNotifications(false);
+    }
 }
 function logMessage(message,category=noticeCategory(message)) {
     const time=new Date().toLocaleTimeString();

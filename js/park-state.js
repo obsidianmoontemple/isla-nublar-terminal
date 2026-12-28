@@ -501,7 +501,7 @@ function validateGame(data) {
 }
 function applyValidatedGame({data,pads,restored,individuals,pending,nextIndividualId,nextIncubatorId,parkTime,options,engine,security,business,market,development,expeditions,prestige}) {
     containmentState=security||Containment.create();
-    businessState=business||Business.create(parkTime,containmentState);
+    businessState=business||Business.create(parkTime,containmentState);clearBusinessForecast();
     geneticsMarket=market||GeneticEnterprise.createMarket();
     parkDevelopment=development||ParkDevelopment.create();
     expeditionState=expeditions||Expeditions.create();

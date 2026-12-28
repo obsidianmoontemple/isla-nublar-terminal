@@ -3,14 +3,14 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>PREHISTORIC PARK // CONTROL TERMINAL v11.5.0 - THE CORPORATION</title>
-    <link rel="stylesheet" href="css/main.css?v=11.5.0">
-    <link rel="stylesheet" href="css/crt.css?v=11.5.0">
+    <title>PREHISTORIC PARK // CONTROL TERMINAL v11.6.0 - THE LOST AGES</title>
+    <link rel="stylesheet" href="css/main.css?v=11.6.0">
+    <link rel="stylesheet" href="css/crt.css?v=11.6.0">
 </head>
 <body>
     <header class="terminal-header">
         <div class="terminal-top">
-            <button class="logo" onclick="switchTab('business', event)" aria-label="Park Control executive desk"><span class="brand-emblem" aria-hidden="true">◈</span><span>PREHISTORIC PARK <small>Control center <span class="terminal-version">v11.5.0</span></small></span></button>
+            <button class="logo" onclick="switchTab('business', event)" aria-label="Park Control executive desk"><span class="brand-emblem" aria-hidden="true">◈</span><span>PREHISTORIC PARK <small>Control center <span class="terminal-version">v11.6.0</span></small></span></button>
             <button class="notice-button" id="noticeToggle" onclick="toggleNotifications()" aria-expanded="false" aria-controls="noticeDrawer">Activity <span id="noticeCount">0</span></button>
             <div class="terminal-wallet" aria-label="Park currencies">
                 <div><span>Cash</span><strong id="walletCash">$25,000</strong></div>
@@ -502,14 +502,40 @@
     <!-- AMBER MINING FACILITY -->
     <div id="miningScreen" class="view-panel">
         <div class="panel-header">
-            <span>Fossil Extraction & Amber Mining Facility</span>
+            <span>The Lost Ages · Expeditions &amp; Fossil Recovery</span>
             <div>
                 <span style="color: var(--neon-amber); margin-right: 15px;">AMBER: <strong id="miningAmberCount">250</strong> 🧬</span>
                 <span style="color: var(--neon-cyan);">DNA: <strong id="miningDnaCount">500</strong> 🧪</span>
             </div>
         </div>
 
-        <div class="split-layout" style="display: grid; grid-template-columns: minmax(0,2fr) minmax(0,1fr); gap: 15px; flex: 1;">
+        <div class="field-tabs" aria-label="Expedition mode"><button id="fieldMode" class="business-primary" aria-pressed="true" onclick="setExpeditionMode('field')">Regional excavations</button><button id="quickMode" class="business-secondary" aria-pressed="false" onclick="setExpeditionMode('quick')">Quick extraction drill</button></div>
+        <div id="fieldPanel">
+            <div class="field-layout">
+                <section class="business-card field-workspace">
+                    <div class="field-site-controls">
+                        <div><label for="fieldSite">Excavation site</label><select id="fieldSite" class="sector-select" onchange="refreshFieldExpedition()"><option value="verdant">Verdant Formation</option><option value="cinder">Cinder Basin</option><option value="tidal">Tidal Shale</option><option value="frost">Frostbound Moraine</option><option value="sky">Skyfall Escarpment</option><option value="amber">Ancient Amber Grove</option></select><p id="fieldPermit">Terrestrial · $350 · Rig level 1</p></div>
+                        <div class="field-tabs"><button id="fieldLaunch" class="business-primary" onclick="launchExpedition()">Obtain permit</button><button id="fieldEnd" class="business-secondary" onclick="endExpedition()" disabled>Close permit</button></div>
+                    </div>
+                    <div class="field-metrics"><strong id="fieldRemaining">No active permit</strong><span id="fieldScans">Start a permit</span></div>
+                    <div class="field-tabs"><button id="fieldSurvey" class="business-secondary" onclick="setFieldTool('survey')" aria-pressed="false" disabled>Survey</button><button id="fieldExcavate" class="business-secondary" onclick="setFieldTool('excavate')" aria-pressed="true" disabled>Excavate</button></div>
+                    <p class="field-help">Survey a square to locate deposits in that square and its four neighbours. Excavate each layer to recover what lies beneath. Your permit has limited actions, but no timer. Leave and resume any time.</p>
+                    <div id="fieldGrid" class="field-grid" data-theme="forest" aria-label="Six by five excavation site"></div>
+                    <div id="fieldReward" class="extraction-reward" role="status" aria-live="polite">Choose a field site and obtain an excavation permit.</div>
+                </section>
+                <aside class="field-side">
+                    <section class="business-card">
+                        <h2>Discovery album</h2><p id="fieldAlbumProgress">0 / 12 artifacts · 0 lifetime finds</p>
+                        <label for="fieldArtifact">Collectible</label><select id="fieldArtifact" class="sector-select" onchange="refreshFieldExpedition()"><option value="fern">Fern impression</option><option value="track">Titan track cast</option><option value="egg">Mineralized eggshell</option><option value="bone">Ironstone bone fragment</option><option value="shell">Spiral shell cast</option><option value="tooth">Marine predator tooth</option><option value="ivory">Glacial ivory fragment</option><option value="pollen">Ancient pollen sample</option><option value="wing">Wing membrane impression</option><option value="feather">Feather impression</option><option value="inclusion">Amber inclusion</option><option value="trilobite">Trilobite cast</option></select>
+                        <p id="fieldArtifactInfo">Not yet discovered.</p><button id="fieldClaim" class="business-primary" onclick="claimFieldArtifact()" disabled>Claim park decoration</button>
+                    </section>
+                    <section class="business-card"><h2>Field equipment</h2><p id="fieldRig">Rig 1 · upgrade 100 Amber</p><p>Higher levels extend field action supplies, increase extraction payload and open harder formations.</p><button id="fieldUpgrade" class="business-secondary" onclick="upgradeDrillRig()">Upgrade rig</button></section>
+                    <section class="business-card"><h2>Expedition record</h2><p id="fieldHistory">No completed expeditions.</p><p>Rare discoveries may yield a Diamond. Collectibles unlock existing buildable park decorations.</p></section>
+                </aside>
+            </div>
+        </div>
+
+        <div id="quickSurveyPanel" hidden class="split-layout" style="display: grid; grid-template-columns: minmax(0,2fr) minmax(0,1fr); gap: 15px; flex: 1;">
             <div class="card" style="padding: 15px; display: flex; flex-direction: column; gap: 10px;">
                 <div style="display: flex; justify-content: space-between; align-items: center;">
                     <strong style="color: var(--neon-amber);">⚡ PRECISION EXTRACTION DRILL // LEVEL <span id="drillLevelText">1</span></strong>
@@ -765,28 +791,28 @@
     <!-- SYSTEM LOG -->
     <div class="log-container">
         <small style="color: var(--neon-cyan);">SYSTEM EVENT LOG: <span id="parkDay" style="color:var(--neon-cyan);margin-left:10px;">Park day 1</span><span id="saveStatus" role="status" style="color:var(--neon-green);margin-left:10px;">Loading save…</span></small>
-        <details class="log-details"><summary>Technical event log</summary><div id="logOutput" class="log-box" role="log">[SYS_INIT] Terminal v11.5.0 online. Optic feeds dynamically sync with sector assignments.</div></details>
+        <details class="log-details"><summary>Technical event log</summary><div id="logOutput" class="log-box" role="log">[SYS_INIT] Terminal v11.6.0 online. Optic feeds dynamically sync with sector assignments.</div></details>
     </div>
 
-    <script src="js/business.js?v=11.5.0"></script>
-    <script src="js/genetic-enterprise.js?v=11.5.0"></script>
-    <script src="js/canopy-plan.js?v=11.5.0"></script>
-    <script src="js/park-development.js?v=11.5.0"></script>
-    <script src="js/park-state.js?v=11.5.0"></script>
-    <script src="js/biosphere.js?v=11.5.0"></script>
-    <script src="vendor/three.min.js?v=11.5.0"></script>
-    <script src="js/specimen-art.js?v=11.5.0"></script>
-    <script src="js/pbr-environment.js?v=11.5.0"></script>
-    <script src="js/behavior.js?v=11.5.0"></script>
-    <script src="js/containment.js?v=11.5.0"></script>
-    <script src="js/rig-catalog.js?v=11.5.0"></script>
-    <script src="js/refined-brachiosaurus.js?v=11.5.0"></script>
-    <script src="js/creature-rigs.js?v=11.5.0"></script>
-    <script src="js/habitat-3d.js?v=11.5.0"></script>
-    <script src="js/island-world.js?v=11.5.0"></script>
-    <script src="js/canopy-models.js?v=11.5.0"></script>
-    <script src="js/canopy-studio.js?v=11.5.0"></script>
-    <script src="js/core.js?v=11.5.0"></script>
+    <script src="js/business.js?v=11.6.0"></script>
+    <script src="js/genetic-enterprise.js?v=11.6.0"></script>
+    <script src="js/canopy-plan.js?v=11.6.0"></script>
+    <script src="js/park-development.js?v=11.6.0"></script>
+    <script src="js/park-state.js?v=11.6.0"></script>
+    <script src="js/biosphere.js?v=11.6.0"></script>
+    <script src="vendor/three.min.js?v=11.6.0"></script>
+    <script src="js/specimen-art.js?v=11.6.0"></script>
+    <script src="js/pbr-environment.js?v=11.6.0"></script>
+    <script src="js/behavior.js?v=11.6.0"></script>
+    <script src="js/containment.js?v=11.6.0"></script>
+    <script src="js/rig-catalog.js?v=11.6.0"></script>
+    <script src="js/refined-brachiosaurus.js?v=11.6.0"></script>
+    <script src="js/creature-rigs.js?v=11.6.0"></script>
+    <script src="js/habitat-3d.js?v=11.6.0"></script>
+    <script src="js/island-world.js?v=11.6.0"></script>
+    <script src="js/canopy-models.js?v=11.6.0"></script>
+    <script src="js/canopy-studio.js?v=11.6.0"></script>
+    <script src="js/core.js?v=11.6.0"></script>
 </body>
 </html>
 

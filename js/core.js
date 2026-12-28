@@ -156,7 +156,7 @@ function switchTab(tabId, event) {
     else if (tabId === 'genomeVault') renderGenomeVault();
     else if (tabId === 'genetics') updateLabUI();
     else if (tabId === 'hatchery') {updateHatcherySelect();renderHatchery();}
-    else if (tabId === 'miningScreen') { updateMiningUI(); drawMiningCanvas(); }
+    else if (tabId === 'miningScreen') { updateMiningUI(); drawMiningCanvas(); setExpeditionMode(expeditionMode); }
 }
 
 let notices=[],noticeUnread=0,extractionTotals={amber:0,dna:0,diamonds:0,decor:0,shards:0,nodes:0};
@@ -246,7 +246,7 @@ function initApp() {
     refreshGameUI();
     byId('demoWelcome').hidden=!(typeof DEMO_RESEARCH_SCENARIO!=='undefined'&&DEMO_RESEARCH_SCENARIO);
     switchTab('business');
-    logMessage(restored ? 'Saved park restored. Terminal v11.5.0 online.' : 'Terminal v11.5.0 online.');
+    logMessage(restored ? 'Saved park restored. Terminal v11.6.0 online.' : 'Terminal v11.6.0 online.');
     if(typeof DEMO_RESEARCH_SCENARIO!=='undefined'&&DEMO_RESEARCH_SCENARIO&&!restored)logMessage('Demo research grant: 600 Amber, 850 DNA and 8 additional starter genomes and a G1 showcase resident. Upgrade your lab and discover more in Expeditions.','Genetics');
     startBiosphereClock();
     document.addEventListener('visibilitychange', () => {
@@ -324,6 +324,93 @@ function initMiningCanvas() {
             (event.clientY - rect.top) * canvas.height / rect.height);
     };
     drawMiningCanvas();
+}
+
+// Expedition permits use earned park cash, never purchased Diamonds.
+let expeditionMode='field',fieldTool='excavate',fieldReward='Choose a field site and obtain an excavation permit.';
+function setExpeditionMode(mode){
+    if(!['field','quick'].includes(mode))return;
+    if(mode==='field')stopMiningSession('Quick survey paused.');
+    expeditionMode=mode;
+    const field=byId('fieldPanel'),quick=byId('quickSurveyPanel');
+    if(field)field.hidden=mode!=='field';if(quick)quick.hidden=mode!=='quick';
+    for(const [id,v] of [['fieldMode','field'],['quickMode','quick']])byId(id)?.setAttribute('aria-pressed',String(mode===v));
+    if(mode==='field')refreshFieldExpedition();
+}
+function setFieldTool(tool){if(!['excavate','survey'].includes(tool))return;fieldTool=tool;refreshFieldExpedition();}
+function fieldNotice(message){fieldReward=message;text('fieldReward',message);logMessage(message,'Extraction');}
+function launchExpedition(){
+    const p=Expeditions.site(byId('fieldSite')?.value);if(!p||expeditionState.active||drillLevel<p.rig||expeditionState.nextId>=1000000||businessDay()>1000000)return false;
+    if(!operationalCharge(p.fee,'Excavation permit · '+p.name)){fieldNotice('Not enough park cash for this permit.');return false;}
+    if(!Expeditions.begin(expeditionState,p.id,drillLevel,businessDay()))return false;
+    fieldTool='survey';fieldNotice(p.name+' permit issued. Survey a tile and its neighbours, then excavate.');refreshFieldExpedition();saveGame();return true;
+}
+function claimFieldArtifact(id=byId('fieldArtifact')?.value){
+    const a=expeditionState.album[id],item=Expeditions.artifacts[id];
+    if(!a||!item||a.claimed)return false;
+    if(!ParkDevelopment.addItem(parkDevelopment,item.decor)){fieldNotice('Inventory is full. Your collectible is safe; claim the decoration later.');return false;}
+    a.claimed=true;fieldNotice(item.name+' reward: +1 '+ParkDevelopment.catalog[item.decor].name+' to park inventory.');refreshFieldExpedition();saveGame();return true;
+}
+function endExpedition(){
+    const r=Expeditions.finish(expeditionState,baseSpecies,speciesCollection);if(!r)return false;
+    fieldNotice(Expeditions.site(r.site).name+' expedition closed · '+r.finds+' finds · '+r.artifacts+' artifacts · '+r.actions+' layers excavated.');refreshFieldExpedition();saveGame();return true;
+}
+function fieldTile(i){
+    const a=expeditionState.active;if(!a)return false;
+    if(fieldTool==='survey'){
+        if(!Expeditions.scan(a,i)){fieldNotice('Survey unavailable: choose a new tile or switch to Excavation.');return false;}
+        fieldNotice('Survey recorded. Coloured markers identify promising material; depth and exact rewards remain unknown.');refreshFieldExpedition();saveGame();return true;
+    }
+    const r=Expeditions.dig(expeditionState,i,baseSpecies,speciesCollection);if(!r)return false;
+    const t=r.tile,bonus=a.rig;let reward='Layer excavated. Continue to uncover the deposit.';
+    if(r.complete){
+        if(t.kind==='empty')reward='Barren sediment. No recoverable material.';
+        else if(t.kind==='artifact'){
+            const item=Expeditions.artifacts[t.artifact],entry=expeditionState.album[t.artifact];
+            if(!entry.claimed&&ParkDevelopment.addItem(parkDevelopment,item.decor)){entry.claimed=true;reward=item.name+' · '+(r.first?'NEW COLLECTIBLE':'duplicate')+' · +1 '+ParkDevelopment.catalog[item.decor].name;}
+            else if(!entry.claimed)reward=item.name+' · album recorded; decoration waiting for inventory space.';
+            else {dna+=20*bonus;reward=item.name+' · duplicate specimen · +'+20*bonus+' DNA';}
+        }else{
+            const dnaGain=(t.kind==='fossil'?(t.rare?15:5):2)*bonus,amberGain=(t.rare?20:8)*bonus;
+            dna+=dnaGain;amber+=amberGain;
+            reward='+'+amberGain+' Amber · +'+dnaGain+' DNA';
+            if(t.kind==='fossil'){
+                const d=baseSpecies.find(d=>d.id===t.speciesId),record=genomeVault[d.name],before=record.count;
+                record.count=Math.min(record.required,before+bonus*(t.rare?2:1));
+                reward=d.name+' · +'+(record.count-before)+' shards ('+record.count+'/'+record.required+') · '+reward;
+                if(before<record.required&&record.count===record.required){reward+=' · GENOME UNLOCKED';renderGenomeVault();renderBiosphereRegistry();updateHatcherySelect();}
+            }
+            if(Business.discover(businessState,t.rare,()=>Expeditions.unit(a.id,a.site,i,4)))reward+=' · +1 Diamond';
+            if(ParkDevelopment.discover(parkDevelopment,t.rare,()=>Expeditions.unit(a.id,a.site,i,5)))reward+=' · +1 Fossil monument';
+        }
+    }
+    if(r.exhausted){const report=Expeditions.finish(expeditionState,baseSpecies,speciesCollection);reward+=' · Permit completed: '+report.finds+' finds.';}
+    fieldNotice(reward);updateResourceUI();refreshFieldExpedition();saveGame();return true;
+}
+function refreshFieldExpedition(){
+    const selector=byId('fieldSite'),grid=byId('fieldGrid');if(!selector||!grid)return;
+    const a=expeditionState.active,site=Expeditions.site(a?.site||selector.value)||Expeditions.sites[0];
+    selector.value=site.id;selector.disabled=Boolean(a);
+    text('fieldPermit',site.collection+' · '+Business.money(site.fee)+' · Rig level '+site.rig+(drillLevel<site.rig?' required':''));
+    text('fieldRig','Rig '+drillLevel+' · upgrade '+(drillLevel>=MAX_RIG_LEVEL?'maxed':(drillLevel*100)+' Amber'));
+    byId('fieldLaunch').disabled=Boolean(a)||drillLevel<site.rig||expeditionState.nextId>=1000000||businessState.cash<site.fee;
+    byId('fieldEnd').disabled=!a;byId('fieldUpgrade').disabled=miningActive||drillLevel>=MAX_RIG_LEVEL;
+    const tiles=a?Expeditions.board(a,baseSpecies,speciesCollection):[];
+    grid.dataset.theme=site.theme;grid.innerHTML='';
+    for(let i=0;i<Expeditions.count;i++){
+        const b=document.createElement('button'),t=tiles[i],n=a?.steps[i]||0,done=t&&n===t.depth,seen=t&&Expeditions.surveyed(a,i);
+        const label=done?(t.kind==='fossil'?'Fossil':t.kind==='artifact'?'Artifact':t.kind==='amber'?'Amber':'Barren'):seen?(t.kind==='empty'?'Low signal':'Promising'):n?'Layer '+n:'Unsurveyed';
+        b.type='button';b.className='field-tile '+(done?'recovered '+t.kind:seen?(t.kind==='empty'?'low':'promising'):'');b.disabled=!a||(fieldTool==='survey'?(a.scans.includes(i)||a.scans.length>=Expeditions.scanBudget(a)):Boolean(done));
+        b.textContent=String(i+1).padStart(2,'0')+' · '+label+(done?' · '+n+' layers':'');
+        b.setAttribute('aria-label','Tile '+(i+1)+': '+label);b.addEventListener('click',()=>fieldTile(i));grid.appendChild(b);
+    }
+    text('fieldRemaining',a?Expeditions.remaining(a)+' excavation actions':'No active permit');text('fieldScans',a?(Expeditions.scanBudget(a)-a.scans.length)+' surveys remaining':'Start a permit');
+    for(const [id,v] of [['fieldSurvey','survey'],['fieldExcavate','excavate']]){const b=byId(id);b.disabled=!a||(v==='survey'&&a.scans.length>=Expeditions.scanBudget(a));b.setAttribute('aria-pressed',String(fieldTool===v));}
+    text('fieldReward',fieldReward);text('fieldAlbumProgress',Object.keys(expeditionState.album).length+' / '+Object.keys(Expeditions.artifacts).length+' artifacts · '+expeditionState.finds+' lifetime finds');
+    const artifact=byId('fieldArtifact'),id=artifact.value||'fern',item=Expeditions.artifacts[id]||Expeditions.artifacts.fern,entry=expeditionState.album[id];
+    text('fieldArtifactInfo',item.name+' · '+(entry?item.description+' Recovered ×'+entry.count+' · '+(entry.claimed?'Decoration claimed':'Decoration ready to claim'):'Not yet discovered')+' · Site: '+Expeditions.sites.find(s=>s.artifacts.includes(id))?.name);
+    byId('fieldClaim').disabled=!entry||entry.claimed;
+    const h=expeditionState.history[0];text('fieldHistory',h?'Last expedition: '+Expeditions.site(h.site).name+' · '+h.finds+' finds · '+h.actions+' layers · '+h.artifacts+' artifacts':'No completed expeditions.');
 }
 
 function mineAt(x, y) {
@@ -416,6 +503,7 @@ function runMiningFrame(timestamp) {
 function extractionSummary(){const t=extractionTotals;return 'Session total: '+t.nodes+' finds · '+t.shards+' shards · +'+t.amber+' Amber · +'+t.dna+' DNA'+(t.diamonds?' · +'+t.diamonds+' Diamonds':'')+(t.decor?' · +'+t.decor+' fossil monuments':'');}
 function startMiningDrill() {
     if (miningActive || !document.getElementById('miningScreen').classList.contains('active')) return;
+    setExpeditionMode('quick');
     miningActive = true;extractionTotals={amber:0,dna:0,diamonds:0,decor:0,shards:0,nodes:0};text('extractionTotals',extractionSummary());text('extractionReward','Extraction underway. Select a glowing node.');
     miningCollection=byId('miningCollection').value||'All';
     drillStability = 100;
@@ -459,7 +547,7 @@ function upgradeDrillRig() {
     amber -= cost; drillLevel++;
     extractionTimer = 25 + drillLevel * 5;
     logMessage(`Mining rig upgraded to level ${drillLevel}.`);
-    updateResourceUI(); updateMiningUI(); saveGame();
+    updateResourceUI(); updateMiningUI(); if(expeditionMode==='field')refreshFieldExpedition(); saveGame();
 }
 
 function updateWuTargetSelect() {

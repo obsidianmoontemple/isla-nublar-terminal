@@ -443,3 +443,30 @@ body::before,body::after{display:none!important}
 .visitor-kpis strong{color:#daf3df;font-size:clamp(18px,2.4vw,27px);font-weight:650;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 .visitor-policy{display:grid;grid-template-columns:minmax(0,1fr) minmax(90px,130px);gap:8px 14px;align-items:center}
 @media(max-width:650px){.visitor-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.visitor-policy{grid-template-columns:minmax(0,1fr) 100px}}
+
+/* The Lost Ages: finite field permits, accessible survey/excavate workspace. */
+.field-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 12px}
+.field-tabs button[aria-pressed="true"]{background:#314b3b;border-color:#a9d3a3;color:#fff;box-shadow:inset 0 -2px #b2d6a6}
+.field-layout{display:grid;grid-template-columns:minmax(0,1.85fr) minmax(250px,1fr);gap:14px}
+.field-workspace,.field-side{min-width:0}
+.field-side{display:flex;flex-direction:column;gap:12px}
+.field-site-controls{display:flex;align-items:end;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.field-site-controls label,.field-side label{display:block;margin-bottom:5px}
+.field-site-controls select,.field-side select{width:100%;margin-bottom:8px}
+.field-metrics{display:flex;justify-content:space-between;gap:9px;flex-wrap:wrap;border-top:1px solid #53614d;padding:12px 0 0;color:#e9d8aa}
+.field-help{font-size:.82rem;line-height:1.5;color:#c6d2bf;margin:0 0 14px}
+.field-grid{--soil:#77583d;--soil-dark:#31271b;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px;background:#202820;padding:9px;border:1px solid #7d7658;border-radius:8px;margin-bottom:13px}
+.field-grid[data-theme="ocean"]{--soil:#42696b;--soil-dark:#243839}
+.field-grid[data-theme="ice"]{--soil:#6c8995;--soil-dark:#2b4552}
+.field-grid[data-theme="earth"]{--soil:#88513a;--soil-dark:#452d25}
+.field-tile{min-width:0;min-height:64px;aspect-ratio:1.15;background:repeating-linear-gradient(165deg,transparent 0 8px,#0002 8px 10px),linear-gradient(140deg,var(--soil),var(--soil-dark));border:1px solid #bc996b90;border-radius:4px;color:#fff;font-size:clamp(.62rem,1vw,.84rem);font-weight:600;padding:4px;overflow-wrap:anywhere;cursor:pointer;line-height:1.25;text-shadow:0 1px 3px #000}
+.field-tile.promising{border:2px solid #ead086;background:linear-gradient(145deg,#7d7036,#3a4327)}
+.field-tile.low{border-color:#a8bbc0;background:linear-gradient(145deg,#556364,#353e3b)}
+.field-tile.recovered{background:#252b27;border-color:#727f6b;color:#b8c4b5}
+.field-tile.recovered.artifact{background:#78542e;color:#fff2ca;border-color:#e0b777}
+.field-tile.recovered.fossil{background:#354f39;color:#e8f2d9}
+.field-tile.recovered.amber{background:#6e461e;color:#fff0c1}
+.field-tile:not(:disabled):hover,.field-tile:focus-visible{outline:2px solid #fff1b1;outline-offset:1px}
+.field-tile:disabled{cursor:default;opacity:.8}
+@media(max-width:850px){.field-layout{grid-template-columns:1fr}.field-side{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}}
+@media(max-width:480px){.field-grid{gap:3px;padding:5px}.field-tile{min-height:55px;font-size:.62rem;padding:2px}.field-site-controls{display:block}}

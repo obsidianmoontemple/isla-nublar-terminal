@@ -1,6 +1,14 @@
-# Prehistoric Park Control — v11.5.0 The Corporation
+# Prehistoric Park Control — v11.6.0 The Lost Ages
 
 Static browser park-management simulation. Open `index.html` through a static HTTP server or GitHub Pages; no build step or backend is required.
+
+## v11.6.0 — The Lost Ages (draft)
+
+- Six regional field sites span terrestrial, marine, glacial, aerial and invertebrate collections, with cash-funded permits, rig requirements and deterministic 30-square stratigraphy.
+- Limited survey charges reveal neighbouring deposits. Each recovered layer consumes a field action; sites have no countdown and can be resumed after saving. Rare finds use deterministic permit-based chances, so refresh cannot reroll a reward.
+- Discover 12 original collectible records and earn buildable decorations from the established Canopy catalogue. Full inventory defers the first decoration claim without losing the artifact, and duplicate specimens recover DNA. Fossil recovery advances the actual genome vault.
+- Quick extraction remains available. Version 16 migrates v11.5 version 15 and older local saves; consumes no permits or grants on migration. Local saves are not a secure online economy.
+- Build `node tools/build-offline.cjs /path/to/The-Lost-Ages-v11.6.0.html` (optional `--demo`). Validate with `node tests/lost-ages.cjs`, previous regressions and portable boot checks. Field artwork is a styled dig grid, not an open-world 3D excavation.
 
 ## v11.5.0 — The Corporation (draft)
 

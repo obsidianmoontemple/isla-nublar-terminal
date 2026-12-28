@@ -37,11 +37,16 @@ async function main(){
     assert.equal(f.run('animals.length'),demo?10:1);assert.equal(f.run('labLevel'),1);assert.equal(f.ids.demoWelcome.hidden,!demo);assert.equal(f.run('parkDevelopment.districts[0][5]'),'');
     f.run("switchTab('sectors');jumpToFeed(0);for(let i=0;i<30;i++)tickBiosphere();switchTab('business');saveGame()");
     assert.equal(f.run('parkSeconds'),30);
+    f.run("businessSection('relations')");assert.equal(f.ids.business_relations.hidden,false);
+    assert.equal(f.run('businessState.visitorReport.day'),1);assert.equal(f.run('businessState.visitorReport.revenue>0'),demo);
+    assert.equal(f.run('businessState.visitorReport.venues.some(v=>v.key==="hotel")'),demo);
+    assert.equal(f.ids.guestRevenue.textContent,f.run('Business.money(businessState.visitorReport.revenue)'));
+    assert.equal(f.run('validateGame(snapshotGame()).business.visitorReport.revenue'),f.run('businessState.visitorReport.revenue'));
     assert.equal(f.frames.size,0);
     assert.ok([...f.storage.keys()].every(k=>k.startsWith(demo?'park-control-offline-demo':'park-control-offline-review')));
     assert.match(f.run("OFFLINE_ASSETS['assets/biome-atlas.png']"),/^blob:/);
     assert.match(f.run('SpecimenArt.sheets[0].file'),/^blob:/);
-    f.run("switchTab('parkMap')");assert.equal(f.ids.canopyStudio.hidden,false);assert.equal(f.run('IslandWorld.allParcels.length'),128);f.run("developmentMode('masterplan')");assert.equal(f.ids.parkMapArt.src,refs['assets/park-masterplan.webp']);assert.match(f.ids.mapCount0.textContent,demo?/2 living/:/1 living/);
+    f.run("switchTab('parkMap')");assert.equal(f.ids.canopyStudio.hidden,false);assert.equal(f.run('IslandWorld.allParcels.length'),128);f.run("developmentMode('masterplan')");assert.equal(f.ids.parkMapArt.src,refs['assets/park-masterplan.webp']);assert.match(f.ids.mapCount0.textContent,demo?/3 living/:/1 living/);
     f.run("switchTab('islandVisits')");assert.equal(f.ids.visitArt.src,refs['assets/island-emerald.webp']);assert.equal(f.ids.visitTitle.textContent,'Emerald Canopy');
     f.run("toggleVisitLabels(false);visitIsland('amber')");assert.equal(f.ids.visitArt.src,refs['assets/island-amber.webp']);assert.equal(f.ids.visitTitle.textContent,'Amber Canyon');assert.equal(f.ids.visitPins.hidden,true);
     f.run("switchTab('business');switchTab('islandVisits');toggleVisitLabels(true)");assert.equal(f.ids.visitArt.src,refs['assets/island-amber.webp']);assert.equal(f.ids.visitPins.hidden,false);

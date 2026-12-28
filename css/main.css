@@ -433,3 +433,13 @@ body::before,body::after{display:none!important}
 .breeding-card .split-layout label { display: block; margin-bottom: 5px; }
 .breeding-card .split-layout select { width: 100%; }
 .breeding-card #breedStatus { margin: 12px 0 6px; }
+
+/* Executive visitor dashboard: compact stats and paired pricing controls. */
+.visitor-head{gap:16px}
+.visitor-head h2{border:0;padding:0;margin-bottom:4px}
+.visitor-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.visitor-kpis>div{border:1px solid #354c3d;background:#0b1710;border-radius:6px;padding:12px;display:grid;gap:6px;min-width:0}
+.visitor-kpis span{color:#a9bfb0;font-size:12px}
+.visitor-kpis strong{color:#daf3df;font-size:clamp(18px,2.4vw,27px);font-weight:650;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.visitor-policy{display:grid;grid-template-columns:minmax(0,1fr) minmax(90px,130px);gap:8px 14px;align-items:center}
+@media(max-width:650px){.visitor-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.visitor-policy{grid-template-columns:minmax(0,1fr) 100px}}

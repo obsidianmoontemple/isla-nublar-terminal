@@ -16,11 +16,16 @@ const ParkDevelopment=(()=>{
     function stats(s){
         let land=0,built=0,appeal=0,capacity=0,upkeep=0;
         for(const district of s.districts)for(const k of district){if(k!==null)land++;if(Object.hasOwn(catalog,k)){built++;appeal+=catalog[k].appeal;capacity+=catalog[k].capacity;upkeep+=catalog[k].upkeep;}}
-        const routes=CanopyGuests.analyse(s);
+        const routes=CanopyGuests.analyse(s),drill=typeof containmentState!=='undefined'&&containmentState?.incident?.drill;
+        const residents=r=>drill?CanopyReserves.residents(s,r):CanopyReserves.occupied(s,r),available=r=>drill||!CanopyReserves.incident(r);
         for(const p of s.canopy.items){const o=catalog[p.key];built++;appeal+=o.appeal;upkeep+=o.upkeep;}
         capacity+=routes.capacity;upkeep+=s.canopy.paths.length+Object.values(s.canopy.terrain).filter(k=>k==='water').length;
-        for(const r of s.canopy.reserves){built++;upkeep+=(r.enrichment||0)*4+Math.ceil(r.size/4)+(r.zone===1?10:r.zone===4?Math.ceil(CanopyReserves.shore(r).depth*3):r.zone===5?Math.ceil(CanopyReserves.aviary(r).height*.65):0);if(routes.reserveAccess.has(r.site)&&!CanopyReserves.incident(r))appeal+=Math.min(18,CanopyReserves.occupied(s,r).length*9)+(r.enrichment||0)*2;}
-        return {land,built,appeal:Math.min(appeal,120),capacity:Math.min(capacity,120),upkeep,guestService:routes.service,guestConcessions:routes.concessions,guestCapacity:routes.capacity,guestFacilities:routes.connected};
+        for(const r of s.canopy.reserves){built++;upkeep+=(r.enrichment||0)*4+Math.ceil(r.size/4)+(r.zone===1?10:r.zone===4?Math.ceil(CanopyReserves.shore(r).depth*3):r.zone===5?Math.ceil(CanopyReserves.aviary(r).height*.65):0);if(routes.reserveAccess.has(r.site)&&available(r))appeal+=Math.min(18,residents(r).length*9)+(r.enrichment||0)*2;}
+        // Only physically reachable destinations can take a district service order.
+        // Reserve availability is evaluated at settlement, not cached in the path graph.
+        const routeLength=new Map(routes.routes.map(r=>[r.id,r.route.length-1]));
+        const visitorVenues=routes.targets.filter(t=>t.id>0||s.canopy.reserves.some(r=>CanopyReserves.routeId(r)===t.id&&available(r)&&residents(r).length>0)).map(t=>({id:t.id,key:t.key,distance:routeLength.get(t.id)??Math.max(0,routes.route(t.node).length-1)}));
+        return {visitorVenues,land,built,appeal:Math.min(appeal,120),capacity:Math.min(capacity,120),upkeep,guestService:routes.service,guestConcessions:routes.concessions,guestCapacity:routes.capacity,guestFacilities:routes.connected};
     }
     function discover(s,rare,rng=Math.random){if(!rare||rng()>=.12||!addItem(s,'fossil'))return false;s.finds=Math.min(1000000000,s.finds+1);return true;}
     function restore(v){

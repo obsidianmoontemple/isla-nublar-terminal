@@ -22,22 +22,22 @@
         </div>
         <nav aria-label="Terminal screens">
             <div class="nav-group"><span>Management</span>
-                <button data-tab="business" onclick="switchTab('business', event)">Executive desk</button>
-                <button data-tab="ops" onclick="switchTab('ops', event)">Operations</button>
-                <button data-tab="stations" onclick="switchTab('stations', event)">Stations</button>
+                <button data-tab="business" aria-controls="business" onclick="switchTab('business', event)">Executive desk</button>
+                <button data-tab="ops" aria-controls="ops" onclick="switchTab('ops', event)">Operations</button>
+                <button data-tab="stations" aria-controls="stations" onclick="switchTab('stations', event)">Stations</button>
             </div>
             <div class="nav-group"><span>Park</span>
-                <button data-tab="parkMap" onclick="switchTab('parkMap', event)">Park map</button>
-                <button data-tab="islandVisits" onclick="switchTab('islandVisits', event)">Island visits</button>
-                <button data-tab="sectors" onclick="switchTab('sectors', event)">Climate sectors</button>
-                <button data-tab="biosphere" onclick="switchTab('biosphere', event)">Specimens</button>
-                <button data-tab="parkView" onclick="switchTab('parkView', event)">Live cameras</button>
+                <button data-tab="parkMap" aria-controls="parkMap" onclick="switchTab('parkMap', event)">Park map</button>
+                <button data-tab="islandVisits" aria-controls="islandVisits" onclick="switchTab('islandVisits', event)">Island visits</button>
+                <button data-tab="sectors" aria-controls="sectors" onclick="switchTab('sectors', event)">Climate sectors</button>
+                <button data-tab="biosphere" aria-controls="biosphere" onclick="switchTab('biosphere', event)">Specimens</button>
+                <button data-tab="parkView" aria-controls="parkView" onclick="switchTab('parkView', event)">Live cameras</button>
             </div>
             <div class="nav-group"><span>Science</span>
-                <button data-tab="hatchery" onclick="switchTab('hatchery', event)">Hatchery</button>
-                <button data-tab="genetics" onclick="switchTab('genetics', event)">Genetics lab <span id="labLevelNav">1</span></button>
-                <button data-tab="genomeVault" onclick="switchTab('genomeVault', event)">Genome vault</button>
-                <button data-tab="miningScreen" onclick="switchTab('miningScreen', event)">Expeditions</button>
+                <button data-tab="hatchery" aria-controls="hatchery" onclick="switchTab('hatchery', event)">Hatchery</button>
+                <button data-tab="genetics" aria-controls="genetics" onclick="switchTab('genetics', event)">Genetics lab <span id="labLevelNav">1</span></button>
+                <button data-tab="genomeVault" aria-controls="genomeVault" onclick="switchTab('genomeVault', event)">Genome vault</button>
+                <button data-tab="miningScreen" aria-controls="miningScreen" onclick="switchTab('miningScreen', event)">Expeditions</button>
             </div>
         </nav>
         <label class="mobile-nav">Screen
@@ -56,18 +56,18 @@
         <strong>Save recovery</strong><p id="saveRecoveryMessage" role="status"></p>
         <div class="business-links"><button id="saveRecoveryExport" class="business-secondary" onclick="exportDamagedSave()" hidden>Download damaged data</button><button class="business-secondary" onclick="document.getElementById('importSaveFile').click()">Import backup</button><button class="business-secondary" onclick="exportGame()">Export current park</button><button id="saveRecoveryResume" class="business-primary" onclick="resumeLocalSaves()" hidden>Resume saving…</button></div>
     </section>
-    <section id="noticeDrawer" class="notice-drawer" hidden aria-label="Park activity center">
-        <div class="notice-heading"><h2>Activity center</h2><button class="business-secondary" onclick="toggleNotifications(false)">Close</button></div>
+    <section id="noticeDrawer" class="notice-drawer" hidden aria-label="Park activity center" onkeydown="noticeDrawerKey(event)">
+        <div class="notice-heading"><h2>Activity center</h2><button id="noticeClose" class="business-secondary" onclick="toggleNotifications(false)">Close</button></div>
         <div class="notice-tools"><label>Filter <select id="noticeFilter" onchange="renderNotifications()"><option value="All">All activity</option><option value="Extraction">Extraction rewards</option><option value="Genetics">Genetics &amp; hatchery</option><option value="Business">Business</option><option value="Containment">Containment</option><option value="Wildlife">Wildlife</option><option value="System">System</option></select></label><button class="business-secondary" onclick="markNotificationsRead()">Mark all read</button></div>
         <div id="noticeList" class="notice-list"></div>
     </section>
 
-    <main id="business" class="view-panel" aria-label="Executive desk">
+    <main id="business" class="view-panel" tabindex="-1" aria-label="Executive desk">
         <div class="business-heading"><div><h1>Executive desk</h1><p>Park day <span id="businessDay">1</span> · <span id="businessStatus">Admissions open</span></p></div><button id="businessOpen" class="business-primary" onclick="businessAction('open')">Close admissions</button></div>
         <section class="executive-hero"><div class="executive-intro"><h2>Your island. Your legacy.</h2><p>Build a destination, care for extraordinary wildlife, and run the business that brings them together.</p><div class="business-links"><button class="business-primary" onclick="switchTab('parkMap')">Explore my island</button><button class="business-secondary" onclick="switchTab('parkView')">Live wildlife</button></div></div><figure><img id="executiveIslandArt" width="1672" height="941" alt="Original illustrated concept for a mature prehistoric island"><figcaption>Inspiration · mature park concept</figcaption></figure></section>
         <section id="demoWelcome" class="business-card demo-welcome" hidden><div><h2>Welcome to the playable research demo</h2><p>Your funded research project includes a working starter district with 64 expandable parcels, connected café, hotel and natural history museum, a 104-metre rainforest reserve, the expanded Jade Basin sanctuary with living Brachiosaurus residents, a 24-metre-deep marine lagoon with swimming Mosasaurus and Elasmosaurus, a 30-metre-high aviary with Pteranodon, Quetzalcoatlus and Meganeura, a southern amphibious wetland with a living Spinosaurus, and a G1 showcase animal. Expand it, follow the guests or research your next genetic line.</p></div><div class="business-links"><button class="business-primary" onclick="switchTab('parkMap')">Build my park</button><button class="business-secondary" onclick="switchTab('genetics')">Genetic enterprise</button><button class="business-secondary" onclick="viewDemoShowcase()">View mutant specimen</button><button class="business-secondary" onclick="viewDemoLagoon()">Explore marine lagoon</button><button class="business-secondary" onclick="viewDemoAviary()">Explore aviary</button><button class="business-secondary" onclick="viewDemoBreeding()">Manage breeding</button><button class="business-secondary" onclick="viewDemoWetland()">Explore wetland</button><button class="business-secondary" onclick="switchTab('islandVisits')">Visit example islands</button><button class="business-secondary" onclick="businessSection('relations')">Manage guest operations</button></div></section>
         <section id="parkGuide" class="business-card park-guide" aria-labelledby="guideTitle" hidden>
-            <div class="guide-heading"><div><p id="guideProgress" class="guide-progress"></p><h2 id="guideTitle">Park guide</h2></div><button class="business-secondary" onclick="ParkGuide.hide()">Hide guide</button></div>
+            <div class="guide-heading"><div><p id="guideProgress" class="guide-progress"></p><h2 id="guideTitle" tabindex="-1">Park guide</h2></div><button class="business-secondary" onclick="ParkGuide.hide()">Hide guide</button></div>
             <p id="guideText"></p><p id="guideHint" class="guide-hint" role="status"></p>
             <div class="business-links"><button id="guideOpenScreen" class="business-primary" onclick="ParkGuide.visit()">Open screen</button><button id="guidePrevious" class="business-secondary" onclick="ParkGuide.move(-1)">Previous</button><button id="guideNext" class="business-secondary" onclick="ParkGuide.move(1)">Next</button><button id="guideFinish" class="business-secondary" onclick="ParkGuide.finish()">Skip guide</button></div>
         </section>
@@ -100,7 +100,7 @@
             <article class="business-card"><h2>Facilities &amp; maintenance</h2><label for="facilitySelect">Facility</label><select id="facilitySelect" onchange="refreshFacilityOperations()"></select><div id="facilityRows"></div><button class="business-primary" id="facilityRepair" onclick="businessAction('repairVenue')">Repair facility</button><p id="facilityAdvice"></p></article>
         </section>
         <section id="business_finance" class="business-content" hidden>
-            <article class="business-card"><h2>Next-day forecast</h2><button class="business-secondary" onclick="businessForecast()">Estimate next park day</button><div id="businessForecastRows"></div><p id="businessForecastNote">Preview expected revenue, expenses and attendance without spending money or advancing time.</p></article>
+            <article class="business-card"><h2>Next-day forecast</h2><button class="business-secondary" onclick="businessForecast()">Estimate next park day</button><div id="businessForecastRows"></div><p id="businessForecastNote" role="status">Preview expected revenue, expenses and attendance without spending money or advancing time.</p></article>
             <article class="business-card"><h2>Last operating report</h2><div id="businessReport"></div><p>Reports settle once per park day. One-time purchases and emergency costs appear in the ledger.</p></article>
             <article class="business-card"><h2>Obligations &amp; insurance</h2><div class="business-row"><span>Unpaid obligations</span><strong id="businessArrears">$0</strong></div><button id="businessPayArrears" class="business-primary" onclick="businessAction('arrears')">Pay outstanding balance</button><label class="business-check"><input id="businessInsured" type="checkbox" onchange="businessSetting('insured',this.checked)"> Insurance · $210 per day</label><p>Insurance reduces future containment and responder compensation costs. No retroactive coverage. Unpaid expenses become arrears rather than negative cash.</p></article>
             <article class="business-card business-wide"><h2>Recent transactions</h2><div id="businessLedger"></div></article>
@@ -133,7 +133,7 @@
 
     <!-- CLIMATE & LOCATION SECTORS VIEW -->
     
-    <div id="parkMap" class="view-panel">
+    <div id="parkMap" class="view-panel" role="region" aria-label="Park map" tabindex="-1">
 
         <div class="business-tabs" aria-label="Park planning views"><button class="active" id="mapMode_build" onclick="developmentMode('build')" aria-pressed="true">Canopy studio</button><button id="mapMode_districts" onclick="developmentMode('districts')" aria-pressed="false">Other districts</button><button id="mapMode_masterplan" onclick="developmentMode('masterplan')" aria-pressed="false">Inspiration masterplan</button><button onclick="switchTab('islandVisits')">Visit islands</button></div>
         <section id="canopyStudio">
@@ -204,7 +204,7 @@
         <div class="park-map-summary"><strong id="parkMapTotals">—</strong><span>Aspirational concept artwork, not a rendering of your currently built parcels. District counts reflect your current wildlife reserves.</span><button class="business-secondary" onclick="switchTab('sectors')">Detailed climate controls</button></div>
         </div>
     </div>
-<div id="islandVisits" class="view-panel">
+<div id="islandVisits" class="view-panel" role="region" aria-label="Island visits" tabindex="-1">
     <div class="park-map-heading"><div><h1>Island visits</h1><p>Explore two illustrated, simulated partner parks. Inspect their landmarks and discover different ways to develop your own island.</p></div><button class="business-secondary" onclick="switchTab('parkMap')">Return to my park</button></div>
     <div class="business-tabs" aria-label="Partner island selector"><button id="visit_emerald" class="active" onclick="visitIsland('emerald')" aria-pressed="true">Emerald Canopy</button><button id="visit_amber" onclick="visitIsland('amber')" aria-pressed="false">Amber Canyon</button></div>
     <label class="map-toggle"><input id="visitMapLabels" type="checkbox" checked onchange="toggleVisitLabels(this.checked)"> Show landmarks</label>
@@ -213,7 +213,7 @@
     <div class="visit-detail business-card"><div><h2 id="visitTitle">Emerald Canopy</h2><p id="visitDescription">—</p></div><div><strong id="visitFeature">Choose a landmark on the map</strong><p id="visitFeatureDescription">—</p></div></div>
     <p class="park-map-summary">These are read-only concept tours, not real player parks. Real multiplayer, gifting and sabotage are not enabled in this demo.</p>
 </div>
-<div id="sectors" class="view-panel">
+<div id="sectors" class="view-panel" role="region" aria-label="Climate sectors" tabindex="-1">
         <div class="panel-header">
             <span>Climate zones · select a reserve to manage paddocks</span>
             <span style="color: var(--neon-green);">CLIMATE ZONES: 8 / 8 ACTIVE</span>
@@ -319,7 +319,7 @@
     </div>
 
     <!-- DEDICATED SECTOR PADDOCKS & CENSUS VIEW -->
-    <div id="sectorDetailView" class="view-panel">
+    <div id="sectorDetailView" class="view-panel" role="region" aria-label="Paddocks and census" tabindex="-1">
         <div class="panel-header">
             <span id="selectedSectorTitle">Sector Sub-Enclosures (Paddocks) & Census</span>
             <div>
@@ -340,7 +340,7 @@
     </div>
 
     <!-- BIOSPHERE REGISTRY VIEW -->
-    <div id="biosphere" class="view-panel">
+    <div id="biosphere" class="view-panel" role="region" aria-label="Specimens" tabindex="-1">
         <div class="panel-header">
             <span>Living Biosphere · Individual Registry</span>
             <span id="unlockedBiosphereCount" style="color: var(--neon-cyan);">Discovered & Unlocked: 0 / 68</span>
@@ -352,7 +352,7 @@
     </div>
 
     <!-- LIVING BIOSPHERE HATCHERY -->
-    <div id="hatchery" class="view-panel">
+    <div id="hatchery" class="view-panel" role="region" aria-label="Hatchery" tabindex="-1">
         <div class="panel-header"><span>🥚 Incubation &amp; Hatchery</span><span id="eggCount">0 / 6 incubators</span></div>
         <div class="split-layout hatch-layout">
             <div class="card" style="padding:15px;gap:10px;">
@@ -385,7 +385,7 @@
     </div>
 
     <!-- GENETICS LAB & STATION -->
-    <div id="genetics" class="view-panel">
+    <div id="genetics" class="view-panel" role="region" aria-label="Genetics lab" tabindex="-1">
         <div class="panel-header">
             <span>Genetics laboratory & gene splicing</span>
             <span style="color: var(--neon-amber);">AMBER: <strong id="amberCount">250</strong> 🧬 | DNA: <strong id="dnaCount">500</strong> 🧪 | LAB LEVEL: <strong id="labLevelDisplay">1</strong></span>
@@ -432,10 +432,10 @@
                     <strong style="color: var(--neon-cyan);">🧬 SCALED GENOME SPLICING</strong>
                     <p style="font-size: 0.75rem; color: var(--text-main); margin: 6px 0;" id="spliceCostLabel">Traits apply to individual specimens. Some have simulated care, growth or visual effects.</p>
                     <div style="display:flex; flex-direction:column; gap:8px; margin-top:5px;">
-                        <label style="font-size:0.75rem; color:var(--neon-cyan);">Select Living Individual:</label>
+                        <label for="wuTargetSelect" style="font-size:0.75rem; color:var(--neon-cyan);">Select Living Individual:</label>
                         <select id="wuTargetSelect" class="sector-select" onchange="updateSpliceCostDisplay()"></select>
 
-                        <label style="font-size:0.75rem; color:var(--neon-cyan);">Select Splice Trait:</label>
+                        <label for="wuTraitSelect" style="font-size:0.75rem; color:var(--neon-cyan);">Select Splice Trait:</label>
                         <select id="wuTraitSelect" class="sector-select">
                             <option value="Amphibian Regeneration Matrix">Amphibian Regeneration Matrix</option>
                             <option value="Cuttlefish Camouflage">Cuttlefish Camouflage</option>
@@ -455,7 +455,7 @@
                     
                     <div style="display: flex; flex-direction: column; gap: 8px; margin-top: 5px;" id="hybridFormControls">
                         <div>
-                            <label style="font-size: 0.7rem; color: var(--neon-green);">Base Dinosaur:</label>
+                            <label for="hybridBase" style="font-size: 0.7rem; color: var(--neon-green);">Base Dinosaur:</label>
                             <select id="hybridBase" class="sector-select" onchange="updateHybridNamePreview()">
                                 <option value="Velociraptor">Velociraptor</option>
                                 <option value="Tyrannosaurus Rex">Tyrannosaurus Rex</option>
@@ -465,7 +465,7 @@
                             </select>
                         </div>
                         <div>
-                            <label style="font-size: 0.7rem; color: var(--neon-alert);">Primary Donor:</label>
+                            <label for="hybridDonor1" style="font-size: 0.7rem; color: var(--neon-alert);">Primary Donor:</label>
                             <select id="hybridDonor1" class="sector-select" onchange="updateHybridNamePreview()">
                                 <option value="Tree Frog">Tree Frog (recovery)</option>
                                 <option value="Pit Viper">Pit Viper (resilience)</option>
@@ -474,7 +474,7 @@
                             </select>
                         </div>
                         <div>
-                            <label style="font-size: 0.7rem; color: var(--neon-amber);">Secondary Donor:</label>
+                            <label for="hybridDonor2" style="font-size: 0.7rem; color: var(--neon-amber);">Secondary Donor:</label>
                             <select id="hybridDonor2" class="sector-select" onchange="updateHybridNamePreview()">
                                 <option value="Basilisk Lizard">Basilisk Lizard (endurance)</option>
                                 <option value="Wolverine">Wolverine (Bone Density)</option>
@@ -494,7 +494,7 @@
     </div>
 
     <!-- GENOME VAULT & INVENTORY VIEW -->
-    <div id="genomeVault" class="view-panel">
+    <div id="genomeVault" class="view-panel" role="region" aria-label="Genome vault" tabindex="-1">
         <div class="panel-header">
             <span>Biological Genome Vault & Extracted Payload Inventory</span>
             <span style="color: var(--neon-cyan);">TOTAL UNLOCKED SPECIES: <strong id="vaultCount">0</strong> / <span id="vaultTotal">68</span></span>
@@ -518,7 +518,7 @@
     </div>
 
     <!-- AMBER MINING FACILITY -->
-    <div id="miningScreen" class="view-panel">
+    <div id="miningScreen" class="view-panel" role="region" aria-label="Expeditions" tabindex="-1">
         <div class="panel-header">
             <span>The Lost Ages · Expeditions &amp; Fossil Recovery</span>
             <div>
@@ -623,7 +623,7 @@
     </div>
 
     <!-- LIVE OPTIC FEEDS -->
-    <div id="parkView" class="view-panel">
+    <div id="parkView" class="view-panel" role="region" aria-label="Live cameras" tabindex="-1">
         <div class="panel-header">
             <span id="activeFeedTitle">Park Live Optics // Zone A: Canopy</span>
             <span style="color: var(--neon-green);" id="opticLiveBadge">● SECTOR CAM ACTIVE [HD-OPTIC]</span>
@@ -687,10 +687,10 @@
 
                 
                 <div style="font-size: 0.75rem; color: var(--neon-cyan); margin-top: 5px;">REASSIGN SECTOR:</div>
-                <select id="telemetrySectorSelect" class="sector-select" onchange="reassignSectorFromTelemetry(this.value)"></select>
+                <select aria-label="Reassign Sector" id="telemetrySectorSelect" class="sector-select" onchange="reassignSectorFromTelemetry(this.value)"></select>
 
                 <div style="font-size: 0.75rem; color: var(--neon-cyan); margin-top: 5px;">REASSIGN PADDOCK:</div>
-                <select id="telemetryPaddockSelect" class="sector-select" onchange="reassignPaddockFromTelemetry(this.value)">
+                <select aria-label="Reassign Paddock" id="telemetryPaddockSelect" class="sector-select" onchange="reassignPaddockFromTelemetry(this.value)">
                     <option value="Paddock Alpha">Paddock Alpha</option>
                     <option value="Paddock Beta">Paddock Beta</option>
                     <option value="Paddock Gamma">Paddock Gamma</option>
@@ -709,7 +709,7 @@
     </div>
 
     <!-- STATIONS -->
-    <div id="stations" class="view-panel">
+    <div id="stations" class="view-panel" role="region" aria-label="Stations" tabindex="-1">
         <div class="panel-header">
             <span>Integrated Character Workstations</span>
             <span style="color: var(--neon-cyan);">MULTI-STATION ACTIVE</span>
@@ -749,7 +749,7 @@
     </div>
 
     <!-- OPERATIONS -->
-    <div id="ops" class="view-panel">
+    <div id="ops" class="view-panel" role="region" aria-label="Operations" tabindex="-1">
         <div class="panel-header">
             <span>Master Operations Desk</span>
             <span style="color: var(--neon-alert);">Emergency Protocol</span>

@@ -64,6 +64,7 @@ function isHerdSpecies(s) { if(typeof s.herd==='boolean')return s.herd; return [
 // an enclosure; legacy mixed saves stay intact so players can separate them.
 function safeAssignment(s,zone,pad,exclude=0){
     const index=sectorList.indexOf(zone);
+    if(index===5&&CanopyReserves.aviary(CanopyReserves.find(parkDevelopment,index,pad)))return CanopyReserves.flightSpecies(s);
     if(index===6&&CanopyReserves.marine(CanopyReserves.find(parkDevelopment,index,pad)))return s.type==='aquatic';
     if(index===5||index===6)return true; // specialized ecosystems arrive later
     const incomingPredator=s.diet==='Carnivore';
@@ -140,7 +141,7 @@ function renderHatchery() {
 // Ecology state is owned by the park clock, independent of any open camera.
 function ecologyRecord(a,s=speciesFor(a.speciesId),development=parkDevelopment){
     const zone=sectorList.indexOf(a.zone),reserve=CanopyReserves.find(development,zone,a.paddock);
-    return {...a,zone,diet:s.diet,navigation:CanopyReserves.navigation(reserve),marine:s.type==='aquatic'?CanopyReserves.marine(reserve):null,type:s.type,herd:isHerdSpecies(s),
+    return {...a,zone,diet:s.diet,navigation:CanopyReserves.navigation(reserve),marine:s.type==='aquatic'?CanopyReserves.marine(reserve):null,aviary:CanopyReserves.flightSpecies(s)?CanopyReserves.aviary(reserve):null,type:s.type,herd:isHerdSpecies(s),
         genetic:s.genome?.stats,baseId:s.hybrid?s.baseId:s.id,maturity:stage(a)==='Adult'?1:stage(a)==='Adolescent'?.73:.47,
         size:(RigCatalog.resolve(s)?.size??1)*(stage(a)==='Adult'?1:stage(a)==='Adolescent'?.73:.47)};
 }
@@ -178,7 +179,7 @@ function setEcologyOption(key,value){
 }
 function updateEcologyTelemetry(a){
     const s=ecologySettings?.enabled&&ecologyEngine?.items.get(a.id);
-    text('telemetryThirst',s&&!ecologyRecord(a).marine?Math.round(s.thirst)+'%':'—');
+    text('telemetryThirst',s&&!ecologyRecord(a).marine&&!ecologyRecord(a).aviary?Math.round(s.thirst)+'%':'—');
     text('telemetryEnergy',s?Math.round(s.energy)+'%':'—');
 }
 function tickEcology(){

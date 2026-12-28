@@ -324,21 +324,96 @@ const Ecology=(()=>{
             }
         }
     }
+    // The roof and walls of the occupied aviary define an actual volume.
+    // Air traffic uses the same exact synchronized 3D swept distance as the
+    // marine simulation. Ground nesting pads have no solid obstacles.
+    const flightRadius=r=>footprint(r)+.75;
+    const landingHeight=r=>(r.type==='insect_flyer'?.28:.54)*body(r)+.02;
+    function flightLimit(r,p){const m=flightRadius(r)+1,h=r.aviary.half-m;return {x:clamp(p.x,-h,h),y:clamp(p.y,landingHeight(r),r.aviary.height-m),z:clamp(p.z,-h,h)};}
+    const flightInside=(r,p)=>marineDistance(p,flightLimit(r,p))<=epsilon;
+    const flightClear=(r,a,b,neighbors)=>flightInside(r,a)&&flightInside(r,b)&&neighbors.every(n=>marineSweep(a,b,n.start,n.end)+epsilon>=flightRadius(r)+n.radius+gap);
+    // Five separate, widely spaced landing/feeding clearings are in the same
+    // coordinates as the actual 3D nests. The largest resident fits each.
+    function flightNests(half){return Array.from({length:5},(_,i)=>{const a=-Math.PI/2+i*tau/5;return {x:Math.cos(a)*half*.56,z:Math.sin(a)*half*.56};});}
+    function flightGroups(records){const groups=new Map();for(const r of records.filter(r=>r.aviary)){const key=location(r);if(!groups.has(key))groups.set(key,[]);groups.get(key).push(r);}return groups;}
+    function settleFlight(engine,records){
+        for(const group of flightGroups(records).values()){
+            const ordered=[...group].sort((a,b)=>flightRadius(b)-flightRadius(a)||a.id-b.id),placed=[];let repaired=false;
+            for(const r of ordered){
+                const s=engine.items.get(r.id);let p=flightLimit(r,s);
+                if(!flightClear(r,p,p,placed)){
+                    let best=null,bestDist=Infinity;const h=r.aviary.half-flightRadius(r)-1;
+                    for(let y=landingHeight(r);y<=r.aviary.height-flightRadius(r)-1+epsilon;y+=4)for(let x=-h;x<=h+epsilon;x+=4)for(let z=-h;z<=h+epsilon;z+=4){const q={x,y,z},d=marineDistance(s,q);if(d<bestDist&&flightClear(r,q,q,placed)){best=q;bestDist=d;}}
+                    if(!best)throw Error('No safe flight space in '+r.paddock);p=best;
+                }
+                if(marineDistance(s,p)>epsilon){Object.assign(s,p);s.mode='roam';s.since=engine.time;repaired=true;}
+                placed.push({start:p,end:p,radius:flightRadius(r)});
+            }
+            for(const r of ordered){const s=engine.items.get(r.id),ns=ordered.filter(q=>q.id!==r.id).map(q=>{const n=engine.items.get(q.id);return {start:marinePrev(n),end:n,radius:flightRadius(q)};});if(!flightClear(r,marinePrev(s),s,ns)){repaired=true;break;}}
+            if(repaired)for(const r of ordered){const s=engine.items.get(r.id);Object.assign(s,{px:s.x,py:s.y,pz:s.z,pyaw:s.yaw,ppitch:s.pitch,pstride:s.stride,pmoving:0,moving:0});}
+        }
+    }
+    function flightGoal(r,s){
+        const m=r.aviary,n=hash(r.id+'|flight|'+s.waypoint),unit=k=>((n>>>k)&255)/255;
+        return flightLimit(r,s.waypoint%3===0?{x:(unit(16)-.5)*28,y:m.height*.42,z:m.half-16}:{x:(unit(0)-.5)*m.half*1.55,y:m.height*(.40+unit(8)*.47),z:(unit(16)-.5)*m.half*1.55});
+    }
+    function flyToward(r,prev,goal,ns,speed){
+        const dx=goal.x-prev.x,dy=goal.y-prev.y,dz=goal.z-prev.z,len=marineDistance(prev,goal);
+        if(len<epsilon)return {x:prev.x,y:prev.y,z:prev.z};
+        const m=Math.min(speed,len),direct=flightLimit(r,{x:prev.x+dx*m/len,y:prev.y+dy*m/len,z:prev.z+dz*m/len});
+        if(flightClear(r,prev,direct,ns))return direct;
+        const az=Math.atan2(dz,dx);let best={x:prev.x,y:prev.y,z:prev.z},score=-Infinity;
+        for(const off of [0,.5,-.5,1,-1,1.6,-1.6,2.2,-2.2,Math.PI])for(const lift of [0,.45,-.45,.85,-.85]){
+            const v=clamp(dy/len+lift,-1,1),h=Math.sqrt(1-v*v),p=flightLimit(r,{x:prev.x+Math.cos(az+off)*m*h,y:prev.y+v*m,z:prev.z+Math.sin(az+off)*m*h});
+            if(!flightClear(r,prev,p,ns))continue;
+            const value=len-marineDistance(p,goal)+.10*marineDistance(prev,p)-Math.abs(off)*.04-Math.abs(lift)*.02;
+            if(value>score){best=p;score=value;}
+        }return best;
+    }
+    function stepFlight(engine,records,old,tick,prefs){
+        for(const group of flightGroups(records).values()){
+            const accepted=new Map(),ordered=[...group].sort((a,b)=>a.id-b.id),nests=flightNests(group[0].aviary.half);
+            for(let i=0;i<ordered.length;i++){
+                const r=ordered[i],s=engine.items.get(r.id),prev=old.get(r.id),nest={...nests[i%nests.length],y:landingHeight(r)},ns=ordered.filter(q=>q.id!==r.id).map(q=>({start:old.get(q.id),end:accepted.get(q.id)||old.get(q.id),radius:flightRadius(q)}));
+                let mode=prev.mode,energy=prev.energy,goal=flightGoal(r,s),ration=prev.ration;
+                const landed=marineDistance(prev,nest)<.13,resting=mode==='rest'||mode==='feed';
+                if(landed&&(ration||resting&&prev.until>tick)){
+                    if(ration){mode='feed';s.since=tick;s.until=tick+12;ration=false;}
+                    goal=nest;energy=clamp(energy+3,0,100);
+                }else if(prefs.enabled&&(ration||energy<55||mode==='shelter')){
+                    mode='shelter';goal=nest;
+                    if(landed){mode=ration?'feed':'rest';s.since=tick;s.until=tick+22;ration=false;}
+                }else{
+                    if(mode!=='roam'){mode='roam';s.since=tick;s.waypoint++;s.goalSince=tick;goal=flightGoal(r,s);}
+                    if(marineDistance(prev,goal)<1||tick-s.goalSince>90){s.waypoint++;s.goalSince=tick;goal=flightGoal(r,s);}
+                    // Rise vertically first, then cruise. Keep wings folded
+                    // until there is sufficient floor clearance.
+                    if(prev.y<flightRadius(r)+1.5)goal={x:prev.x,y:flightRadius(r)+2,z:prev.z};
+                    energy=clamp(energy-(prefs.enabled?.29:0),0,100);
+                }
+                const speed=mode==='shelter'?1.9:r.type==='insect_flyer'?2.2:2.8;
+                const best=flyToward(r,prev,goal,ns,speed),moved=marineDistance(prev,best);
+                Object.assign(s,{px:prev.x,py:prev.y,pz:prev.z,pyaw:prev.yaw,ppitch:prev.pitch,pstride:prev.stride,pmoving:prev.moving,thirst:0,ration,energy,moving:clamp(moved/speed),mode});
+                if(moved>epsilon){if(Math.hypot(best.x-prev.x,best.z-prev.z)>.02)s.yaw=Math.atan2(-(best.z-prev.z),best.x-prev.x);s.pitch=clamp(Math.atan2(best.y-prev.y,Math.hypot(best.x-prev.x,best.z-prev.z)),-.34,.34);s.stride+=moved*1.8;Object.assign(s,best);}else s.pitch=0;
+                accepted.set(r.id,s);
+            }
+        }
+    }
     const location=r=>r.zone+'|'+r.paddock;
     function fresh(r,tick){
         const seed=hash(r.id+'|'+location(r)),a=seed%6283/1000,d=radius(r.zone)*(.28+(seed>>>12)%44/100);
         const spawn=r.spawn&&inBounds(r,r.spawn)?r.spawn:null;
         const x=spawn?spawn.x:Math.cos(a)*d,z=spawn?spawn.z:Math.sin(a)*d,yaw=spawn?(r.corridor===1?Math.PI:0):-a;
-        return {id:r.id,key:location(r),x,z,yaw,px:x,pz:z,pyaw:yaw,...(r.marine?{x:0,z:0,px:0,pz:0,y:-r.marine.depth/2,py:-r.marine.depth/2,pitch:0,ppitch:0,waypoint:seed%7,goalSince:tick}:{}),stride:0,pstride:0,mode:'roam',since:tick,until:0,cooldown:0,targetId:0,related:0,thirst:r.marine?0:20+seed%20,energy:80+seed%20,rest:0,prest:0,moving:0,pmoving:0,run:0,prun:0,ration:false,event:'',eventUntil:0};
+        return {id:r.id,key:location(r),x,z,yaw,px:x,pz:z,pyaw:yaw,...(r.marine?{x:0,z:0,px:0,pz:0,y:-r.marine.depth/2,py:-r.marine.depth/2,pitch:0,ppitch:0,waypoint:seed%7,goalSince:tick}:r.aviary?{x:0,z:0,px:0,pz:0,y:r.aviary.height*.55,py:r.aviary.height*.55,pitch:0,ppitch:0,waypoint:seed%7,goalSince:tick}:{}),stride:0,pstride:0,mode:'roam',since:tick,until:0,cooldown:0,targetId:0,related:0,thirst:r.marine||r.aviary?0:20+seed%20,energy:80+seed%20,rest:0,prest:0,moving:0,pmoving:0,run:0,prun:0,ration:false,event:'',eventUntil:0};
     }
     const create=(tick=0)=>({time:tick,items:new Map()});
     function sync(engine,records,tick){
         // A transfer, re-seat or other explicit sync invalidates the presentation history.
         engine.previous=null;
         const valid=new Set();
-        for(const r of records){if(!groundAnimal(r)&&!r.marine)continue;valid.add(r.id);const old=engine.items.get(r.id);if(!old||old.key!==location(r))engine.items.set(r.id,fresh(r,tick));}
+        for(const r of records){if(!groundAnimal(r)&&!r.marine&&!r.aviary)continue;valid.add(r.id);const old=engine.items.get(r.id);if(!old||old.key!==location(r))engine.items.set(r.id,fresh(r,tick));}
         for(const id of engine.items.keys())if(!valid.has(id))engine.items.delete(id);
-        settlePaddocks(engine,records);settleMarine(engine,records);
+        settlePaddocks(engine,records);settleMarine(engine,records);settleFlight(engine,records);
         return engine;
     }
     function requestRation(engine,id){const s=engine?.items.get(id);if(s)s.ration=true;}
@@ -500,13 +575,13 @@ const Ecology=(()=>{
         }
         // Re-use the existing immutable decision snapshot as one previous
         // collision-checked movement segment. Never include it in a save.
-        stepMarine(engine,records,old,tick);
+        stepMarine(engine,records,old,tick);stepFlight(engine,records,old,tick,prefs);
         engine.previous=engine.time===tick-1?{time:engine.time,items:old}:null;
         engine.time=tick;
         return {effects,events};
     }
     function pose(engine,r,seconds,ground,allowHistory=false){
-        if(!groundAnimal(r)&&!r.marine)return null;
+        if(!groundAnimal(r)&&!r.marine&&!r.aviary)return null;
         // The camera may run ~150 ms behind the latest simulation tick.
         // Sample the retained previous segment rather than freezing at its
         // end while waiting for the next tick. All residents use one time.
@@ -520,6 +595,8 @@ const Ecology=(()=>{
         const alpha=st?clamp(seconds-source.time):1,blend=smooth(alpha),lerp=(a,b,t=alpha)=>a+(b-a)*t;
         const x=lerp(s.px,s.x),z=lerp(s.pz,s.z),yaw=s.pyaw+Math.atan2(Math.sin(s.yaw-s.pyaw),Math.cos(s.yaw-s.pyaw))*alpha;
         const moving=lerp(s.pmoving,s.moving,blend),rest=lerp(s.prest,s.rest,blend),run=lerp(s.prun,s.run,blend);
+        if(r.aviary){const y=lerp(s.py,s.y),fold=y<=landingHeight(r)+.14?1:clamp((flightRadius(r)+1.3-y)/Math.max(.1,flightRadius(r)+1.3-landingHeight(r))),pitch=lerp(s.ppitch,s.pitch,blend)*(1-fold),landed=y<=landingHeight(r)+.14;
+            return {x,y,z,yaw,pitch,heading:Math.cos(yaw),aviary:true,airborne:!landed,aquatic:false,wingFold:fold,glide:r.type!=='insect_flyer'&&s.waypoint%3!==1?1:0,moving,stride:lerp(s.pstride,s.stride),phase:hash(r.id)%6283/1000,action:landed&&s.mode==='feed'?'feed':landed?'rest':'fly',activity:landed?s.mode==='feed'?'FEEDING AT NEST':'RESTING AT NEST':s.mode==='shelter'?'RETURNING TO NEST':pitch>.1?'CLIMBING':pitch<-.1?'DESCENDING':s.waypoint%3!==1&&r.type!=='insect_flyer'?'SOARING':'FLYING',terrainZone:5,energy:Math.round(s.energy),collisionRadius:flightRadius(r)};}
         if(r.marine){const pitch=lerp(s.ppitch,s.pitch,blend);return {x,y:lerp(s.py,s.y),z,yaw,pitch,heading:Math.cos(yaw),airborne:false,aquatic:true,submerged:true,swimBlend:1,moving,stride:lerp(s.pstride,s.stride),phase:hash(r.id)%6283/1000,action:s.mode==='feed'?'feed':'swim',activity:s.mode==='feed'?'FEEDING · RATION':moving<.03?'HOLDING POSITION':pitch>.08?'ASCENDING':pitch<-.08?'DIVING':'CRUISING',terrainZone:6,energy:Math.round(s.energy),collisionRadius:marineRadius(r)};}
         return {x,y:ground(r.zone,x,z)+.08,z,yaw,heading:Math.cos(yaw),airborne:false,aquatic:false,moving,runBlend:run,restBlend:rest,stride:lerp(s.pstride,s.stride),phase:hash(r.id)%6283/1000,
             action:moving<.03&&!holding.has(s.mode)?'alert':modeAction[s.mode],activity:moving<.03&&!holding.has(s.mode)?activity[s.mode]+' · WAITING FOR CLEAR PATH':activity[s.mode],postureBlend:s.mode==='stalk'?moving:0,terrainZone:r.zone,groundHeight:ground,interaction:s.mode,relatedId:s.related,thirst:Math.round(s.thirst),energy:Math.round(s.energy),site:['drink','graze','feed'].includes(s.mode)?s.mode:null,siteProgress:clamp(((source?.time??seconds)-s.since)/Math.max(1,s.until-s.since)),collisionRadius:footprint(r)};
@@ -530,19 +607,19 @@ const Ecology=(()=>{
     function restore(value,records,tick){
         const engine=create(tick);if(value==null)return sync(engine,records,tick);
         if(!value||!Number.isSafeInteger(value.time)||value.time<0||value.time>tick||!Array.isArray(value.items)||value.items.length>240)throw Error('Invalid ecology state.');
-        const ids=new Set(),lookup=new Map(records.filter(r=>groundAnimal(r)||r.marine).map(r=>[r.id,r]));
+        const ids=new Set(),lookup=new Map(records.filter(r=>groundAnimal(r)||r.marine||r.aviary).map(r=>[r.id,r]));
         const numeric=['x','z','yaw','px','pz','pyaw','stride','pstride','since','until','cooldown','targetId','related','thirst','energy','rest','prest','moving','pmoving','run','prun','eventUntil'];
         for(const s of value.items){
             const r=lookup.get(s?.id);
             if(!s||!Number.isSafeInteger(s.id)||ids.has(s.id)||!states.includes(s.mode)||numeric.some(k=>!Number.isFinite(s[k]))||typeof s.ration!=='boolean'||typeof s.key!=='string'||typeof s.event!=='string'||s.event.length>80||s.thirst<0||s.thirst>100||s.energy<0||s.energy>100||['rest','prest','moving','pmoving','run','prun'].some(k=>s[k]<0||s[k]>1)||s.stride<0||s.pstride<0||s.since<0||s.since>tick||s.until<0||s.until>tick+60||s.cooldown<0||s.cooldown>tick+60)throw Error('Invalid ecology individual.');
             ids.add(s.id);
             if(!r||s.key!==location(r))continue; // transfer or old archive
-            if(r.marine&&(['y','py','pitch','ppitch','waypoint','goalSince'].some(k=>!Number.isFinite(s[k]))||!Number.isSafeInteger(s.waypoint)||s.waypoint<0||!Number.isSafeInteger(s.goalSince)||s.goalSince<0||s.goalSince>tick||Math.abs(s.pitch)>.35||Math.abs(s.ppitch)>.35))throw Error('Invalid marine ecology individual.');
-            const validPosition=p=>r.marine?Math.abs(p.x)<=r.marine.half&&Math.abs(p.z)<=r.marine.half&&p.y>=-r.marine.depth&&p.y<=0:r.navigation?r.navigation.inside(p):r.corridor?inBounds(r,p):Math.hypot(p.x,p.z)<=radius(r.zone);
+            if((r.marine||r.aviary)&&(['y','py','pitch','ppitch','waypoint','goalSince'].some(k=>!Number.isFinite(s[k]))||!Number.isSafeInteger(s.waypoint)||s.waypoint<0||!Number.isSafeInteger(s.goalSince)||s.goalSince<0||s.goalSince>tick||Math.abs(s.pitch)>.35||Math.abs(s.ppitch)>.35))throw Error('Invalid volumetric ecology individual.');
+            const validPosition=p=>r.marine?Math.abs(p.x)<=r.marine.half&&Math.abs(p.z)<=r.marine.half&&p.y>=-r.marine.depth&&p.y<=0:r.aviary?Math.abs(p.x)<=r.aviary.half&&Math.abs(p.z)<=r.aviary.half&&p.y>=0&&p.y<=r.aviary.height:r.navigation?r.navigation.inside(p):r.corridor?inBounds(r,p):Math.hypot(p.x,p.z)<=radius(r.zone);
             if(!validPosition(s)||!validPosition({x:s.px,y:s.py,z:s.pz})||Math.abs(s.yaw)>Math.PI*4||Math.abs(s.pyaw)>Math.PI*4)throw Error('Invalid ecology position.');
             engine.items.set(s.id,Object.fromEntries(Object.keys(fresh(r,tick)).map(k=>[k,s[k]])));
         }
         return sync(engine,records,tick);
     }
-    return {marineRadius,marineSweep,marineClear,marineInside,defaults,presets,settings,groundAnimal,clearance,sites,radius,inBounds,findVacancy,footprint,adultRadii,obstacles,sweptDistance,clearPath,safeMove,centerLimit,create,sync,requestRation,step,pose,exportState,restore};
+    return {flightRadius,flightNests,flightClear,flightInside,landingHeight,marineRadius,marineSweep,marineClear,marineInside,defaults,presets,settings,groundAnimal,clearance,sites,radius,inBounds,findVacancy,footprint,adultRadii,obstacles,sweptDistance,clearPath,safeMove,centerLimit,create,sync,requestRation,step,pose,exportState,restore};
 })();

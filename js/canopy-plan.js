@@ -266,18 +266,20 @@ const EnclosureNavigation=(()=>{
  return {make,segmentDistance};
 })();
 const CanopyReserves=(()=>{
- const sites=Object.freeze({east:{name:'East reserve',plots:[CanopyPlan.cell(158,38),CanopyPlan.cell(158,42)],x:CanopyPlan.SIZE-2,sign:1},west:{name:'West reserve',plots:[4,8],x:2,sign:-1}});
- const sizes=[104,132,160],prices=[8800,13200,18500],zones=[0,1,2,6];
+ const sites=Object.freeze({east:{name:'East reserve',plots:[CanopyPlan.cell(158,38),CanopyPlan.cell(158,42)],x:CanopyPlan.SIZE-2,sign:1},west:{name:'West reserve',plots:[4,8],x:2,sign:-1},north:{name:'North aviary',plots:[CanopyPlan.cell(78,2),CanopyPlan.cell(82,2)],x:80,sign:-1}});
+ const sizes=[104,132,160],prices=[8800,13200,18500],zones=[0,1,2,5,6];
  const box=(site)=>CanopyWorks.square(sites[site].x,40,4); // expanded to 12m below
  const P=ReservePolygons,layouts=new WeakMap();
  function layout(r){let l=layouts.get(r);if(!l){l={core:P.core(r.points),box:P.box(r.points),gallery:P.gallery(r.points,r.edge)};layouts.set(r,l);}return l;}
  function navigation(r){if(!r?.points)return null;const l=layout(r);if(!l.navigation){const c=l.core,scale=(c.radius-4)/Ecology.radius(r.zone);l.navigation=EnclosureNavigation.make(r.points.map(p=>({x:(p.x-c.x)/scale,z:(p.z-c.z)/scale})));}return l.navigation;}
  function find(s,zone,pad){return s?.canopy?.reserves?.find(r=>r.zone===zone&&r.pad===pad)||null;}
- function gallery(site){if(typeof site==='object'){if(site.points)return layout(site).gallery;site=site.site;}return {...box(site),d:6};}
+ function gallery(site){if(typeof site==='object'){if(site.points)return layout(site).gallery;site=site.site;}return site==='north'?{...CanopyWorks.square(80,2,4),w:6}:{...box(site),d:6};}
  function marine(r){return r&&!r.points&&r.zone===6?{half:r.size/2,depth:[24,32,40][sizes.indexOf(r.size)],sign:sites[r.site].sign}:null;}
- function realCamera(r){return !!(r?.points||marine(r));}
+ function aviary(r){return r&&!r.points&&r.site==='north'&&r.zone===5?{half:r.size/2,height:[30,40,50][sizes.indexOf(r.size)]}:null;}
+ function flightSpecies(s){return ['pterosaur','small_flyer','insect_flyer'].includes(s?.type);}
+ function realCamera(r){return !!(r?.points||marine(r)||aviary(r));}
  function label(r){return r.points?r.name:marine(r)?(r.site==='east'?'East':'West')+' marine lagoon':sites[r.site].name;}
- function routeId(r){return r.site==='east'?-1:r.site==='west'?-2:-2-Number(r.site.split('-')[1]);}
+ function routeId(r){return r.site==='east'?-1:r.site==='west'?-2:r.site==='north'?-9:-2-Number(r.site.split('-')[1]);}
  function outline(r){if(r.points)return r.points;const b=bounds(r);return P.corners(CanopyWorks.square(b.x,b.z,b.half*2));}
  function contains(r,x,z,margin=0){return P.inside(outline(r),{x,z})&&(!margin||P.distance(outline(r),{x,z})>=margin);}
  function customBlocks(s,b){return s.canopy.reserves.some(r=>r.points&&P.touches(r.points,P.corners(b),.5));}
@@ -285,6 +287,7 @@ const CanopyReserves=(()=>{
  function checkCustom(s,zone,points,edge=-1){
    const no=reason=>({ok:false,reason});
    if(zone===6)return no('Deep-water habitats require a coastal reserve site');
+   if(zone===5)return no('Flight habitats require the north aviary site');
    if(!zones.includes(zone)||!P.valid(points))return no('Draw 3–10 distinct corners, with sides at least 6 m long; fences must not cross');
    if(s.canopy.reserves.filter(r=>r.points).length>=6)return no('Custom reserve limit reached');
    const owned=poly=>poly.every(p=>p.x>=0&&p.x<=160&&p.z>=0&&p.z<=160)&&!s.districts[0].some((k,i)=>{if(k!==null)return false;const c=CanopyPlan.center(i);return P.touches(poly,P.corners(CanopyWorks.square(c.x,c.z,20)),.15);});
@@ -306,16 +309,17 @@ const CanopyReserves=(()=>{
  }
  const oldGallery=()=>({...CanopyWorks.square(78,40,4),d:6});
  function galleries(r){return r.legacyGallery?[gallery(r),oldGallery()]:[gallery(r)];}
- function bounds(r){if(r.points){const c=layout(r).core;return {x:c.x,z:c.z,half:Math.max(...r.points.map(p=>Math.max(Math.abs(p.x-c.x),Math.abs(p.z-c.z)))),coreRadius:c.radius};}const site=sites[r.site],x=site.x+site.sign*(4+r.size/2);return {x,z:40,half:r.size/2};}
+ function bounds(r){if(r.points){const c=layout(r).core;return {x:c.x,z:c.z,half:Math.max(...r.points.map(p=>Math.max(Math.abs(p.x-c.x),Math.abs(p.z-c.z)))),coreRadius:c.radius};}if(r.site==='north')return {x:80,z:-2-r.size/2,half:r.size/2};const site=sites[r.site],x=site.x+site.sign*(4+r.size/2);return {x,z:40,half:r.size/2};}
  const clearGallery=(s,g)=>!s.canopy.items.some(p=>CanopyPlan.axesOverlap(g,CanopyPlan.shape(p.key,p.x,p.z,p.r)))&&!Object.entries(s.canopy.terrain).some(([i,k])=>['water','hill'].includes(k)&&CanopyPlan.axesOverlap(g,CanopyWorks.square(CanopyWorks.center(+i).x,CanopyWorks.center(+i).z,4)));
  // An existing east deed moves to the new external boundary. Migrate its
  // already-paid access corridor and keep its old deck as connecting pavement.
  function connectEast(s){for(const z of [30,50])for(const x of [90,110,130,150]){const i=CanopyPlan.cell(x,z);if(s.districts[0][i]===null)s.districts[0][i]='';}
    for(const points of [[{x:78,z:40},{x:98,z:40},{x:118,z:40}],[{x:118,z:40},{x:138,z:40},{x:158,z:40}]])if(!CanopyWorks.addPath(s,points))throw Error('Invalid legacy reserve access corridor.');
  }
- const cost=(zone,size)=>prices[sizes.indexOf(size)]+(zone===1?2200:zone===6?9000+size*20:0);
+ const cost=(zone,size)=>prices[sizes.indexOf(size)]+(zone===1?2200:zone===6?9000+size*20:zone===5?11000+size*25:0);
  function check(s,site,zone,size){
    if(!Object.hasOwn(sites,site)||!zones.includes(zone)||!sizes.includes(size))return {ok:false,reason:'Select a valid reserve design'};
+   if((zone===5)!==(site==='north'))return {ok:false,reason:'The north site is reserved for flight habitats; choose east or west for other habitats'};
    if(s.canopy.reserves.some(r=>r.site===site))return {ok:false,reason:'Site already developed'};
    const d=sites[site],g=gallery(site);
    if(d.plots.some(i=>s.districts[0][i]===null))return {ok:false,reason:'Acquire parcels '+d.plots.map(CanopyPlan.label).join(' and ')+' first'};
@@ -328,7 +332,7 @@ const CanopyReserves=(()=>{
  function blocks(s,b){return customBlocks(s,b)||s.canopy.reserves.some(r=>galleries(r).some(g=>CanopyPlan.axesOverlap(g,b)));}
  function restore(s,raw,legacyLayout=false){
    if(raw==null)return;const fail=()=>{throw Error('Invalid wildlife reserve archive.');};
-   if(!Array.isArray(raw)||raw.length>8)fail();
+   if(!Array.isArray(raw)||raw.length>9)fail();
    for(const r of raw){
      if(r&&/^custom-[1-6]$/.test(r.site)){if(!Array.isArray(r.points)||!Number.isInteger(r.edge)||r.edge<0||r.edge>=r.points.length||typeof r.name!=='string'||r.name.length>32||!addCustom(s,r.zone,r.points,r.edge,r.pad,r.name,r.site))fail();continue;}
      if(!r||!Object.hasOwn(sites,r.site)||!zones.includes(r.zone)||!sizes.includes(r.size)||!validPad(r.pad)||s.canopy.reserves.some(p=>p.site===r.site||p.zone===r.zone&&p.pad===r.pad)||('legacyGallery' in r&&typeof r.legacyGallery!=='boolean'))fail();
@@ -341,6 +345,6 @@ const CanopyReserves=(()=>{
  function residents(s,r){return typeof parkDevelopment!=='undefined'&&s===parkDevelopment?animals.filter(a=>a.zone===sectorList[r.zone]&&a.paddock===r.pad):[];}
  function occupied(s,r){if(r.points&&incident(r))return [];return residents(s,r).filter(a=>!isEscaped(a));}
  function incident(r){const a=typeof containmentState==='undefined'?null:containmentState?.incident;return a?.zone===r.zone&&[a.home,a.dest].includes(r.pad);}
- function worldPoint(r,p){const b=bounds(r),scale=marine(r)?1:((b.coreRadius??b.half)-4)/Ecology.radius(r.zone);return {x:b.x+p.x*scale,z:b.z+p.z*scale,scale,...(marine(r)?{y:p.y}: {})};}
- return {marine,realCamera,navigation,find,checkCustom,addCustom,label,routeId,outline,contains,customBlocks,blocksVisitorPoint,sites,sizes,zones,gallery,galleries,bounds,cost,check,add,expand,blocks,restore,connectEast,residents,occupied,incident,worldPoint};
+ function worldPoint(r,p){const b=bounds(r),scale=marine(r)||aviary(r)?1:((b.coreRadius??b.half)-4)/Ecology.radius(r.zone);return {x:b.x+p.x*scale,z:b.z+p.z*scale,scale,...(marine(r)||aviary(r)?{y:p.y}: {})};}
+ return {aviary,flightSpecies,marine,realCamera,navigation,find,checkCustom,addCustom,label,routeId,outline,contains,customBlocks,blocksVisitorPoint,sites,sizes,zones,gallery,galleries,bounds,cost,check,add,expand,blocks,restore,connectEast,residents,occupied,incident,worldPoint};
 })();

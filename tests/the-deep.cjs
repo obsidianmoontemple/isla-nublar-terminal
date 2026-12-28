@@ -6,7 +6,7 @@ const demo=()=>fixture(new Map(),{DEMO_RESEARCH_SCENARIO:true});
 const test=(name,fn)=>{fn();console.log('PASS '+name);};
 test('marine deed, compatible assignments, connected viewing gallery and expansion',()=>{
  const f=demo(),r=f.run;
- assert.equal(r('animals.length'),5);assert.equal(r('CanopyGuests.analyse(parkDevelopment).reserveAccess.has("west")'),true);
+ assert.equal(r('animals.length'),8);assert.equal(r('CanopyGuests.analyse(parkDevelopment).reserveAccess.has("west")'),true);
  assert.ok(r('CanopyReserves.occupied(parkDevelopment,parkDevelopment.canopy.reserves[2]).length===2'));
  assert.equal(r('CanopyReserves.marine(parkDevelopment.canopy.reserves[2]).depth'),24);
  assert.equal(r('safeAssignment(speciesFor(1),sectorList[6],"Paddock 5")'),false);
@@ -18,7 +18,7 @@ test('marine deed, compatible assignments, connected viewing gallery and expansi
 });
 test('2,000 seconds of three-dimensional swept collision checks, actual dives and window passes',()=>{
  const r=demo().run;
- const v=r(`(()=>{const records=animals.slice(3).map(a=>ecologyRecord(a)),engine=Ecology.create(0);Ecology.sync(engine,records,0);let min=0,max=-100,near=0,motion=0;
+ const v=r(`(()=>{const records=animals.slice(3,5).map(a=>ecologyRecord(a)),engine=Ecology.create(0);Ecology.sync(engine,records,0);let min=0,max=-100,near=0,motion=0;
  for(let t=1;t<=2000;t++){Ecology.step(engine,records,t);const [a,b]=records.map(q=>engine.items.get(q.id)),prev=s=>({x:s.px,y:s.py,z:s.pz});if(!Ecology.marineClear(records[0],prev(a),a,[{start:prev(b),end:b,radius:Ecology.marineRadius(records[1])}])||!Ecology.marineClear(records[1],prev(b),b,[{start:prev(a),end:a,radius:Ecology.marineRadius(records[0])}]))throw Error('unsafe at '+t);min=Math.min(min,a.y,b.y);max=Math.max(max,a.y,b.y);if(a.x>25||b.x>25)near++;if(Math.abs(a.y-a.py)>.02)motion++;const p=Ecology.pose(engine,records[0],t+.5,()=>0);if(!p.aquatic||p.y>=0||!Ecology.marineInside(records[0],p))throw Error('invalid pose');}
  return {min,max,near,motion};})()`);
  assert.ok(v.max-v.min>5,JSON.stringify(v));assert.ok(v.near>20&&v.motion>100,JSON.stringify(v));console.log('  Depth range',v.min.toFixed(2),v.max.toFixed(2),'window-side ticks',v.near);
@@ -26,7 +26,7 @@ test('2,000 seconds of three-dimensional swept collision checks, actual dives an
 test('save and reload genuine depth; invalid records rejected; v9 migration preserves park',()=>{
  const f=demo(),r=f.run;r('for(let i=0;i<35;i++)tickBiosphere();saveGame()');const y=r('ecologyEngine.items.get(4).y'),g=fixture(f.storage);assert.equal(g.run('ecologyEngine.items.get(4).y'),y);
  const bad=JSON.parse(JSON.stringify(g.run('snapshotGame()')));bad.ecology.state.items.find(s=>s.id===4).y=2;assert.throws(()=>g.run('validateGame('+JSON.stringify(bad)+')'),/Invalid ecology position/);
- const old=JSON.parse(JSON.stringify(fixture().run('snapshotGame()')));old.version=9;const migrated=fixture(new Map([['isla-terminal-v107-save',JSON.stringify(old)]]));assert.equal(migrated.run('snapshotGame().version'),10);assert.equal(migrated.run('animals.length'),1);assert.ok(migrated.storage.has('isla-terminal-v107-save'));
+ const old=JSON.parse(JSON.stringify(fixture().run('snapshotGame()')));old.version=9;const migrated=fixture(new Map([['isla-terminal-v107-save',JSON.stringify(old)]]));assert.equal(migrated.run('snapshotGame().version'),11);assert.equal(migrated.run('animals.length'),1);assert.ok(migrated.storage.has('isla-terminal-v107-save'));
  g.run("animals[3].hunger=80;careForAnimal(animals[3],'feed');tickBiosphere()");assert.equal(g.run('ecologyEngine.items.get(4).mode'),'feed');assert.equal(g.run('animals[3].hunger'),35);
  assert.ok(g.run('moveAnimal(animals[3],sectorList[6],paddocksBySector[sectorList[6]][0])'));assert.ok(!g.run('ecologyEngine.items.has(4)'));
 });

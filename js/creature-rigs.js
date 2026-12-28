@@ -1085,7 +1085,7 @@ const CreatureRigs=(()=>{
             const bob=articulatedWalk?Math.sin(wave*2)*move*(.035+.04*run)*(1-swim):0;
             lastPose=pose;coastalLift=0;coastalPitch=0;postureDrop=0;postureRise=0;
             const settled=grounded&&!pose.airborne&&swim<.05&&pose.action==='rest'?clamp(rest):0;
-            const eating=pose.submerged&&pose.action==='feed'?.65:grounded&&!pose.airborne&&swim<.05&&['graze','feed','drink'].includes(pose.action)?clamp(rest):0;
+            const eating=(pose.submerged||pose.aviary)&&pose.action==='feed'?.65:grounded&&!pose.airborne&&swim<.05&&['graze','feed','drink'].includes(pose.action)?clamp(rest):0;
             const stalk=grounded&&!pose.airborne&&swim<.05&&pose.action==='stalk'?clamp(pose.postureBlend??1):0;
             const display=grounded&&!pose.airborne&&swim<.05&&pose.action==='display'?clamp(rest):0;
             const hip=limbs.length?Math.min(...limbs.map(l=>bind[l.a].y)):0;
@@ -1102,7 +1102,7 @@ const CreatureRigs=(()=>{
                 const blend=clamp(1-Math.max(0,pose.waterDepth-2.2)/4.0);
                 coastalPitch=clamp(Math.atan2(f-b,2*r)*blend,-.55,.55);
             }
-            root.position.set(pose.x,pose.y-immersion(pose,size)+(bob-drop)*size,pose.z);root.rotation.set(0,pose.yaw||0,pose.aquatic&&!pose.amphibious&&Number.isFinite(pose.pitch)?pose.pitch:coastalPitch);root.scale.setScalar(size);
+            root.position.set(pose.x,pose.y-immersion(pose,size)+(bob-drop)*size,pose.z);root.rotation.set(0,pose.yaw||0,(pose.aviary||pose.aquatic&&!pose.amphibious)&&Number.isFinite(pose.pitch)?pose.pitch:coastalPitch);root.scale.setScalar(size);
             for(const b of bones)b.rotation.set(0,0,0);
             const longneck=c.family==='sauropod',drink=pose.action==='drink',feed=pose.action==='feed';
             // Family-specific performance: relaxed head, deliberate bites,
@@ -1175,14 +1175,18 @@ const CreatureRigs=(()=>{
             if(wings.length){
                 const f=c.variant==='meganeura'?13.8:c.variant==='archaeopteryx'?5.1:c.variant==='argentavis'?2.3:c.variant==='quetzalcoatlus'?2.0:3.5;
                 const flap=c.variant==='meganeura'?1:.34+.66*(.5+.5*Math.sin(phase*.44));
+                const fold=pose.aviary?clamp(pose.wingFold??0):0,glide=pose.aviary?(pose.glide??0):0;
                 for(const l of wings){
-                    const a=phase*f+l.offset*2.8;
-                    bones[l.a].rotation.x=l.side*(Math.sin(a)*flap*(l.insect?.54:.56)+.06);
-                    bones[l.e].rotation.x=l.side*Math.sin(a-.46)*flap*.28;
-                    bones[l.w].rotation.x=l.side*Math.sin(a-.86)*flap*.16;
-                    bones[l.tip].rotation.y=l.side*.07*Math.sin(a-.9);
+                    const a=phase*f+l.offset*2.8,active=flap*(1-glide*.90),restSweep=l.insect?0:-l.side*.90;
+                    bones[l.a].rotation.x=l.side*lerp(Math.sin(a)*active*(l.insect?.54:.56)+.06,0,fold);
+                    bones[l.a].rotation.y=lerp(0,restSweep,fold);
+                    bones[l.e].rotation.x=lerp(l.side*Math.sin(a-.46)*active*.28,0,fold);
+                    bones[l.e].rotation.y=lerp(0,l.insect?0:-l.side*.42,fold);
+                    bones[l.w].rotation.x=lerp(l.side*Math.sin(a-.9)*active*.24,0,fold);
+                    bones[l.w].rotation.y=lerp(0,l.insect?0:l.side*.34,fold);
+                    bones[l.tip].rotation.y=lerp(l.side*.07*Math.sin(a-.9)*(1-glide*.9),0,fold);
                 }
-                root.rotation.x=Math.sin(phase*.61)*.07;
+                root.rotation.x=Math.sin(phase*.61)*.07*(1-fold);
             }
             // Slow autonomous, species-seeded blink; lids are independently
             // weighted to the head and close over the iris rather than

@@ -89,7 +89,7 @@ test('guest operations HUD, editable policy, venue selection and map inspection 
 });
 test('v13 migration retains park and finance data, preserves the original backup and makes a clean v14 report',()=>{
  const f=demo(),old=JSON.parse(f.run('JSON.stringify(snapshotGame())'));old.version=13;old.parkDevelopment.canopy.items=old.parkDevelopment.canopy.items.filter(p=>p.id<=8);old.parkDevelopment.canopy.nextId=9;delete old.business.visitorPolicy;delete old.business.visitorReport;old.business.cash=19231;
- const raw=JSON.stringify(old),store=new Map([['isla-terminal-v1011-save',raw]]),g=fixture(store,{DEMO_RESEARCH_SCENARIO:true});assert.equal(g.run('snapshotGame().version'),16);assert.equal(g.run('businessState.cash'),19231);assert.equal(g.run('animals.length'),10);assert.equal(g.run('CanopyGuests.analyse(parkDevelopment).capacity'),50);assert.equal(g.run('businessState.visitorReport'),null);
- assert.equal(store.get('isla-terminal-v1011-save'),raw);assert.ok(store.has('isla-terminal-v116-save'));g.run('for(let i=0;i<30;i++)tickBiosphere()');assert.ok(g.run('businessState.visitorReport.revenue')>0);
+ const raw=JSON.stringify(old),store=new Map([['isla-terminal-v1011-save',raw]]),g=fixture(store,{DEMO_RESEARCH_SCENARIO:true});assert.equal(g.run('snapshotGame().version'),17);assert.equal(g.run('businessState.cash'),19231);assert.equal(g.run('animals.length'),10);assert.equal(g.run('CanopyGuests.analyse(parkDevelopment).capacity'),50);assert.equal(g.run('businessState.visitorReport'),null);
+ assert.equal(store.get('isla-terminal-v1011-save'),raw);assert.ok(store.has('isla-terminal-v117-save'));g.run('for(let i=0;i<30;i++)tickBiosphere()');assert.ok(g.run('businessState.visitorReport.revenue')>0);
 });
 console.log(count+' Visitor Enterprise groups passed.');

@@ -1,5 +1,6 @@
 // Shared game-state, UI synchronization and versioned local save support.
-const SAVE_KEY = 'isla-terminal-v116-save';
+const SAVE_KEY = 'isla-terminal-v117-save';
+const VERSION_16_SAVE_KEY = 'isla-terminal-v116-save';
 const VERSION_15_SAVE_KEY = 'isla-terminal-v115-save';
 const VERSION_14_SAVE_KEY = 'isla-terminal-v1012-save';
 const VERSION_13_SAVE_KEY = 'isla-terminal-v1011-save';
@@ -113,6 +114,91 @@ const Expeditions=(()=>{
     return {sites,artifacts,site,create,board,begin,scan,surveyed,dig,finish,budget,scanBudget,remaining,restore,unit,count};
 })();
 let expeditionState=Expeditions.create();
+
+// Park achievements are permanent high-water records from actual simulation
+// systems. Rewards are explicit, fixed and claimed once; no real purchases.
+const Prestige=(()=>{
+    const tracks=Object.freeze({builder:'Park architecture',discovery:'Discovery & research',wildlife:'Wildlife stewardship',enterprise:'Park enterprise'});
+    const missions=Object.freeze([
+        ['first-land','builder','Room to grow','Acquire four total park parcels.','land',4,30,{cash:450}],
+        ['first-build','builder','Welcoming destination','Place five real Canopy buildings or decorations.','built',5,40,{decor:'bench'}],
+        ['sanctuary','builder','Room to roam','Create two editable wildlife reserves.','reserves',2,55,{cash:1500}],
+        ['district','builder','A thriving district','Own sixteen land parcels.','land',16,70,{decor:'statue'}],
+        ['architect','builder','Master architect','Place twenty-four Canopy buildings or decorations.','built',24,90,{cash:3000,decor:'fountain'}],
+        ['fieldwork','discovery','Field scientist','Recover three finds on regional excavations.','finds',3,30,{amber:80}],
+        ['collector','discovery','A cabinet of curiosities','Discover three different expedition artifacts.','artifacts',3,40,{decor:'fossil'}],
+        ['genome','discovery','Genome researcher','Unlock eight base species in the genome vault.','genomes',8,55,{dna:150}],
+        ['rig','discovery','Deep research','Upgrade the extraction rig to level four.','rig',4,70,{amber:300}],
+        ['curator','discovery','The Lost Ages collection','Collect all twelve distinct artifacts.','artifacts',12,100,{diamonds:1,decor:'statue'}],
+        ['herd','wildlife','A living collection','Care for four living animal residents.','animals',4,30,{amber:90}],
+        ['diversity','wildlife','A diverse biosphere','Care for six distinct living species.','diversity',6,40,{dna:120}],
+        ['welfare','wildlife','Sanctuary standard','Maintain six animals simultaneously at health ≥ 80, stress ≤ 30 and hunger ≤ 40.','healthy',6,55,{cash:1200,decor:'garden'}],
+        ['offspring','wildlife','New generation','Successfully hatch a naturally bred animal.','offspring',1,70,{dna:200}],
+        ['hybrid','wildlife','Genetic frontiers','Care for a living second-generation or higher hybrid.','hybrid',2,90,{cash:2200,dna:250}],
+        ['visitors','enterprise','Opening day','Admit at least ten guests to the actual Canopy district in one daily report.','visitors',10,30,{cash:400}],
+        ['services','enterprise','Guest experience','Complete twenty food, lodging or attraction orders in a single daily report.','services',20,40,{cash:750}],
+        ['reputation','enterprise','Destination of choice','Reach at least 80% satisfaction on a settled day with forty or more guests.','satisfaction',80,55,{decor:'lamp',cash:1000}],
+        ['profit','enterprise','A sustainable business','Earn a daily operating surplus of $1,500.','profit',1500,70,{cash:1800}],
+        ['landmark','enterprise','Premier destination','Welcome one hundred guests to the actual Canopy district in a single day.','visitors',100,90,{cash:3500,decor:'statue'}]
+    ].map(([id,track,name,description,metric,target,xp,reward])=>Object.freeze({id,track,name,description,metric,target,xp,reward:Object.freeze(reward)})));
+    const bounds=Object.freeze({land:512,built:960,reserves:64,finds:1000000,artifacts:12,genomes:1000,rig:10,animals:10000,diversity:10000,healthy:10000,offspring:10000,hybrid:3,visitors:900,services:2700,satisfaction:100,profit:1000000000});
+    const create=()=>({best:Object.fromEntries(Object.keys(bounds).map(k=>[k,0])),claimed:[]});
+    const find=id=>missions.find(m=>m.id===id);
+    function observe(s,values){for(const [k,max] of Object.entries(bounds)){const n=values[k];if(Number.isFinite(n))s.best[k]=Math.max(s.best[k],Math.min(max,Math.max(0,Math.floor(n))));}return s;}
+    const ready=(s,m)=>Boolean(m&&!s.claimed.includes(m.id)&&s.best[m.metric]>=m.target);
+    const points=s=>s.claimed.reduce((n,id)=>n+(find(id)?.xp||0),0);
+    const ranks=Object.freeze([{name:'Founding researcher',xp:0},{name:'Park operator',xp:100},{name:'Island specialist',xp:250},{name:'Wildlife director',xp:450},{name:'Park visionary',xp:700},{name:'Legacy curator',xp:1000}].map(Object.freeze));
+    function rank(s){const xp=points(s),i=ranks.findLastIndex(r=>xp>=r.xp);return {current:ranks[i],next:ranks[i+1]||null,xp};}
+    function restore(v){if(v==null)return create();const bad=()=>{throw Error('Invalid prestige archive.');};
+        if(!v||!v.best||typeof v.best!=='object'||Array.isArray(v.best)||Object.keys(v.best).length!==Object.keys(bounds).length||!Array.isArray(v.claimed)||v.claimed.length>missions.length||new Set(v.claimed).size!==v.claimed.length)bad();
+        const s=create();for(const [k,max] of Object.entries(bounds)){const x=v.best[k];if(!Number.isSafeInteger(x)||x<0||x>max)bad();s.best[k]=x;}
+        for(const id of v.claimed){const m=find(id);if(!m||s.best[m.metric]<m.target)bad();s.claimed.push(id);}return s;
+    }
+    return {tracks,missions,create,observe,ready,find,points,ranks,rank,restore};
+})();
+let prestigeState=Prestige.create();
+function capturePrestige(){
+    if(!businessState)return;
+    const r=businessState.visitorReport,p=parkDevelopment;
+    Prestige.observe(prestigeState,{
+        land:p.districts.reduce((n,d)=>n+d.filter(i=>i!==null).length,0),built:p.canopy.items.length,reserves:p.canopy.reserves.length,
+        finds:expeditionState.finds,artifacts:Object.keys(expeditionState.album).length,genomes:baseSpecies.filter(d=>genomeVault[d.name].count===d.requiredShards).length,rig:drillLevel,
+        animals:animals.length,diversity:new Set(animals.map(a=>a.speciesId)).size,healthy:animals.filter(a=>a.health>=80&&a.hunger<=40&&a.stress<=30).length,
+        offspring:animals.filter(a=>a.pedigree?.generation>0).length,hybrid:animals.reduce((n,a)=>{const d=speciesFor(a.speciesId);return Math.max(n,d?.hybrid?GeneticEnterprise.generation(d):0);},0),
+        visitors:r?.districtGuests||0,services:r?['meal','lodging','exhibit'].reduce((n,k)=>n+r.services[k].served,0):0,
+        satisfaction:r?.admitted>=40?businessState.satisfaction:0,profit:businessState.lastReport?.net||0
+    });
+}
+function prestigeRewardText(m){
+    const r=m.reward;return [r.cash?Business.money(r.cash):'',r.amber?r.amber+' Amber':'',r.dna?r.dna+' DNA':'',r.diamonds?r.diamonds+' Diamond':'',r.decor?ParkDevelopment.catalog[r.decor].name:'',m.xp+' Prestige XP'].filter(Boolean).join(' · ');
+}
+function claimPrestige(id){
+    capturePrestige();const m=Prestige.find(id);if(!Prestige.ready(prestigeState,m))return false;const r=m.reward;
+    if((r.decor&&parkDevelopment.inventory[r.decor]>=128)||businessState.cash+(r.cash||0)>1000000000||businessState.diamonds+(r.diamonds||0)>1000000000||!Number.isSafeInteger(amber+(r.amber||0))||!Number.isSafeInteger(dna+(r.dna||0))){
+        text('prestigeNotice','Reward cannot fit in your inventory or wallet. Your achievement is saved; make space and claim again.');return false;
+    }
+    if(r.decor&&!ParkDevelopment.addItem(parkDevelopment,r.decor))return false;
+    if(r.cash)Business.earn(businessState,r.cash,businessDay(),'Prestige · '+m.name);
+    amber+=r.amber||0;dna+=r.dna||0;businessState.diamonds+=r.diamonds||0;prestigeState.claimed.push(id);
+    const msg=m.name+' achieved · '+prestigeRewardText(m);text('prestigeNotice',msg);logMessage(msg,'System');updateResourceUI();saveGame();refreshBusiness();return true;
+}
+function refreshPrestige(){
+    if(!byId('prestigeMissions')||byId('business_prestige').hidden)return;
+    capturePrestige();const rank=Prestige.rank(prestigeState),track=byId('prestigeTrack').value||'builder';
+    text('prestigeRank',rank.current.name);text('prestigeXP',rank.xp+' XP · '+prestigeState.claimed.length+' / '+Prestige.missions.length+' achievements claimed');
+    text('prestigeNext',rank.next?'Next: '+rank.next.name+' at '+rank.next.xp+' XP':'Highest prestige rank earned');
+    const meter=byId('prestigeRankMeter');meter.max=rank.next?.xp||rank.xp||1;meter.value=rank.xp;
+    const list=byId('prestigeMissions'),key=JSON.stringify([track,prestigeState]);if(list.dataset.key===key)return;list.dataset.key=key;list.innerHTML='';
+    for(const m of Prestige.missions.filter(m=>m.track===track)){
+        const claimed=prestigeState.claimed.includes(m.id),ready=Prestige.ready(prestigeState,m),n=Math.min(m.target,prestigeState.best[m.metric]);
+        const card=document.createElement('article');card.className='prestige-mission '+(claimed?'claimed':ready?'ready':'');
+        const h=document.createElement('h3');h.textContent=m.name;const desc=document.createElement('p');desc.textContent=m.description;
+        const progress=document.createElement('progress');progress.max=m.target;progress.value=n;progress.setAttribute('aria-label',m.name+' progress');
+        const status=document.createElement('p');status.textContent=(claimed?'Completed':n+' / '+m.target)+' · '+prestigeRewardText(m);
+        const btn=document.createElement('button');btn.type='button';btn.className=ready?'business-primary':'business-secondary';btn.textContent=claimed?'Claimed':ready?'Claim reward':'In progress';btn.disabled=!ready;btn.addEventListener('click',()=>claimPrestige(m.id));
+        for(const node of [h,desc,progress,status,btn])card.appendChild(node);list.appendChild(card);
+    }
+}
 
 const TRAITS = ['Standard DNA', 'Amphibian Regeneration Matrix', 'Cuttlefish Camouflage', 'Viper Toxic Gland', 'Avian Growth Accelerator', 'Bioluminescent Chromatophores'];
 const PRIMARY_DONORS = ['Tree Frog', 'Pit Viper', 'Cuttlefish', 'Gorgonian Coral'];
@@ -269,12 +355,13 @@ function scanPerimeters() {
 
 // Only validated, versioned game data enters the engine; imports never inject HTML.
 function snapshotGame() {
+    capturePrestige();
     const specimens = dinoDatabase.map(d => ({id: d.id, zone: d.zone, paddock: d.paddock, trait: d.trait,
         mood: d.baseMood === MOODS.feed.baseMood ? 'feed' : d.baseMood === MOODS.agitate.baseMood ? 'agitate' : 'default',
         ...(d.hybrid ? {baseId: d.baseId, donor1: d.donor1, donor2: d.donor2,...(d.lineage?{lineage:d.lineage}: {})} : {})}));
-    return {version: 16, amber, dna, labLevel, drillLevel, splicedTotal, zoneVoltages: [...zoneVoltages],
+    return {version: 17, amber, dna, labLevel, drillLevel, splicedTotal, zoneVoltages: [...zoneVoltages],
         paddockCounts: sectorList.map(zone => paddocksBySector[zone].length),
-        shards: baseSpecies.map(d => genomeVault[d.name].count), specimens, animals: animals.map(a=>({...a})), eggs: eggs.map(e=>({...e})), nextAnimalId,nextEggId,parkSeconds,ecology:{settings:ecologySettings||Ecology.settings(null),state:Ecology.exportState(ecologyEngine)},containment:Containment.exportState(containmentState),business:JSON.parse(JSON.stringify(businessState||Business.create(parkSeconds,containmentState))),geneticsMarket:JSON.parse(JSON.stringify(geneticsMarket)),parkDevelopment:JSON.parse(JSON.stringify(parkDevelopment)),expeditions:JSON.parse(JSON.stringify(expeditionState))};
+        shards: baseSpecies.map(d => genomeVault[d.name].count), specimens, animals: animals.map(a=>({...a})), eggs: eggs.map(e=>({...e})), nextAnimalId,nextEggId,parkSeconds,ecology:{settings:ecologySettings||Ecology.settings(null),state:Ecology.exportState(ecologyEngine)},containment:Containment.exportState(containmentState),business:JSON.parse(JSON.stringify(businessState||Business.create(parkSeconds,containmentState))),geneticsMarket:JSON.parse(JSON.stringify(geneticsMarket)),parkDevelopment:JSON.parse(JSON.stringify(parkDevelopment)),expeditions:JSON.parse(JSON.stringify(expeditionState)),prestige:JSON.parse(JSON.stringify(prestigeState))};
 }
 function validInt(value, min, max) { return Number.isSafeInteger(value) && value >= min && value <= max; }
 function validateCatalog(data) {
@@ -329,7 +416,7 @@ function validateCatalog(data) {
 }
 // v8.8 migration preserves every previously unlocked species as an adult animal.
 function validateGame(data) {
-    if(!data || ![1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16].includes(data.version))throw Error('Unsupported saved game version.');
+    if(!data || ![1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17].includes(data.version))throw Error('Unsupported saved game version.');
     const result=validateCatalog(data);
     const {restored,pads}=result;
     const unlocked=id=>restored.some(s=>s.id===id&&(s.hybrid||result.data.shards[baseSpecies.findIndex(b=>b.id===id)]===s.requiredShards));
@@ -384,7 +471,9 @@ function validateGame(data) {
     if(data.version>=6&&!Array.isArray(data.parkDevelopment.canopy.reserves))throw Error("Invalid wildlife reserve archive.");
     if(data.version>=7&&(!Array.isArray(data.parkDevelopment.districts)||data.parkDevelopment.districts.some(d=>!Array.isArray(d)||d.length!==CanopyPlan.TILES)))throw Error("Invalid expanded parcel archive.");
     const development=ParkDevelopment.restore(data.parkDevelopment);
-    if(data.version===16&&!data.expeditions)throw Error("Missing expedition archive.");
+    if(data.version>=16&&!data.expeditions)throw Error("Missing expedition archive.");
+    if(data.version===17&&!data.prestige)throw Error("Missing prestige archive.");
+    const prestige=Prestige.restore(data.prestige);
     const expeditions=Expeditions.restore(data.expeditions,data.drillLevel,Math.floor(data.parkSeconds/DAY_SECONDS),baseSpecies,speciesCollection);
     for(const r of development.canopy.reserves)if(!pads[sectorList[r.zone]].includes(r.pad))throw Error("Reserve paddock missing from catalogue.");
     for(const a of [...individuals,...pending])if(CanopyReserves.marine(CanopyReserves.find(development,sectorList.indexOf(a.zone),a.paddock))&&lookup(a.speciesId)?.type!=='aquatic')throw Error('Non-aquatic specimen in a deep-water reserve.');
@@ -394,14 +483,15 @@ function validateGame(data) {
     const business=Business.restore(data.business,data.parkSeconds,security);
     const market=GeneticEnterprise.restoreMarket(data.geneticsMarket,Math.floor(data.parkSeconds/DAY_SECONDS),individuals,lookup,data.nextAnimalId);
     const options=Ecology.settings(data.ecology?.settings),engine=Ecology.restore(data.ecology?.state,ecologyRecords(individuals,lookup,security,development,pending),data.parkSeconds);
-    return {...result,options,engine,security,business,market,development,expeditions,individuals,pending,nextIndividualId:data.nextAnimalId,nextIncubatorId:data.nextEggId,parkTime:data.parkSeconds,migrated:data.version<16};
+    return {...result,options,engine,security,business,market,development,expeditions,prestige,individuals,pending,nextIndividualId:data.nextAnimalId,nextIncubatorId:data.nextEggId,parkTime:data.parkSeconds,migrated:data.version<17};
 }
-function applyValidatedGame({data,pads,restored,individuals,pending,nextIndividualId,nextIncubatorId,parkTime,options,engine,security,business,market,development,expeditions}) {
+function applyValidatedGame({data,pads,restored,individuals,pending,nextIndividualId,nextIncubatorId,parkTime,options,engine,security,business,market,development,expeditions,prestige}) {
     containmentState=security||Containment.create();
     businessState=business||Business.create(parkTime,containmentState);
     geneticsMarket=market||GeneticEnterprise.createMarket();
     parkDevelopment=development||ParkDevelopment.create();
     expeditionState=expeditions||Expeditions.create();
+    prestigeState=prestige||Prestige.create();
     fieldTool=expeditionState.active?"excavate":"survey";fieldReward=expeditionState.active?"Saved excavation restored. Continue your active permit.":"Choose a field site and obtain an excavation permit.";
     ecologySettings=options||Ecology.settings(null);ecologyEngine=engine||Ecology.create(parkTime);
     animals=individuals;eggs=pending;nextAnimalId=nextIndividualId;nextEggId=nextIncubatorId;parkSeconds=parkTime;parkTickAt=performance.now();
@@ -444,7 +534,7 @@ function saveGame() {
 }
 function loadGame() {
     try {
-        const raw = localStorage.getItem(SAVE_KEY) || localStorage.getItem(VERSION_15_SAVE_KEY) || localStorage.getItem(VERSION_14_SAVE_KEY) || localStorage.getItem(VERSION_13_SAVE_KEY) || localStorage.getItem(VERSION_12_SAVE_KEY) || localStorage.getItem(VERSION_11_SAVE_KEY) || localStorage.getItem(VERSION_10_SAVE_KEY) || localStorage.getItem(VERSION_9_SAVE_KEY) || localStorage.getItem(VERSION_8_SAVE_KEY) || localStorage.getItem(VERSION_7_SAVE_KEY) || localStorage.getItem(VERSION_6_SAVE_KEY) || localStorage.getItem(VERSION_5_SAVE_KEY) || localStorage.getItem(VERSION_4_SAVE_KEY) || localStorage.getItem(VERSION_3_SAVE_KEY) || localStorage.getItem(PREVIOUS_SAVE_KEY) || localStorage.getItem(LEGACY_SAVE_KEY);
+        const raw = localStorage.getItem(SAVE_KEY) || localStorage.getItem(VERSION_16_SAVE_KEY) || localStorage.getItem(VERSION_15_SAVE_KEY) || localStorage.getItem(VERSION_14_SAVE_KEY) || localStorage.getItem(VERSION_13_SAVE_KEY) || localStorage.getItem(VERSION_12_SAVE_KEY) || localStorage.getItem(VERSION_11_SAVE_KEY) || localStorage.getItem(VERSION_10_SAVE_KEY) || localStorage.getItem(VERSION_9_SAVE_KEY) || localStorage.getItem(VERSION_8_SAVE_KEY) || localStorage.getItem(VERSION_7_SAVE_KEY) || localStorage.getItem(VERSION_6_SAVE_KEY) || localStorage.getItem(VERSION_5_SAVE_KEY) || localStorage.getItem(VERSION_4_SAVE_KEY) || localStorage.getItem(VERSION_3_SAVE_KEY) || localStorage.getItem(PREVIOUS_SAVE_KEY) || localStorage.getItem(LEGACY_SAVE_KEY);
         if (!raw) { text('saveStatus', 'New game — not saved yet'); return false; }
         const validated=validateGame(JSON.parse(raw));
         applyValidatedGame(validated);
@@ -459,7 +549,7 @@ function loadGame() {
 function exportGame() {
     const blob = new Blob([JSON.stringify(snapshotGame(), null, 2)], {type:'application/json'});
     const url = URL.createObjectURL(blob);
-    const a = document.createElement('a'); a.href = url; a.download = 'prehistoric-park-v11.6-save.json';
+    const a = document.createElement('a'); a.href = url; a.download = 'prehistoric-park-v11.7-save.json';
     a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
     logMessage('Save backup exported.');
 }

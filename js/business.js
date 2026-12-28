@@ -378,8 +378,8 @@ function refreshFacilityOperations(){
     byId('guestShift').value=s.guestShift;const shift=VisitorOperations.shifts[s.guestShift];businessRows('guestShiftRows',[['Morning',String((shift[0]+shift[1])*s.staff.guest)+' paid orders'],['Midday',String((shift[2]+shift[3])*s.staff.guest)+' paid orders'],['Evening',String((shift[4]+shift[5])*s.staff.guest)+' paid orders'],['Daily total',String(12*s.staff.guest)+' paid orders']]);
 }
 function businessSection(value){
-    if(!['overview','staff','finance','acquisitions','relations'].includes(value))return;
-    for(const k of ['overview','staff','finance','acquisitions','relations']){byId('business_'+k).hidden=k!==value;const b=byId('businessTab_'+k);b.classList.toggle('active',k===value);b.setAttribute('aria-pressed',String(k===value));}
+    if(!['overview','staff','finance','acquisitions','relations','prestige'].includes(value))return;
+    for(const k of ['overview','staff','finance','acquisitions','relations','prestige']){byId('business_'+k).hidden=k!==value;const b=byId('businessTab_'+k);b.classList.toggle('active',k===value);b.setAttribute('aria-pressed',String(k===value));}
     refreshBusiness();
 }
 function businessOptions(id,entries){
@@ -418,5 +418,5 @@ function refreshBusiness(){
     text('businessCaseInfo',c?'Day '+(c.day+1)+' · '+m(c.cost)+' settlement.':'No open cases.');
     byId('businessSettle').disabled=!c||s.cash<c.cost;
     businessRows('businessCaseHistory',s.cases.slice(0,12).map(c=>[c.kind+' · day '+(c.day+1),c.status==='open'?'Open · '+m(c.cost):'Resolved']));
-    refreshVisitorOperations();refreshGuestJourney();refreshFacilityOperations();
+    refreshVisitorOperations();refreshGuestJourney();refreshFacilityOperations();refreshPrestige();
 }

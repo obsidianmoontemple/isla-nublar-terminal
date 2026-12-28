@@ -243,10 +243,10 @@ function initApp() {
     });
     const cover=byId('executiveIslandArt');if(cover)cover.src='assets/park-masterplan.webp';
     initMiningCanvas();
-    refreshGameUI();
+    refreshGameUI();capturePrestige();
     byId('demoWelcome').hidden=!(typeof DEMO_RESEARCH_SCENARIO!=='undefined'&&DEMO_RESEARCH_SCENARIO);
     switchTab('business');
-    logMessage(restored ? 'Saved park restored. Terminal v11.6.0 online.' : 'Terminal v11.6.0 online.');
+    logMessage(restored ? 'Saved park restored. Terminal v11.7.0 online.' : 'Terminal v11.7.0 online.');
     if(typeof DEMO_RESEARCH_SCENARIO!=='undefined'&&DEMO_RESEARCH_SCENARIO&&!restored)logMessage('Demo research grant: 600 Amber, 850 DNA and 8 additional starter genomes and a G1 showcase resident. Upgrade your lab and discover more in Expeditions.','Genetics');
     startBiosphereClock();
     document.addEventListener('visibilitychange', () => {

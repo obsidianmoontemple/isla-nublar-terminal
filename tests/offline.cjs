@@ -47,6 +47,9 @@ async function main(){
     assert.equal(f.run('expeditionState.active.steps[0]'),1);assert.equal(f.run('validateGame(snapshotGame()).expeditions.active.scans[0]'),7);
     const resumed=fixture(f.storage,{URL,Blob,atob});assert.equal(resumed.run('expeditionState.active.steps[0]'),1);assert.equal(resumed.run('expeditionState.active.site'),'verdant');assert.equal(resumed.run('businessState.cash'),permitCash-350);
     f.run('endExpedition()');
+    f.run("switchTab('business');businessSection('prestige')");assert.equal(f.ids.prestigeMissions.children.length,5);
+    if(demo){const cash=f.run('businessState.cash');assert.ok(f.run('claimPrestige("first-land")'));assert.equal(f.run('businessState.cash'),cash+450);assert.equal(f.run('claimPrestige("first-land")'),false);const resumed=fixture(f.storage,{URL,Blob,atob});assert.ok(resumed.run('prestigeState.claimed.includes("first-land")'));}
+    else assert.equal(f.run('claimPrestige("first-land")'),false);
     assert.equal(f.frames.size,0);
     assert.ok([...f.storage.keys()].every(k=>k.startsWith(demo?'park-control-offline-demo':'park-control-offline-review')));
     assert.match(f.run("OFFLINE_ASSETS['assets/biome-atlas.png']"),/^blob:/);

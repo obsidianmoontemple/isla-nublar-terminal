@@ -3,14 +3,14 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>PREHISTORIC PARK // CONTROL TERMINAL v11.6.0 - THE LOST AGES</title>
-    <link rel="stylesheet" href="css/main.css?v=11.6.0">
-    <link rel="stylesheet" href="css/crt.css?v=11.6.0">
+    <title>PREHISTORIC PARK // CONTROL TERMINAL v11.7.0 - PARK PRESTIGE</title>
+    <link rel="stylesheet" href="css/main.css?v=11.7.0">
+    <link rel="stylesheet" href="css/crt.css?v=11.7.0">
 </head>
 <body>
     <header class="terminal-header">
         <div class="terminal-top">
-            <button class="logo" onclick="switchTab('business', event)" aria-label="Park Control executive desk"><span class="brand-emblem" aria-hidden="true">◈</span><span>PREHISTORIC PARK <small>Control center <span class="terminal-version">v11.6.0</span></small></span></button>
+            <button class="logo" onclick="switchTab('business', event)" aria-label="Park Control executive desk"><span class="brand-emblem" aria-hidden="true">◈</span><span>PREHISTORIC PARK <small>Control center <span class="terminal-version">v11.7.0</span></small></span></button>
             <button class="notice-button" id="noticeToggle" onclick="toggleNotifications()" aria-expanded="false" aria-controls="noticeDrawer">Activity <span id="noticeCount">0</span></button>
             <div class="terminal-wallet" aria-label="Park currencies">
                 <div><span>Cash</span><strong id="walletCash">$25,000</strong></div>
@@ -74,6 +74,7 @@
             <button id="businessTab_finance" aria-pressed="false" onclick="businessSection('finance')">Finance</button>
             <button id="businessTab_acquisitions" aria-pressed="false" onclick="businessSection('acquisitions')">Acquisitions</button>
             <button id="businessTab_relations" aria-pressed="false" onclick="businessSection('relations')">Guest operations</button>
+            <button id="businessTab_prestige" aria-pressed="false" onclick="businessSection('prestige')">Park prestige</button>
         </div>
         <section id="business_overview" class="business-content">
             <article class="business-card"><h2>Admissions &amp; service</h2><div class="business-row"><span>Guest satisfaction</span><strong id="businessSatisfaction">85%</strong></div><label for="businessTicket">Ticket price ($5–$100)</label><input id="businessTicket" type="number" min="5" max="100" step="1" onchange="businessSetting('ticket',this.value)"><p>Higher prices reduce demand. Guest services staffing limits daily attendance.</p><button class="business-secondary" onclick="businessSection('relations')">Review guest relations</button></article>
@@ -110,6 +111,11 @@
             <article class="business-card business-wide"><h2>Individual guest journey</h2><div class="visitor-policy"><label for="guestIndividual">Guest number in last day's cohort</label><input id="guestIndividual" type="number" min="1" max="900" step="1" onchange="selectGuestJourney(this.value)"></div><div id="guestIndividualRows"></div><div class="business-links"><button id="guestJourneyReplay" class="business-primary" onclick="replayGuestJourney()">Replay in park</button></div><p id="guestJourneyNote">After the next settled day, inspect real modeled orders and replay the reachable destinations on your current park map.</p></article>
             <article class="business-card"><h2>Case resolution</h2><label for="businessCase">Outstanding case</label><select id="businessCase" onchange="refreshBusiness()"></select><p id="businessCaseInfo"></p><button id="businessSettle" class="business-primary" onclick="businessAction('settle')">Resolve case / pay settlement</button><p>Specific guest complaints reflect missed service requests; other complaints reflect poor overall satisfaction. Real responder losses may create liability claims if enabled; safe drills do not.</p></article>
             <article class="business-card"><h2>Case history</h2><div id="businessCaseHistory"></div></article>
+        </section>
+        <section id="business_prestige" class="business-content" hidden>
+            <article class="business-card business-wide prestige-banner"><div><h2 id="prestigeRank">Founding researcher</h2><p id="prestigeXP">0 XP · 0 / 20 achievements claimed</p><progress id="prestigeRankMeter" max="100" value="0" aria-label="Progress toward next prestige rank"></progress><p id="prestigeNext">Next: Park operator at 100 XP</p></div><div><label for="prestigeTrack">Achievement track</label><select id="prestigeTrack" onchange="refreshPrestige()"><option value="builder">Park architecture</option><option value="discovery">Discovery &amp; research</option><option value="wildlife">Wildlife stewardship</option><option value="enterprise">Park enterprise</option></select><p>Progress is recorded from your actual park. No daily deadlines or paid requirements. Claim completed missions for fixed rewards.</p></div></article>
+            <div id="prestigeNotice" class="business-wide extraction-reward" role="status" aria-live="polite">Grow your park at your own pace.</div>
+            <div id="prestigeMissions" class="business-wide prestige-missions" aria-label="Achievements"></div>
         </section>
     </main>
 
@@ -791,28 +797,28 @@
     <!-- SYSTEM LOG -->
     <div class="log-container">
         <small style="color: var(--neon-cyan);">SYSTEM EVENT LOG: <span id="parkDay" style="color:var(--neon-cyan);margin-left:10px;">Park day 1</span><span id="saveStatus" role="status" style="color:var(--neon-green);margin-left:10px;">Loading save…</span></small>
-        <details class="log-details"><summary>Technical event log</summary><div id="logOutput" class="log-box" role="log">[SYS_INIT] Terminal v11.6.0 online. Optic feeds dynamically sync with sector assignments.</div></details>
+        <details class="log-details"><summary>Technical event log</summary><div id="logOutput" class="log-box" role="log">[SYS_INIT] Terminal v11.7.0 online. Optic feeds dynamically sync with sector assignments.</div></details>
     </div>
 
-    <script src="js/business.js?v=11.6.0"></script>
-    <script src="js/genetic-enterprise.js?v=11.6.0"></script>
-    <script src="js/canopy-plan.js?v=11.6.0"></script>
-    <script src="js/park-development.js?v=11.6.0"></script>
-    <script src="js/park-state.js?v=11.6.0"></script>
-    <script src="js/biosphere.js?v=11.6.0"></script>
-    <script src="vendor/three.min.js?v=11.6.0"></script>
-    <script src="js/specimen-art.js?v=11.6.0"></script>
-    <script src="js/pbr-environment.js?v=11.6.0"></script>
-    <script src="js/behavior.js?v=11.6.0"></script>
-    <script src="js/containment.js?v=11.6.0"></script>
-    <script src="js/rig-catalog.js?v=11.6.0"></script>
-    <script src="js/refined-brachiosaurus.js?v=11.6.0"></script>
-    <script src="js/creature-rigs.js?v=11.6.0"></script>
-    <script src="js/habitat-3d.js?v=11.6.0"></script>
-    <script src="js/island-world.js?v=11.6.0"></script>
-    <script src="js/canopy-models.js?v=11.6.0"></script>
-    <script src="js/canopy-studio.js?v=11.6.0"></script>
-    <script src="js/core.js?v=11.6.0"></script>
+    <script src="js/business.js?v=11.7.0"></script>
+    <script src="js/genetic-enterprise.js?v=11.7.0"></script>
+    <script src="js/canopy-plan.js?v=11.7.0"></script>
+    <script src="js/park-development.js?v=11.7.0"></script>
+    <script src="js/park-state.js?v=11.7.0"></script>
+    <script src="js/biosphere.js?v=11.7.0"></script>
+    <script src="vendor/three.min.js?v=11.7.0"></script>
+    <script src="js/specimen-art.js?v=11.7.0"></script>
+    <script src="js/pbr-environment.js?v=11.7.0"></script>
+    <script src="js/behavior.js?v=11.7.0"></script>
+    <script src="js/containment.js?v=11.7.0"></script>
+    <script src="js/rig-catalog.js?v=11.7.0"></script>
+    <script src="js/refined-brachiosaurus.js?v=11.7.0"></script>
+    <script src="js/creature-rigs.js?v=11.7.0"></script>
+    <script src="js/habitat-3d.js?v=11.7.0"></script>
+    <script src="js/island-world.js?v=11.7.0"></script>
+    <script src="js/canopy-models.js?v=11.7.0"></script>
+    <script src="js/canopy-studio.js?v=11.7.0"></script>
+    <script src="js/core.js?v=11.7.0"></script>
 </body>
 </html>
 

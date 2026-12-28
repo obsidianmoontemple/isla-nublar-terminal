@@ -1,6 +1,13 @@
-# Prehistoric Park Control — v11.6.0 The Lost Ages
+# Prehistoric Park Control — v11.7.0 Park Prestige
 
 Static browser park-management simulation. Open `index.html` through a static HTTP server or GitHub Pages; no build step or backend is required.
+
+## v11.7.0 — Park Prestige (draft)
+
+- Twenty permanent achievements across architecture, discovery, wildlife and business. Track best observed progress from the actual simulation and claim fixed one-time rewards; optional, untimed goals retain relaxed/horror settings.
+- Prestige XP unlocks six ranks. Earn cash, Amber, DNA and existing buildable decorations, with one rare Diamond for completing all twelve artifact discoveries. No purchases or random paid rewards. Full inventory defers the entire reward until room is available.
+- Version 17 migrates v11.6 and older saves without automatic payouts. Existing eligible progress is recorded, but players must explicitly claim each reward. Local achievements and wallets are not authoritative for online services.
+- Build `node tools/build-offline.cjs /path/to/Park-Prestige-v11.7.0.html` with optional `--demo`. Run `node tests/park-prestige.cjs`, prior regression suites and portable boot checks.
 
 ## v11.6.0 — The Lost Ages (draft)
 

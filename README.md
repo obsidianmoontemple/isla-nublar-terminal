@@ -2,6 +2,13 @@
 
 Static browser park-management simulation. Open `index.html` through a static HTTP server or GitHub Pages; no build step or backend is required.
 
+## v11.9 — The Grand Opening (foundation draft; not the final release)
+
+- Protect existing browser progress: validate each candidate, restore an intact checkpoint or older valid save, preserve unreadable primary data, and pause autosaves rather than silently overwrite the only existing save. The compact recovery notice offers export, import, and an explicit resume action. Checkpoint writes are rate-limited to once per minute, while ordinary save cadence remains unchanged. Browser storage can still be cleared or unavailable; users should export independent backups.
+- Optional seven-step park guide: operating currencies, adjustable difficulty, construction, cameras, expeditions, genetics, and guest operations. The guide links to the real screens, displays current park facts, is skippable/reopenable, and introduces no charges, automatic rewards or gating. New regular parks see the guide; the funded demo remains uninterrupted.
+- This foundation keeps the v11.8 save schema and UI version while v11.9 is in development. Final tutorials, balance, mobile/accessibility and graphics acceptance, and commercial readiness remain to be completed. No paid purchases or deployment in this pass.
+- Run `node tests/save-recovery.cjs` and `node tests/park-guide.cjs`, then existing regression suites and both offline variants.
+
 ## v11.8.0 — The Living Park (draft)
 
 - Explore six original 3D expedition regions on foot: Verdant Formation, Cinder Basin, Tidal Shale, Frostbound Moraine, Skyfall Escarpment and Ancient Amber Grove. A real first-person camera, mouse/touch look, WASD/arrow movement, assisted routes, selectable survey markers and minimap share the existing 30-tile permits. Survey and excavation require physical proximity in this view. Rock, tent, marker and shoreline collision uses the same deterministic layout as rendering. The excavation grid remains available as an accessible alternative and fallback on devices without WebGL.

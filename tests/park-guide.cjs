@@ -1,0 +1,13 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const src=fs.readFileSync(path.join(__dirname,'regression.cjs'),'utf8'),fixture=new Function('require','__dirname',src.slice(0,src.indexOf('const {run,ids,storage,frames,intervals}=fixture();'))+'\nreturn fixture;')(require,__dirname);
+const f=fixture(),q=f.run;assert.equal(f.ids.parkGuide.hidden,false);assert.match(f.ids.guideProgress.textContent,/1 of 7/);assert.equal(f.ids.guidePrevious.disabled,true);
+const cash=q('businessState.cash'),dna=q('dna'),amber=q('amber'),diamonds=q('businessState.diamonds');
+q('ParkGuide.move(1);ParkGuide.visit()');assert.ok(f.ids.ops.classList.contains('active'));q('ParkGuide.open();ParkGuide.move(1);ParkGuide.visit()');assert.ok(f.ids.parkMap.classList.contains('active'));
+q('ParkGuide.open();ParkGuide.move(1);ParkGuide.visit()');assert.ok(f.ids.parkView.classList.contains('active'));q('ParkGuide.open();ParkGuide.move(1);ParkGuide.visit()');assert.ok(f.ids.miningScreen.classList.contains('active'));assert.equal(q('expeditionState.active'),null);
+q('ParkGuide.open();ParkGuide.move(1);ParkGuide.visit()');assert.ok(f.ids.genomeVault.classList.contains('active'));q('ParkGuide.open();ParkGuide.move(1);ParkGuide.visit()');assert.equal(f.ids.business_relations.hidden,false);
+assert.equal(q('businessState.cash'),cash);assert.equal(q('dna'),dna);assert.equal(q('amber'),amber);assert.equal(q('businessState.diamonds'),diamonds);assert.equal(q('animals.length'),1);assert.equal(q('parkDevelopment.canopy.items.length'),0);
+q('ParkGuide.move(1)');assert.equal(f.ids.parkGuide.hidden,true);q('saveGame()');const g=fixture(f.storage);assert.equal(g.ids.parkGuide.hidden,true);g.run('ParkGuide.open()');assert.match(g.ids.guideProgress.textContent,/1 of 7/);
+g.run('ParkGuide.move(1);ParkGuide.hide()');const h=fixture(g.storage);assert.equal(h.ids.parkGuide.hidden,true);h.run('ParkGuide.open()');assert.match(h.ids.guideProgress.textContent,/2 of 7/);
+const demo=fixture(new Map(),{DEMO_RESEARCH_SCENARIO:true});assert.equal(demo.ids.parkGuide.hidden,true);demo.run('ParkGuide.open()');assert.equal(demo.ids.parkGuide.hidden,false);
+console.log('PASS seven walkthrough screens, no gameplay charges or fabricated rewards, hide/resume/reopen, demo not interrupted');

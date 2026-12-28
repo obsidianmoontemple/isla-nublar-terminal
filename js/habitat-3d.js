@@ -610,6 +610,7 @@ const Habitat3D = (() => {
         world.hemi.color.set(0x94ccd8).lerp(new T.Color(0xe1edff),t);
         world.sun.color.set(0xb4f4ff).lerp(new T.Color(0xffe2b9),t);
         world.scene.background=t>.48?world.surfaceBackground:world.underwaterBackground;
+        world.coastFog=world.scene.fog.color.clone();world.coastHemi=world.hemi.color.clone();world.coastSun=world.sun.color.clone();
         if(world.waterSurface)world.waterSurface.material.opacity=.30+.24*t;
     }
     function createCoastalWake(T,scene){
@@ -733,7 +734,7 @@ const Habitat3D = (() => {
             const residents=animals.filter(a=>a.zone===target.zone&&actualPaddock(a)===pad);
             if(index!==5&&index!==6&&residents.some(a=>!ecologyEngine?.items.has(a.id)))ecologySync();
             const current=new Set(residents.map(a=>a.id));
-            for(const [id,entity] of view.creatures)if(!current.has(id)){removeCreature(entity);view.creatures.delete(id);}
+            for(const [id,entity] of view.creatures)if(!current.has(id)){removeCreature(entity);view.creatures.delete(id);view.world.atmosphereDirty=true;}
             let focus=null;const candidates=[];
             for(const a of residents){
                 const s=speciesFor(a.speciesId);if(!s)continue;
@@ -742,7 +743,7 @@ const Habitat3D = (() => {
                 let frame=frameForArt(s.type,art,lifeStage,pose),artLabel=SpecimenArt.label(s,art);
                 const wanted=document.getElementById("habitatCreatureMode")?.value!=="artwork"&&CreatureRigs.supports(s);
                 if(wanted&&!e.rig&&!e.rigFailed){
-                    try{e.rig=CreatureRigs.create(T,s);view.world.scene.add(e.rig.group);}
+                    try{e.rig=CreatureRigs.create(T,s);view.world.scene.add(e.rig.group);view.world.atmosphereDirty=true;}
                     catch(error){e.rigFailed=true;console.warn("Specimen rig unavailable; using species artwork:",error);}
                 }
                 if(e.artKey!==art.key&&SpecimenArt.ready(art.image)){
@@ -843,10 +844,11 @@ const Habitat3D = (() => {
                 ripple.mesh.scale.setScalar(ripple.size*(.9+.14*Math.sin(seconds*1.3+ripple.phase)));
                 ripple.mesh.material.opacity=.1+.06*Math.sin(seconds*1.3+ripple.phase);
             }
-            EnvironmentPBR.animate(view.world,seconds,night);
+            const weather=EnvironmentPBR.animate(view.world,seconds,night,{T,camera,submerged:index===6&&(view.world.coastLighting??0)<.48,
+                fogDensity:view.world.scene.fog.density,fogColor:index===6?view.world.coastFog:view.world.dayFogColor,hemiColor:index===6?view.world.coastHemi:view.world.dayHemiColor,sunColor:index===6?view.world.coastSun:view.world.daySunColor,backgroundColor:index===6&&view.world.scene.background?.isColor?((view.world.coastLighting??0)>.48?0xa8c6d3:0x2a677a):profiles[index].sky});
             canvas.classList.toggle('night-optics',night);
             renderer.render(view.world.scene,camera);
-            setStatus('habitatRendererStatus',profiles[index].name+' · '+view.world.layout.width+' × '+view.world.layout.width+' units · '+(cameraMode==='field'?'FIELD: '+(focus.name||'Search')+' · ':cameraMode==='action'?'DIRECTOR: '+(focus.name||'Specimen')+' · ':'')+residents.length+' resident'+(residents.length===1?'':'s')+' · '+(night?'LOW-LIGHT SIM':'3D CAMERA')+' · '+textures.label+' / '+q.label.toUpperCase()+(pacing.scale<1?' · AUTO RES '+Math.round(pacing.scale*100)+'%':'')+cameraInfo+' · '+(focus.artLabel||'FAMILY ART')+(isEscaped(target)?' · CONTAINMENT INCIDENT':''));
+            setStatus('habitatRendererStatus',profiles[index].name+' · '+view.world.layout.width+' × '+view.world.layout.width+' units · '+(cameraMode==='field'?'FIELD: '+(focus.name||'Search')+' · ':cameraMode==='action'?'DIRECTOR: '+(focus.name||'Specimen')+' · ':'')+residents.length+' resident'+(residents.length===1?'':'s')+' · '+(night?'LOW-LIGHT SIM':'3D CAMERA')+' · '+textures.label+' / '+q.label.toUpperCase()+' · '+weather+(pacing.scale<1?' · AUTO RES '+Math.round(pacing.scale*100)+'%':'')+cameraInfo+' · '+(focus.artLabel||'FAMILY ART')+(isEscaped(target)?' · CONTAINMENT INCIDENT':''));
             setStatus('habitatActivity',pose.activity||'OBSERVING');
             return true;
         }catch(error){

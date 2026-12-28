@@ -16,7 +16,7 @@ means functional in development builds, not necessarily merged or deployed.
 | 11.5 | The Corporation | Business, individual visitor experiences, staffing, facilities, liability |
 | 11.6 | The Lost Ages | Expeditions, discoveries, collectible artifacts, earned decor, genomes |
 | 11.7 | Park Prestige | Prestige, missions, progression, achievements and rewards |
-| 11.8 | The Living Park | Final wildlife, terrain, weather, PBR, animation, camera and visitor polish |
+| 11.8 | The Living Park | Explorable 3D field sites, regional construction blueprints, shared PBR atmosphere implemented; wildlife/visitor visual polish and GPU/device acceptance outstanding |
 | 11.9 | The Grand Opening | Single-player commercial readiness, tutorials, balance, mobile, accessibility, save reliability, Kickstarter demo |
 | 12.0 | A Connected World | Accounts, online parks, gifting, opt-in controlled sabotage, trading, secure Cloudflare/Stripe commerce |
 

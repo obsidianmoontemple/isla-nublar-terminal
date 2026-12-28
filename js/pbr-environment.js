@@ -184,8 +184,8 @@ const EnvironmentPBR = (() => {
     }
     function waterMaterial(T,profile,underwater,quality){
         const normalMap=waveNormal(T,quality,underwater?10:4);
-        return new T.MeshPhysicalMaterial({color:profile.water,normalMap,normalScale:new T.Vector2(.8,.8),roughness:.18,metalness:0,ior:1.333,
-            clearcoat:quality.normal?.65:.2,clearcoatRoughness:.24,envMapIntensity:.94,transparent:true,opacity:underwater?.30:.83,depthWrite:false,side:T.DoubleSide});
+        const mat=new T.MeshPhysicalMaterial({color:profile.water,normalMap,normalScale:new T.Vector2(.8,.8),roughness:.18,metalness:0,ior:1.333,
+            clearcoat:quality.normal?.65:.2,clearcoatRoughness:.24,envMapIntensity:.94,transparent:true,opacity:underwater?.30:.83,depthWrite:false,side:T.DoubleSide});mat.userData.environmentWater=true;return mat;
     }
     // Original gradient sky and sun glow, used as an equirectangular environment
     // map for PBR lighting / water reflections (not real-time scene reflections).
@@ -222,24 +222,80 @@ const EnvironmentPBR = (() => {
             Object.assign(sun.shadow.camera,{left:-30,right:30,top:30,bottom:-30,near:.5,far:95});
             sun.shadow.camera.updateProjectionMatrix();sun.shadow.bias=-.00035;sun.shadow.normalBias=.035;sun.shadow.radius=2;
         }
-        return {hemi,sun,dayHemi:hemi.intensity,daySun:sun.intensity};
+        return {hemi,sun,dayHemi:hemi.intensity,daySun:sun.intensity,dayHemiColor:hemi.color.clone(),daySunColor:sun.color.clone(),dayFogColor:scene.fog?.color.clone()};
     }
-    function animate(world,seconds,night){
-        world.hemi.intensity=night?.34:world.dayHemi;
-        world.sun.intensity=night?.12:world.daySun;
-        if(world.night!==night){
-            world.night=night;
-            world.scene.backgroundIntensity=night?.15:1;
-            world.scene.traverse(obj=>{
-                const mat=obj.material;
-                if(mat?.isMeshStandardMaterial){
-                    mat.userData.dayEnvironment??=mat.envMapIntensity;
-                    mat.envMapIntensity=mat.userData.dayEnvironment*(night?.14:1);
-                }
-            });
+    // A shared visual-only atmosphere preference. It never changes ecology,
+    // containment risk, park finances or save evolution.
+    const atmosphereKey='isla-optics-atmosphere-v118';
+    const atmospheres=Object.freeze({
+        clear:Object.freeze({label:'Clear daylight',hemi:1,sun:1,sky:1,env:1,fog:1,wind:1,wave:1,tint:0xadc9d2,blend:0,sunTint:0xffe2b9,sunBlend:0,wet:0,rain:false}),
+        overcast:Object.freeze({label:'Overcast',hemi:.94,sun:.42,sky:.82,env:.78,fog:1.45,wind:1.25,wave:1.18,tint:0xa5b7bd,blend:.45,sunTint:0xc6d9e3,sunBlend:.65,wet:0,rain:false}),
+        rain:Object.freeze({label:'Rainstorm',hemi:.74,sun:.22,sky:.55,env:.54,fog:2.6,wind:2.1,wave:1.8,tint:0x657f8b,blend:.62,sunTint:0xb5c9d6,sunBlend:.75,wet:.38,rain:true}),
+        dusk:Object.freeze({label:'Golden dusk',hemi:.74,sun:.72,sky:.72,env:.62,fog:1.28,wind:.8,wave:.8,tint:0xc39985,blend:.54,sunTint:0xffb36d,sunBlend:.82,wet:0,rain:false}),
+        night:Object.freeze({label:'Moonlit night',hemi:.30,sun:.075,sky:.19,env:.20,fog:1.4,wind:.65,wave:.7,tint:0x243e5d,blend:.72,sunTint:0xa8c7ff,sunBlend:.90,wet:0,rain:false}),
+        vision:Object.freeze({label:'Low-light optics',hemi:.34,sun:.12,sky:.15,env:.14,fog:1,wind:1,wave:1,tint:0xadc9d2,blend:0,sunTint:0xffe2b9,sunBlend:0,wet:0,rain:false})
+    });
+    const validAtmosphere=v=>v==='auto'||Object.hasOwn(atmospheres,v)&&v!=='vision'?v:'clear';
+    let selectedAtmosphere=(()=>{try{return validAtmosphere(localStorage.getItem(atmosphereKey));}catch(_){return 'clear';}})();
+    const effectiveAtmosphere=(time=0)=>selectedAtmosphere==='auto'?['clear','overcast','rain','clear','dusk','night'][Math.floor(Math.max(0,time)/90)%6]:selectedAtmosphere;
+    const getAtmosphere=()=>selectedAtmosphere;
+    function setAtmosphere(value){
+        selectedAtmosphere=validAtmosphere(value);try{localStorage.setItem(atmosphereKey,selectedAtmosphere);}catch(_){}
+        if(typeof document!=='undefined')for(const id of ['habitatAtmosphere','canopyAtmosphere','fieldAtmosphere']){const e=document.getElementById(id);if(e)e.value=selectedAtmosphere;}
+        if(typeof CanopyStudio!=='undefined')CanopyStudio.atmosphereChanged?.();
+        return selectedAtmosphere;
+    }
+    function collectAtmosphere(world,preset){
+        const mats=new Set(),winds=new Set(world.windMaterials||[]),waves=new Set(world.waterMap?[world.waterMap]:[]);
+        world.scene.traverse(obj=>{if(obj.material)for(const m of Array.isArray(obj.material)?obj.material:[obj.material])if(m){mats.add(m);if(m.userData?.wind)winds.add(m);if(m.userData?.environmentWater&&m.normalMap)waves.add(m.normalMap);}});
+        for(const m of mats)if(m.isMeshStandardMaterial){
+            m.userData.dayEnvironment??=m.envMapIntensity*(world.canopy?.48:1);
+            m.userData.dryRoughness??=m.roughness;
+            m.envMapIntensity=m.userData.dayEnvironment*preset.env;
+            // Rain darkens reflected highlights and smooths exposed stone/wood.
+            // Alpha-cut vegetation, transparent glass and liquid are exempt.
+            m.roughness=(!m.transparent&&!m.alphaTest&&!m.userData.environmentWater&&m.userData.dryRoughness>.55)?Math.max(.28,m.userData.dryRoughness-preset.wet*.54):m.userData.dryRoughness;
         }
-        for(const material of world.windMaterials)if(material.userData.wind)material.userData.wind.value=seconds;
-        if(world.waterMap){world.waterMap.offset.set(seconds*.021,seconds*-.013);}
+        world.atmosphereWind=[...winds];world.atmosphereWater=[...waves];world.atmosphereDirty=false;
     }
-    return {presets,preferenceKey,validQuality,loadQuality,saveQuality,state,surfaceMaterial,foliageMaterial,waterMaterial,lighting,animate};
+    function rainLayer(T,world,camera,seconds,visible){
+        if(!visible){if(world.rainLayer)world.rainLayer.lines.visible=false;return;}
+        const count={low:90,medium:180,high:320,ultra:500}[world.quality]||180;
+        if(!world.rainLayer){
+            const geometry=new T.BufferGeometry(),positions=new Float32Array(count*6),seeds=Array.from({length:count},(_,i)=>({x:noise(i,14,3)*28-14,z:noise(i,21,2)*28-14,y:noise(i,45,7)*20,length:.42+noise(i,80,3)*.62,speed:11+noise(i,37,5)*6}));
+            geometry.setAttribute('position',new T.BufferAttribute(positions,3).setUsage(T.DynamicDrawUsage));
+            const material=new T.LineBasicMaterial({color:0xc7e2e7,transparent:true,opacity:.27,depthWrite:false});const lines=new T.LineSegments(geometry,material);
+            lines.name='Weather precipitation';lines.frustumCulled=false;world.scene.add(lines);world.rainLayer={geometry,positions,seeds,lines,last:-Infinity};
+        }
+        const r=world.rainLayer;r.lines.visible=true;r.lines.position.copy(camera.position);
+        if(seconds-r.last<.027&&seconds>=r.last)return;r.last=seconds;
+        const wrap=(x,n)=>((x%n)+n)%n;
+        for(let i=0;i<r.seeds.length;i++){const d=r.seeds[i],x=wrap(d.x+14+seconds*2.0,28)-14,z=d.z,y=wrap(d.y-seconds*d.speed,20)-6,j=i*6;r.positions[j]=x;r.positions[j+1]=y;r.positions[j+2]=z;r.positions[j+3]=x-.16;r.positions[j+4]=y+d.length;r.positions[j+5]=z+.035;}
+        r.geometry.attributes.position.needsUpdate=true;
+    }
+    function animate(world,seconds,night,options={}){
+        const key=night?'vision':effectiveAtmosphere(options.parkTime??(typeof parkSeconds==='undefined'?0:parkSeconds));
+        const preset=atmospheres[key],submerged=Boolean(options.submerged),T=options.T;
+        world.hemi.intensity=night?.34:world.dayHemi*preset.hemi;
+        world.sun.intensity=night?.12:world.daySun*preset.sun;
+        // Wet/submerged cameras keep their distinctive blue/teal palette. Use
+        // the caller's true base density, not the previous frame's weather.
+        if(T){
+            const scratch=world.atmosphereScratch??=new T.Color(),baseFog=options.fogColor??world.dayFogColor,baseHemi=options.hemiColor??world.dayHemiColor,baseSun=options.sunColor??world.daySunColor;
+            if(baseHemi!==undefined)world.hemi.color.set(baseHemi);
+            if(baseSun!==undefined)world.sun.color.set(baseSun);
+            if(!submerged&&preset.sunBlend)world.sun.color.lerp(scratch.set(preset.sunTint),preset.sunBlend);
+            if(world.scene.fog&&baseFog!==undefined){world.scene.fog.color.set(baseFog);if(!submerged&&preset.blend)world.scene.fog.color.lerp(scratch.set(preset.tint),preset.blend);}
+            if(world.scene.fog&&Number.isFinite(options.fogDensity))world.scene.fog.density=options.fogDensity*(submerged?1:preset.fog);
+            if(world.scene.background?.isColor&&options.backgroundColor!==undefined){world.scene.background.set(options.backgroundColor);if(!submerged&&preset.blend)world.scene.background.lerp(scratch.set(preset.tint),preset.blend);}
+            if(options.camera)rainLayer(T,world,options.camera,seconds,preset.rain&&!submerged);
+        }
+        world.scene.backgroundIntensity=preset.sky;
+        if(world.atmosphereMode!==key||world.atmosphereDirty||!world.atmosphereWind){world.atmosphereMode=key;collectAtmosphere(world,preset);}
+        for(const material of world.atmosphereWind)if(material.userData.wind)material.userData.wind.value=seconds*preset.wind;
+        for(const m of world.atmosphereWater)m.offset.set(seconds*.021*preset.wave,seconds*-.013*preset.wave);
+        return preset.label;
+    }
+
+    return {presets,preferenceKey,validQuality,loadQuality,saveQuality,state,surfaceMaterial,foliageMaterial,waterMaterial,lighting,skyTexture,animate,atmospheres,getAtmosphere,setAtmosphere,effectiveAtmosphere};
 })();

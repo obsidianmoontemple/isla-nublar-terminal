@@ -3,14 +3,14 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>PREHISTORIC PARK // CONTROL TERMINAL v11.7.0 - PARK PRESTIGE</title>
-    <link rel="stylesheet" href="css/main.css?v=11.7.0">
-    <link rel="stylesheet" href="css/crt.css?v=11.7.0">
+    <title>PREHISTORIC PARK // CONTROL TERMINAL v11.8.0 - THE LIVING PARK</title>
+    <link rel="stylesheet" href="css/main.css?v=11.8.0">
+    <link rel="stylesheet" href="css/crt.css?v=11.8.0">
 </head>
 <body>
     <header class="terminal-header">
         <div class="terminal-top">
-            <button class="logo" onclick="switchTab('business', event)" aria-label="Park Control executive desk"><span class="brand-emblem" aria-hidden="true">◈</span><span>PREHISTORIC PARK <small>Control center <span class="terminal-version">v11.7.0</span></small></span></button>
+            <button class="logo" onclick="switchTab('business', event)" aria-label="Park Control executive desk"><span class="brand-emblem" aria-hidden="true">◈</span><span>PREHISTORIC PARK <small>Control center <span class="terminal-version">v11.8.0</span></small></span></button>
             <button class="notice-button" id="noticeToggle" onclick="toggleNotifications()" aria-expanded="false" aria-controls="noticeDrawer">Activity <span id="noticeCount">0</span></button>
             <div class="terminal-wallet" aria-label="Park currencies">
                 <div><span>Cash</span><strong id="walletCash">$25,000</strong></div>
@@ -113,7 +113,7 @@
             <article class="business-card"><h2>Case history</h2><div id="businessCaseHistory"></div></article>
         </section>
         <section id="business_prestige" class="business-content" hidden>
-            <article class="business-card business-wide prestige-banner"><div><h2 id="prestigeRank">Founding researcher</h2><p id="prestigeXP">0 XP · 0 / 20 achievements claimed</p><progress id="prestigeRankMeter" max="100" value="0" aria-label="Progress toward next prestige rank"></progress><p id="prestigeNext">Next: Park operator at 100 XP</p></div><div><label for="prestigeTrack">Achievement track</label><select id="prestigeTrack" onchange="refreshPrestige()"><option value="builder">Park architecture</option><option value="discovery">Discovery &amp; research</option><option value="wildlife">Wildlife stewardship</option><option value="enterprise">Park enterprise</option></select><p>Progress is recorded from your actual park. No daily deadlines or paid requirements. Claim completed missions for fixed rewards.</p></div></article>
+            <article class="business-card business-wide prestige-banner"><div><h2 id="prestigeRank">Founding researcher</h2><p id="prestigeXP">0 XP · 0 / 22 achievements claimed</p><progress id="prestigeRankMeter" max="100" value="0" aria-label="Progress toward next prestige rank"></progress><p id="prestigeNext">Next: Park operator at 100 XP</p></div><div><label for="prestigeTrack">Achievement track</label><select id="prestigeTrack" onchange="refreshPrestige()"><option value="builder">Park architecture</option><option value="discovery">Discovery &amp; research</option><option value="wildlife">Wildlife stewardship</option><option value="enterprise">Park enterprise</option></select><p>Progress is recorded from your actual park. No daily deadlines or paid requirements. Claim completed missions for fixed rewards.</p></div></article>
             <div id="prestigeNotice" class="business-wide extraction-reward" role="status" aria-live="polite">Grow your park at your own pace.</div>
             <div id="prestigeMissions" class="business-wide prestige-missions" aria-label="Achievements"></div>
         </section>
@@ -129,7 +129,7 @@
           <div class="canopy-operation-strip"><div><strong id="canopyGuests">0</strong><span>Visitors in view</span></div><div><strong id="canopyConnected">0 connected venues</strong><span id="canopyCapacity">0 guest capacity</span></div><div><strong id="canopyConcessions">No settled venue sales</strong><span>Last settled district day</span></div><div class="canopy-operations-note"><span id="canopyGuestNote"></span><button class="business-secondary" onclick="switchTab('business');businessSection('relations')">Guest operations</button></div></div>
           <div class="canopy-workspace">
             <div class="canopy-scene">
-              <div class="canopy-tools"><div><label>View <select id="canopyView" onchange="CanopyStudio.switchView(this.value)"><option value="3d">3D district</option><option value="plan">Overhead plan</option></select></label><label>Quality <select id="canopyQuality" onchange="CanopyStudio.setQuality()"><option value="medium">Medium</option><option value="low">Low</option><option value="high">High</option><option value="ultra">Ultra</option></select></label></div><div><button id="canopyPause" onclick="CanopyStudio.toggleGuests()">Pause guests</button><button id="canopyTour" onclick="CanopyStudio.toggleTour()">Guest tour</button><button onclick="CanopyStudio.overview()">Whole park</button><button onclick="CanopyStudio.focus()">Focus</button><button onclick="CanopyStudio.zoom(.75)" aria-label="Zoom in">+</button><button onclick="CanopyStudio.zoom(1.33)" aria-label="Zoom out">−</button></div></div>
+              <div class="canopy-tools"><div><label>View <select id="canopyView" onchange="CanopyStudio.switchView(this.value)"><option value="3d">3D district</option><option value="plan">Overhead plan</option></select></label><label>Quality <select id="canopyQuality" onchange="CanopyStudio.setQuality()"><option value="medium">Medium</option><option value="low">Low</option><option value="high">High</option><option value="ultra">Ultra</option></select></label><label>Atmosphere <select id="canopyAtmosphere" onchange="EnvironmentPBR.setAtmosphere(this.value)"><option value="clear">Clear daylight</option><option value="overcast">Overcast</option><option value="rain">Rainstorm</option><option value="dusk">Golden dusk</option><option value="night">Moonlit night</option><option value="auto">Automatic cycle</option></select></label></div><div><button id="canopyPause" onclick="CanopyStudio.toggleGuests()">Pause guests</button><button id="canopyTour" onclick="CanopyStudio.toggleTour()">Guest tour</button><button onclick="CanopyStudio.overview()">Whole park</button><button onclick="CanopyStudio.focus()">Focus</button><button onclick="CanopyStudio.zoom(.75)" aria-label="Zoom in">+</button><button onclick="CanopyStudio.zoom(1.33)" aria-label="Zoom out">−</button></div></div>
               <div id="canopyStage" class="canopy-stage">
                 <canvas id="canopyCanvas" width="960" height="540" aria-label="Three dimensional Canopy district. Click to select or place items. Drag to orbit." onpointerdown="CanopyStudio.down(event)" onpointermove="CanopyStudio.pointerMove(event)" onpointerup="CanopyStudio.up(event)" onpointercancel="CanopyStudio.abort()" onwheel="CanopyStudio.wheel(event)"></canvas>
                 <canvas id="canopyFlat" width="960" height="540" hidden aria-label="Overhead construction plan, select a location, drag to pan or zoom" onpointerdown="CanopyStudio.down(event)" onpointermove="CanopyStudio.pointerMove(event)" onwheel="CanopyStudio.wheel(event)" onpointerup="CanopyStudio.up(event)" onpointercancel="CanopyStudio.abort()"></canvas>
@@ -150,7 +150,7 @@
             </aside>
           </div>
           <section class="canopy-catalog-wrap">
-            <div class="canopy-catalog-heading"><h2>Construction catalogue</h2><div class="canopy-categories" aria-label="Construction categories"><button id="canopyFilterAll" aria-pressed="true" onclick="CanopyStudio.filter('All')">All</button><button id="canopyFilterBuildings" aria-pressed="false" onclick="CanopyStudio.filter('Buildings')">Buildings</button><button id="canopyFilterPaths" aria-pressed="false" onclick="CanopyStudio.filter('Paths')">Paths</button><button id="canopyFilterLandscape" aria-pressed="false" onclick="CanopyStudio.filter('Landscape')">Landscape</button><button id="canopyFilterWater" aria-pressed="false" onclick="CanopyStudio.filter('Water')">Water</button><button id="canopyFilterDecor" aria-pressed="false" onclick="CanopyStudio.filter('Decor')">Decor</button></div></div>
+            <div class="canopy-catalog-heading"><h2>Construction catalogue</h2><div class="canopy-categories" aria-label="Construction categories"><button id="canopyFilterAll" aria-pressed="true" onclick="CanopyStudio.filter('All')">All</button><button id="canopyFilterBuildings" aria-pressed="false" onclick="CanopyStudio.filter('Buildings')">Buildings</button><button id="canopyFilterPaths" aria-pressed="false" onclick="CanopyStudio.filter('Paths')">Paths</button><button id="canopyFilterLandscape" aria-pressed="false" onclick="CanopyStudio.filter('Landscape')">Landscape</button><button id="canopyFilterWater" aria-pressed="false" onclick="CanopyStudio.filter('Water')">Water</button><button id="canopyFilterDecor" aria-pressed="false" onclick="CanopyStudio.filter('Decor')">Decor</button><button id="canopyFilterBlueprints" aria-pressed="false" onclick="CanopyStudio.filter('Blueprints')">Blueprints</button></div></div>
             <div id="canopyCatalogue" class="canopy-catalog" aria-label="Available improvements"></div>
           </section>
         </section>
@@ -526,6 +526,20 @@
                     <div class="field-metrics"><strong id="fieldRemaining">No active permit</strong><span id="fieldScans">Start a permit</span></div>
                     <div class="field-tabs"><button id="fieldSurvey" class="business-secondary" onclick="setFieldTool('survey')" aria-pressed="false" disabled>Survey</button><button id="fieldExcavate" class="business-secondary" onclick="setFieldTool('excavate')" aria-pressed="true" disabled>Excavate</button></div>
                     <p class="field-help">Survey a square to locate deposits in that square and its four neighbours. Excavate each layer to recover what lies beneath. Your permit has limited actions, but no timer. Leave and resume any time.</p>
+                    <div class="field-tabs" aria-label="Excavation view"><button id="fieldGridMode" class="business-secondary" onclick="FieldExplorer.setMode('grid')" aria-pressed="true">Excavation grid</button><button id="fieldExploreMode" class="business-primary" onclick="FieldExplorer.setMode('explore')" aria-pressed="false" disabled>Explore 3D terrain</button></div>
+                    <section id="fieldExplorePanel" hidden class="field-explore-panel"><div class="field-tabs"><label>Atmosphere <select class="sector-select" id="fieldAtmosphere" onchange="EnvironmentPBR.setAtmosphere(this.value)"><option value="clear">Clear daylight</option><option value="overcast">Overcast</option><option value="rain">Rainstorm</option><option value="dusk">Golden dusk</option><option value="night">Moonlit night</option><option value="auto">Automatic cycle</option></select></label></div>
+                       <div class="field-viewport"><canvas id="fieldCanvas" tabindex="0" width="960" height="540" aria-label="First-person dig site. WASD to walk, arrow keys to turn, E to excavate or survey. Drag to look." onkeydown="FieldExplorer.input(event,true)" onkeyup="FieldExplorer.input(event,false)" onblur="FieldExplorer.blur()" onpointerdown="FieldExplorer.down(event)" onpointermove="FieldExplorer.pointerMove(event)" onpointerup="FieldExplorer.up()" onpointercancel="FieldExplorer.up()" onwebglcontextlost="FieldExplorer.contextLost(event)"></canvas><div class="field-crosshair" aria-hidden="true">+</div><div class="field-minimap"><canvas id="fieldMiniMap" width="260" height="240" aria-label="Overhead survey map, marker positions and player heading"></canvas></div></div>
+                       <p id="fieldNearby" class="field-metrics" role="status">Walk to a survey marker.</p>
+                       <div class="field-explore-tools"><div class="field-walk-controls" aria-label="Movement controls">
+                          <button aria-label="Turn left" onpointerdown="FieldExplorer.press('turnleft',event)" onpointerup="FieldExplorer.release('turnleft')" onpointercancel="FieldExplorer.release('turnleft')" onclick="if(event.detail===0)FieldExplorer.nudge('turnleft')">↶</button>
+                          <button aria-label="Walk forward" onpointerdown="FieldExplorer.press('forward',event)" onpointerup="FieldExplorer.release('forward')" onpointercancel="FieldExplorer.release('forward')" onclick="if(event.detail===0)FieldExplorer.nudge('forward')">↑</button>
+                          <button aria-label="Turn right" onpointerdown="FieldExplorer.press('turnright',event)" onpointerup="FieldExplorer.release('turnright')" onpointercancel="FieldExplorer.release('turnright')" onclick="if(event.detail===0)FieldExplorer.nudge('turnright')">↷</button>
+                          <button aria-label="Strafe left" onpointerdown="FieldExplorer.press('left',event)" onpointerup="FieldExplorer.release('left')" onpointercancel="FieldExplorer.release('left')" onclick="if(event.detail===0)FieldExplorer.nudge('left')">←</button>
+                          <button aria-label="Walk back" onpointerdown="FieldExplorer.press('back',event)" onpointerup="FieldExplorer.release('back')" onpointercancel="FieldExplorer.release('back')" onclick="if(event.detail===0)FieldExplorer.nudge('back')">↓</button>
+                          <button aria-label="Strafe right" onpointerdown="FieldExplorer.press('right',event)" onpointerup="FieldExplorer.release('right')" onpointercancel="FieldExplorer.release('right')" onclick="if(event.detail===0)FieldExplorer.nudge('right')">→</button>
+                       </div><div class="field-actions"><label for="fieldWalkTarget">Assisted navigation</label><select id="fieldWalkTarget" class="sector-select"></select><button class="business-secondary" onclick="FieldExplorer.walkTo()">Walk to marker</button><button id="fieldInteract" class="business-primary" onclick="FieldExplorer.interact()" disabled>Survey nearby marker</button></div></div>
+                       <p class="field-help" id="fieldExploreStatus">Move freely or use assisted walking. Excavation uses your existing permit and survey tools.</p>
+                    </section>
                     <div id="fieldGrid" class="field-grid" data-theme="forest" aria-label="Six by five excavation site"></div>
                     <div id="fieldReward" class="extraction-reward" role="status" aria-live="polite">Choose a field site and obtain an excavation permit.</div>
                 </section>
@@ -535,6 +549,7 @@
                         <label for="fieldArtifact">Collectible</label><select id="fieldArtifact" class="sector-select" onchange="refreshFieldExpedition()"><option value="fern">Fern impression</option><option value="track">Titan track cast</option><option value="egg">Mineralized eggshell</option><option value="bone">Ironstone bone fragment</option><option value="shell">Spiral shell cast</option><option value="tooth">Marine predator tooth</option><option value="ivory">Glacial ivory fragment</option><option value="pollen">Ancient pollen sample</option><option value="wing">Wing membrane impression</option><option value="feather">Feather impression</option><option value="inclusion">Amber inclusion</option><option value="trilobite">Trilobite cast</option></select>
                         <p id="fieldArtifactInfo">Not yet discovered.</p><button id="fieldClaim" class="business-primary" onclick="claimFieldArtifact()" disabled>Claim park decoration</button>
                     </section>
+                    <section class="business-card"><h2>Blueprint archive</h2><p id="fieldBlueprintProgress">0 / 6 rare blueprints</p><label for="fieldBlueprint">Construction recipe</label><select id="fieldBlueprint" class="sector-select" onchange="refreshFieldExpedition()"><option value="bp_gallery">Verdant fossil gallery</option><option value="bp_geode">Cinder geode court</option><option value="bp_tidal">Tideglass pavilion</option><option value="bp_frost">Glacial crystal garden</option><option value="bp_sky">Skyfall observatory</option><option value="bp_amber">Amber lantern grove</option></select><p id="fieldBlueprintInfo">Discover a rare construction recipe on your expedition.</p><button id="fieldBlueprintBuild" class="business-primary" onclick="openBlueprintBuild()" disabled>Open construction catalogue</button></section>
                     <section class="business-card"><h2>Field equipment</h2><p id="fieldRig">Rig 1 · upgrade 100 Amber</p><p>Higher levels extend field action supplies, increase extraction payload and open harder formations.</p><button id="fieldUpgrade" class="business-secondary" onclick="upgradeDrillRig()">Upgrade rig</button></section>
                     <section class="business-card"><h2>Expedition record</h2><p id="fieldHistory">No completed expeditions.</p><p>Rare discoveries may yield a Diamond. Collectibles unlock existing buildable park decorations.</p></section>
                 </aside>
@@ -606,7 +621,7 @@
                 <div class="habitat-tools">
                     <label>Render mode<select class="sector-select" id="opticRenderMode" onchange="syncHabitatControls()"><option value="3d">3D habitat</option><option value="artwork">Illustrated feed</option></select></label>
                     <fieldset id="habitatCameraControls" class="habitat-controls">
-                        <label>Graphics<select class="sector-select" id="habitatGraphicsQuality" onchange="Habitat3D.setQuality(this.value)"><option value="low">Low</option><option value="medium" selected>Medium</option><option value="high">High</option><option value="ultra">Ultra</option></select></label>
+                        <label>Graphics<select class="sector-select" id="habitatGraphicsQuality" onchange="Habitat3D.setQuality(this.value)"><option value="low">Low</option><option value="medium" selected>Medium</option><option value="high">High</option><option value="ultra">Ultra</option></select></label><label>Atmosphere <select class="sector-select" id="habitatAtmosphere" onchange="EnvironmentPBR.setAtmosphere(this.value)"><option value="clear">Clear daylight</option><option value="overcast">Overcast</option><option value="rain">Rainstorm</option><option value="dusk">Golden dusk</option><option value="night">Moonlit night</option><option value="auto">Automatic cycle</option></select></label>
                         <label>Specimens<select class="sector-select" id="habitatCreatureMode"><option value="rigged">Articulated 3D</option><option value="artwork">Species artwork</option></select></label>
                         <label>Camera<select class="sector-select" id="habitatCameraMode" onchange="Habitat3D.setCamera(this.value)"><option value="tracking">Specimen tracking</option><option value="action">Action director</option><option value="field">Response team / field camera</option><option value="fixed">Fixed security</option><option value="orbit">Free orbit</option><option value="overview">High overview</option></select></label>
                         <div class="habitat-orbit"><button class="sector-btn" onclick="Habitat3D.rotate(-0.35)" aria-label="Rotate camera left">↶</button><button class="sector-btn" onclick="Habitat3D.rotate(0.35)" aria-label="Rotate camera right">↷</button></div>
@@ -797,28 +812,29 @@
     <!-- SYSTEM LOG -->
     <div class="log-container">
         <small style="color: var(--neon-cyan);">SYSTEM EVENT LOG: <span id="parkDay" style="color:var(--neon-cyan);margin-left:10px;">Park day 1</span><span id="saveStatus" role="status" style="color:var(--neon-green);margin-left:10px;">Loading save…</span></small>
-        <details class="log-details"><summary>Technical event log</summary><div id="logOutput" class="log-box" role="log">[SYS_INIT] Terminal v11.7.0 online. Optic feeds dynamically sync with sector assignments.</div></details>
+        <details class="log-details"><summary>Technical event log</summary><div id="logOutput" class="log-box" role="log">[SYS_INIT] Terminal v11.8.0 online. Optic feeds dynamically sync with sector assignments.</div></details>
     </div>
 
-    <script src="js/business.js?v=11.7.0"></script>
-    <script src="js/genetic-enterprise.js?v=11.7.0"></script>
-    <script src="js/canopy-plan.js?v=11.7.0"></script>
-    <script src="js/park-development.js?v=11.7.0"></script>
-    <script src="js/park-state.js?v=11.7.0"></script>
-    <script src="js/biosphere.js?v=11.7.0"></script>
-    <script src="vendor/three.min.js?v=11.7.0"></script>
-    <script src="js/specimen-art.js?v=11.7.0"></script>
-    <script src="js/pbr-environment.js?v=11.7.0"></script>
-    <script src="js/behavior.js?v=11.7.0"></script>
-    <script src="js/containment.js?v=11.7.0"></script>
-    <script src="js/rig-catalog.js?v=11.7.0"></script>
-    <script src="js/refined-brachiosaurus.js?v=11.7.0"></script>
-    <script src="js/creature-rigs.js?v=11.7.0"></script>
-    <script src="js/habitat-3d.js?v=11.7.0"></script>
-    <script src="js/island-world.js?v=11.7.0"></script>
-    <script src="js/canopy-models.js?v=11.7.0"></script>
-    <script src="js/canopy-studio.js?v=11.7.0"></script>
-    <script src="js/core.js?v=11.7.0"></script>
+    <script src="js/business.js?v=11.8.0"></script>
+    <script src="js/genetic-enterprise.js?v=11.8.0"></script>
+    <script src="js/canopy-plan.js?v=11.8.0"></script>
+    <script src="js/park-development.js?v=11.8.0"></script>
+    <script src="js/park-state.js?v=11.8.0"></script>
+    <script src="js/biosphere.js?v=11.8.0"></script>
+    <script src="vendor/three.min.js?v=11.8.0"></script>
+    <script src="js/specimen-art.js?v=11.8.0"></script>
+    <script src="js/pbr-environment.js?v=11.8.0"></script>
+    <script src="js/behavior.js?v=11.8.0"></script>
+    <script src="js/containment.js?v=11.8.0"></script>
+    <script src="js/rig-catalog.js?v=11.8.0"></script>
+    <script src="js/refined-brachiosaurus.js?v=11.8.0"></script>
+    <script src="js/creature-rigs.js?v=11.8.0"></script>
+    <script src="js/habitat-3d.js?v=11.8.0"></script>
+    <script src="js/island-world.js?v=11.8.0"></script>
+    <script src="js/canopy-models.js?v=11.8.0"></script>
+    <script src="js/canopy-studio.js?v=11.8.0"></script>
+    <script src="js/field-expedition.js?v=11.8.0"></script>
+    <script src="js/core.js?v=11.8.0"></script>
 </body>
 </html>
 

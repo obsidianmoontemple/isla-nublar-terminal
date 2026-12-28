@@ -129,7 +129,7 @@ let animationFrameId = null;
 function switchTab(tabId, event) {
     const panel = document.getElementById(tabId);
     if (!panel) return;
-    if (tabId !== 'miningScreen') stopMiningSession('Mining paused: leaving facility.');
+    if (tabId !== 'miningScreen') {FieldExplorer.close();stopMiningSession('Mining paused: leaving facility.');}
     if (animationFrameId !== null) cancelAnimationFrame(animationFrameId);
     animationFrameId = null;
     if (tabId !== 'parkView') Habitat3D.unloadHabitat();
@@ -243,10 +243,10 @@ function initApp() {
     });
     const cover=byId('executiveIslandArt');if(cover)cover.src='assets/park-masterplan.webp';
     initMiningCanvas();
-    refreshGameUI();capturePrestige();
+    refreshGameUI();capturePrestige();EnvironmentPBR.setAtmosphere(EnvironmentPBR.getAtmosphere());
     byId('demoWelcome').hidden=!(typeof DEMO_RESEARCH_SCENARIO!=='undefined'&&DEMO_RESEARCH_SCENARIO);
     switchTab('business');
-    logMessage(restored ? 'Saved park restored. Terminal v11.7.0 online.' : 'Terminal v11.7.0 online.');
+    logMessage(restored ? 'Saved park restored. Terminal v11.8.0 online.' : 'Terminal v11.8.0 online.');
     if(typeof DEMO_RESEARCH_SCENARIO!=='undefined'&&DEMO_RESEARCH_SCENARIO&&!restored)logMessage('Demo research grant: 600 Amber, 850 DNA and 8 additional starter genomes and a G1 showcase resident. Upgrade your lab and discover more in Expeditions.','Genetics');
     startBiosphereClock();
     document.addEventListener('visibilitychange', () => {
@@ -330,7 +330,7 @@ function initMiningCanvas() {
 let expeditionMode='field',fieldTool='excavate',fieldReward='Choose a field site and obtain an excavation permit.';
 function setExpeditionMode(mode){
     if(!['field','quick'].includes(mode))return;
-    if(mode==='field')stopMiningSession('Quick survey paused.');
+    if(mode==='field')stopMiningSession('Quick survey paused.');else FieldExplorer.close();
     expeditionMode=mode;
     const field=byId('fieldPanel'),quick=byId('quickSurveyPanel');
     if(field)field.hidden=mode!=='field';if(quick)quick.hidden=mode!=='quick';
@@ -384,6 +384,8 @@ function fieldTile(i){
             if(ParkDevelopment.discover(parkDevelopment,t.rare,()=>Expeditions.unit(a.id,a.site,i,5)))reward+=' · +1 Fossil monument';
         }
     }
+    if(r.complete&&t.blueprint){const item=CanopyPlan.catalog[t.blueprint];if(ParkDevelopment.unlockBlueprint(parkDevelopment,t.blueprint,a.id,a.day))reward+=' · RARE BLUEPRINT UNLOCKED: '+item.name;else reward+=' · Blueprint copy: '+item.name+' (already owned)';}
+    if(r.complete&&t.decor){const item=ParkDevelopment.catalog[t.decor];if(ParkDevelopment.addItem(parkDevelopment,t.decor))reward+=' · Recovered decoration: '+item.name;else {dna+=10;reward+=' · Decoration inventory full; salvaged +10 DNA';}}
     if(r.exhausted){const report=Expeditions.finish(expeditionState,baseSpecies,speciesCollection);reward+=' · Permit completed: '+report.finds+' finds.';}
     fieldNotice(reward);updateResourceUI();refreshFieldExpedition();saveGame();return true;
 }
@@ -410,8 +412,12 @@ function refreshFieldExpedition(){
     const artifact=byId('fieldArtifact'),id=artifact.value||'fern',item=Expeditions.artifacts[id]||Expeditions.artifacts.fern,entry=expeditionState.album[id];
     text('fieldArtifactInfo',item.name+' · '+(entry?item.description+' Recovered ×'+entry.count+' · '+(entry.claimed?'Decoration claimed':'Decoration ready to claim'):'Not yet discovered')+' · Site: '+Expeditions.sites.find(s=>s.artifacts.includes(id))?.name);
     byId('fieldClaim').disabled=!entry||entry.claimed;
+    if(byId('fieldBlueprint')){const k=byId('fieldBlueprint').value||CanopyPlan.blueprintKeys[0],b=parkDevelopment.blueprints[k],item=CanopyPlan.catalog[k],source=Expeditions.site(CanopyPlan.blueprintSites[k]);text('fieldBlueprintProgress',Object.keys(parkDevelopment.blueprints).length+' / '+CanopyPlan.blueprintKeys.length+' rare blueprints');text('fieldBlueprintInfo',item.name+' · '+(b?'Discovered on permit '+b.permit+' · '+Business.money(item.cost)+' to build':'Undiscovered · '+source.name)+' · '+item.description);byId('fieldBlueprintBuild').disabled=!b;}
+    FieldExplorer.sync();
     const h=expeditionState.history[0];text('fieldHistory',h?'Last expedition: '+Expeditions.site(h.site).name+' · '+h.finds+' finds · '+h.actions+' layers · '+h.artifacts+' artifacts':'No completed expeditions.');
 }
+
+function openBlueprintBuild(){const k=byId('fieldBlueprint').value;if(!CanopyPlan.isBlueprint(k)||!CanopyPlan.unlocked(parkDevelopment,k))return;parkMapMode='build';switchTab('parkMap');CanopyStudio.filter('Blueprints');CanopyStudio.choose(k);}
 
 function mineAt(x, y) {
     if (!miningActive) return false;

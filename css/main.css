@@ -482,3 +482,20 @@ body::before,body::after{display:none!important}
 .prestige-mission.ready{border-color:#c4bd77;background:#252f20}
 .prestige-mission.claimed{opacity:.75;border-color:#708168}
 @media(max-width:680px){.prestige-banner{grid-template-columns:1fr}}
+
+/* Field explorer: one shared permit, optional first-person camera and clear controls. */
+.field-explore-panel{margin:8px 0 14px;min-width:0}
+.field-viewport{position:relative;border:1px solid #717e62;border-radius:8px;overflow:hidden;background:#162720;aspect-ratio:16/9;min-height:220px}
+#fieldCanvas{width:100%;height:100%;display:block;touch-action:none;outline-offset:-4px;cursor:grab}
+#fieldCanvas:active{cursor:grabbing}
+.field-crosshair{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-size:1.2rem;color:#f7f0ce;text-shadow:0 1px 4px #000;pointer-events:none}
+.field-minimap{position:absolute;right:10px;top:10px;width:clamp(105px,25%,180px);border:1px solid #c8cf9d;background:#1f2920;border-radius:5px;overflow:hidden;opacity:.89;pointer-events:none}
+#fieldMiniMap{display:block;width:100%;height:auto}
+.field-explore-tools{display:flex;gap:16px;flex-wrap:wrap;align-items:start}
+.field-walk-controls{display:grid;grid-template-columns:repeat(3,48px);gap:5px;touch-action:none}
+.field-walk-controls button{width:48px;height:44px;border-radius:5px;border:1px solid #657963;background:#263b30;color:#f1ebd4;font-size:1.2rem;touch-action:none;cursor:pointer}
+.field-walk-controls button:active{background:#657a4e}
+.field-actions{display:flex;gap:6px;flex:1;min-width:160px;flex-direction:column}
+.field-actions select{width:100%}
+.canopy-blueprint-thumb{display:flex;align-items:center;justify-content:center;text-align:center;min-height:75px;color:#dcefff;background:repeating-linear-gradient(0deg,#77a7d31c 0 1px,transparent 1px 12px),repeating-linear-gradient(90deg,#77a7d31c 0 1px,transparent 1px 12px),linear-gradient(135deg,#193d54,#284d63);font-size:.72rem;padding:6px;border:1px solid #789ab0}
+@media(max-width:480px){.field-viewport{aspect-ratio:4/3}.field-minimap{width:108px}.field-explore-tools{gap:8px}.field-walk-controls{grid-template-columns:repeat(3,42px)}.field-walk-controls button{width:42px;height:40px}}

@@ -25,9 +25,18 @@ const CanopyPlan=(()=>{
         ['plaza','Courtyard paving','Paths',6.5,6.5,170,3,0,2,'Sandstone plaza with patterned paving and edge stones.'],
         ['fence','Decorative timber fence','Paths',1.2,7.8,125,1,0,1,'Visitor garden boundary; not a dinosaur containment fence.'],
         ['statue','Bronze sauropod sculpture','Decor',5.4,3.6,540,7,0,3,'An original bronze long-necked prehistoric sculpture.'],
-        ['islet','Tropical planted island','Landscape',5.5,5.5,290,5,0,3,'A lush rock-edged island of palms, ferns and flowers.']
+        ['islet','Tropical planted island','Landscape',5.5,5.5,290,5,0,3,'A lush rock-edged island of palms, ferns and flowers.'],
+        ['bp_gallery','Verdant fossil gallery','Buildings',10,8,3400,19,14,28,'An open timber-and-glass gallery with a mounted fossil display.'],
+        ['bp_geode','Cinder geode court','Decor',6.4,6.4,1100,11,0,6,'Bronze-framed mineral columns and a sculptural stone courtyard.'],
+        ['bp_tidal','Tideglass pavilion','Buildings',10.4,8.4,3900,21,16,32,'A coastal-inspired glass exhibition pavilion, with shell and wave sculpture.'],
+        ['bp_frost','Glacial crystal garden','Landscape',7.6,7.6,1250,12,4,7,'A pale stone garden with faceted blue crystal spires and planting.'],
+        ['bp_sky','Skyfall observatory','Buildings',8.4,8.4,4200,20,14,26,'An elevated angular observation deck with an original wing sculpture.'],
+        ['bp_amber','Amber lantern grove','Decor',5.6,5.6,950,10,0,5,'A circular bronze and amber lantern installation surrounded by foliage.']
     ];
     const catalog=Object.freeze(Object.fromEntries(definitions.map(([k,name,category,w,d,cost,appeal,capacity,upkeep,description],i)=>[k,Object.freeze({name,category,w,d,cost,appeal,capacity,upkeep,description,index:i,icon:['Paths','Water'].includes(category)?'◆':'•'})])));
+    const blueprintSites=Object.freeze({bp_gallery:'verdant',bp_geode:'cinder',bp_tidal:'tidal',bp_frost:'frost',bp_sky:'sky',bp_amber:'amber'});
+    const blueprintKeys=Object.freeze(Object.keys(blueprintSites)),isBlueprint=k=>Object.hasOwn(blueprintSites,k);
+    const unlocked=(s,k)=>!isBlueprint(k)||Boolean(s.blueprints&&Object.hasOwn(s.blueprints,k));
     const keys=Object.freeze(Object.keys(catalog)),legacy=Object.freeze(keys.slice(0,6)),SIZE=160,CELL=20,WIDTH=8,TILES=64,MAX=960;
     const newState=()=>({items:[],nextId:1,paths:[],nextPath:1,terrain:{},reserves:[]});
     // Four contiguous quadrants. The original 4×4 indices (and 20×20
@@ -46,6 +55,7 @@ const CanopyPlan=(()=>{
     function cellsFor(k,x,z,r){if(!Object.hasOwn(catalog,k)||![x,z,r].every(Number.isFinite))return null;const a=shape(k,x,z,r),ex=a.w*Math.abs(a.u[0])+a.d*Math.abs(a.v[0]),ez=a.w*Math.abs(a.u[1])+a.d*Math.abs(a.v[1]);if(x-ex<-.00001||z-ez<-.00001||x+ex>SIZE+.00001||z+ez>SIZE+.00001)return null;
         const used=[];for(let i=0;i<TILES;i++){const p=center(i);if(axesOverlap(a,{x:p.x,z:p.z,w:CELL/2,d:CELL/2,u:[1,0],v:[0,1]}))used.push(i);}return used;}
     function check(s,k,x,z,r,ignore=0){if(!Object.hasOwn(catalog,k)||![x,z,r].every(Number.isFinite)||r<0||r>=360)return {ok:false,reason:'Invalid placement'};
+        if(!unlocked(s,k))return {ok:false,reason:'Discover the construction blueprint on a regional expedition first'};
         const used=cellsFor(k,x,z,r);if(!used||!used.length||used.some(i=>s.districts[0][i]===null))return {ok:false,reason:'The entire footprint must be on owned land'};
         const a=shape(k,x,z,r);
         if(CanopyReserves.blocks(s,a))return {ok:false,reason:"Reserved wildlife perimeter or viewing gallery"};
@@ -67,7 +77,7 @@ const CanopyPlan=(()=>{
         return s.canopy;
     }
     function sample(){
-        const s={districts:Array.from({length:8},()=>Array(TILES).fill(null)),inventory:Object.fromEntries(keys.map(k=>[k,0])),canopy:newState(),finds:0};
+        const s={blueprints:{},districts:Array.from({length:8},()=>Array(TILES).fill(null)),inventory:Object.fromEntries(keys.map(k=>[k,0])),canopy:newState(),finds:0};
         s.districts[0].fill('',0,16);
         const layout=[];
         // Connected promenade with perpendicular side paths. The example uses
@@ -101,7 +111,7 @@ const CanopyPlan=(()=>{
 
         return s;
     }
-    return {catalog,keys,legacy,SIZE,CELL,WIDTH,TILES,MAX,index,grid,label,ordered,newState,cell,center,angle,snap,shape,axesOverlap,cellsFor,check,add,move,store,pointAt,restore,sample};
+    return {catalog,keys,legacy,blueprintSites,blueprintKeys,isBlueprint,unlocked,SIZE,CELL,WIDTH,TILES,MAX,index,grid,label,ordered,newState,cell,center,angle,snap,shape,axesOverlap,cellsFor,check,add,move,store,pointAt,restore,sample};
 })();
 
 // Canopy civil works: paid curved promenade ribbons and 4m landscape patches.
@@ -151,7 +161,7 @@ const CanopyWorks=(()=>{
 // the constructed walkable geometry; no visitor crosses a locked parcel,
 // a building footprint, terrain obstruction, or an unconnected path component.
 const CanopyGuests=(()=>{
- const N=CanopyPlan.SIZE,L=N*N,cache=new WeakMap(),publicKeys=['visitor','cafe','museum','conservatory','hotel','tower','lodge','pergola','bench','garden','fountain','fossil','statue','pond'];
+ const N=CanopyPlan.SIZE,L=N*N,cache=new WeakMap(),publicKeys=['visitor','cafe','museum','conservatory','hotel','tower','lodge','pergola','bench','garden','fountain','fossil','statue','pond','bp_gallery','bp_tidal','bp_frost','bp_sky'];
  const point=i=>({x:i%N+.5,z:Math.floor(i/N)+.5});
  const cell=(x,z)=>x>=0&&z>=0&&x<N&&z<N?Math.floor(z)*N+Math.floor(x):-1;
  const signature=s=>JSON.stringify([s.districts[0],s.canopy.items,s.canopy.paths,s.canopy.terrain,s.canopy.reserves]);

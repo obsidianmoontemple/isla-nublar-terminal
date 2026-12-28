@@ -95,6 +95,27 @@ const CanopyModels=(()=>{
     case 'fence':for(let z=-3.6;z<=3.6;z+=1.2){box('stone',0,.12,z,.32,.24,.32);box('darkwood',0,.69,z,.17,1.25,.17);}for(let y of [.43,1.01])box('wood',0,y,0,.13,.17,7.5);break;
     case 'fossil':skeleton(false);break;case 'statue':skeleton(true);break;
     case 'islet':cyl('soil',0,.15,0,2.5,.3,2.35,23);palm(-.7,.3,.86);palm(.85,-.4,.62);for(let i=0;i<15;i++){const a=i*6.28/15;ell('stone',Math.cos(a)*2.26,.17,Math.sin(a)*2.26,.35,.24,.34);plant(Math.cos(a)*1.65,Math.sin(a)*1.65,.84,i%3===0,.3);}break;
+    case 'bp_gallery':{
+      deck(0,0,9.7,7.5);posts(8.6,6.4,2,3.55);roof(9.65,7.6,3.9,.4);for(const x of [-4.25,4.25])for(const z of [-2.45,0,2.45]){box('glass',x,2,z,.08,2.55,2.25);box('frame',x,3.3,z,.17,.17,2.3);}skeleton(false);for(const x of [-3.5,3.5])bench(x,2.7,.32);break;}
+    case 'bp_geode':{
+      paving(6,6);cyl('darkstone',0,.4,0,2.45,.48,2.4,12);for(let i=0;i<7;i++){const a=i*2.399,r=i?1.42:0,x=Math.cos(a)*r,z=Math.sin(a)*r,h=i?1.4+(i%3)*.42:3.2;
+        add(i%2?'bronze':'darkstone',new T.CylinderGeometry(.17,.43,h,5),x,.6+h/2,z,0,a,.13*Math.sin(i));add('gold',new T.OctahedronGeometry(.43),x,.6+h,z,.12,a,0);}
+      for(let i=0;i<8;i++){const a=i*Math.PI/4;ell('stone',Math.cos(a)*2.72,.27,Math.sin(a)*2.72,.27,.24,.33);}break;}
+    case 'bp_tidal':{
+      deck(0,0,10,8);for(const x of [-4.45,4.45]){box('glass',x,2.05,0,.09,3.3,6.8);for(const z of [-3.4,-1.7,0,1.7,3.4])box('frame',x,2.05,z,.14,3.45,.14);}
+      for(let i=0;i<12;i++){const a=i*Math.PI/12,b=(i+1)*Math.PI/12,A=[4.45*Math.cos(a),3.65+1.8*Math.sin(a)],B=[4.45*Math.cos(b),3.65+1.8*Math.sin(b)];box('glass',(A[0]+B[0])/2,(A[1]+B[1])/2,0,Math.hypot(B[0]-A[0],B[1]-A[1])+.04,.10,7.1,0,0,Math.atan2(B[1]-A[1],B[0]-A[0]));for(const z of [-3.5,3.5])beam('frame',[...A,z],[...B,z],.07);}
+      cyl('stone',0,.55,-.3,1.75,.4,1.7);for(let i=0;i<13;i++){const a=i*.54,r=.22+i*.105;ell('white',Math.cos(a)*r,.85+i*.12,Math.sin(a)*r-.3,.38,.31,.29);}for(const x of [-3,3])bench(x,2.8,.32);break;}
+    case 'bp_frost':{
+      paving(7.3,7.3);for(const x of [-2.25,2.25])for(const z of [-2.25,2.25]){box('stone',x,.28,z,2.3,.32,2.3);for(let i=0;i<5;i++){const a=i*2.399,h=.65+rng()*1.45;add(i%2?'glass':'white',new T.CylinderGeometry(0,.22,h,5),x+.67*Math.cos(a),.48+h/2,z+.67*Math.sin(a),.15*Math.sin(a),a,.13*Math.cos(a));}for(let i=0;i<4;i++)plant(x+(i%2-.5)*1.6,z+(Math.floor(i/2)-.5)*1.6,.65,false,.46);}
+      bench(0,2.6,.2);break;}
+    case 'bp_sky':{
+      deck(0,0,8.0,8.0);for(const x of [-2.7,2.7])for(const z of [-2.7,2.7]){beam('metal',[x,.25,z],[x*.74,4.6,z*.74],.21,.15,6);beam('frame',[x,.25,z],[-x*.74,4.6,z*.74],.075);}
+      box('stone',0,4.58,0,7.25,.3,7.25);railing(0,0,4.73,7.1,7.1);for(let i=0;i<14;i++)box('wood',0,.35+i*.31,3.35-i*.44,1.6,.15,.39);
+      beam('bronze',[-2.6,5.65,0],[0,7.2,-.25],.12);beam('bronze',[0,7.2,-.25],[2.6,5.65,0],.12);leaf([0,7.15,-.25],[-2.65,5.7,.05],.55,'bronze');leaf([0,7.15,-.25],[2.65,5.7,.05],.55,'bronze');break;}
+    case 'bp_amber':{
+      cyl('darkstone',0,.15,0,2.62,.30,2.62,24);cyl('stone',0,.34,0,2.22,.18,2.2,24);
+      for(let i=0;i<6;i++){const a=i*Math.PI/3,x=Math.cos(a)*1.7,z=Math.sin(a)*1.7;beam('bronze',[x,.4,z],[x*.7,3.05,z*.7],.07);add('light',new T.OctahedronGeometry(.37),x*.7,2.93,z*.7,0,a,0);for(let j=0;j<3;j++)plant(x+.34*Math.cos(a+j*2),z+.34*Math.sin(a+j*2),.7,true,.45);}
+      cyl('bronze',0,1.4,0,.16,2.2,.12);add('gold',new T.OctahedronGeometry(.66),0,2.65,0);break;}
     default:throw Error('Unknown Canopy model '+key);
    }
    const group=new T.Group();group.name=key;

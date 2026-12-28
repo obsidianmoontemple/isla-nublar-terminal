@@ -652,7 +652,7 @@ const CreatureRigs=(()=>{
                     coatTuft(x,theta,.12+.07*hash(j,k,c.id),.031,.018,null);
                 }
             }
-            if(feature==='sail')swimOffset=hy;
+            if(['spinosaur','baryonyx','suchomimus'].includes(c.variant))swimOffset=hy;
         }
         function ceratops(){
             // [hip, shoulder, body bulk, length, frill height, frill width,
@@ -1096,7 +1096,7 @@ const CreatureRigs=(()=>{
             postureDrop=drop;postureRise=display*maxY*.12;
             if(pose.amphibious&&swimOffset>0&&typeof pose.groundHeight==='function'){
                 const r=2.2*size,cos=Math.cos(pose.yaw),sin=Math.sin(pose.yaw);
-                const f=pose.groundHeight(6,pose.x+r*cos,pose.z-r*sin),b=pose.groundHeight(6,pose.x-r*cos,pose.z+r*sin);
+                const f=pose.groundHeight(pose.terrainZone??6,pose.x+r*cos,pose.z-r*sin),b=pose.groundHeight(pose.terrainZone??6,pose.x-r*cos,pose.z+r*sin);
                 // Nose follows the bank on entry/exit, then returns to near
                 // level in the deep channel. The same pitch expands framing.
                 const blend=clamp(1-Math.max(0,pose.waterDepth-2.2)/4.0);
@@ -1206,7 +1206,7 @@ const CreatureRigs=(()=>{
                 mesh.skeleton.update();const pt=v(0,0,0);let clearance=Infinity;
                 for(let i=0;i<geo.attributes.position.count;i+=13){
                     mesh.getVertexPosition(i,pt).applyMatrix4(mesh.matrixWorld);
-                    clearance=Math.min(clearance,pt.y-pose.groundHeight(6,pt.x,pt.z));
+                    clearance=Math.min(clearance,pt.y-pose.groundHeight(pose.terrainZone??6,pt.x,pt.z));
                 }
                 coastalLift=Math.max(0,.025-clearance);
                 if(coastalLift){root.position.y+=coastalLift;root.updateMatrixWorld(true);}

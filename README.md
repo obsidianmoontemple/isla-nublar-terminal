@@ -1,6 +1,15 @@
-# Prehistoric Park Control — v10.10.0 Living Ecosystems
+# Prehistoric Park Control — v10.11.0 The Amphibious Frontier
 
 Static browser park-management simulation. Open `index.html` through a static HTTP server or GitHub Pages; no build step or backend is required.
+
+## v10.11.0 — The Amphibious Frontier (draft)
+
+- New dedicated south wetland deed and amphibious designs for east/west fixed reserves or player-drawn custom polygons. Acquire the gallery parcels, pay construction, attach a public path, then assign Spinosaurus, Baryonyx, Suchomimus or registered hybrids with one of those base genomes. Fixed 104/132/160 m builds excavate 6/8/10 m basins; custom size determines depth. Other carnivores cannot be assigned to the dedicated shore design.
+- The shared analytic bank/depth model drives both the collision-checked ground ecology and the real tessellated PBR basin. The actual floor and ocean are cut below the lake, rather than painting a shallow green circle atop flat terrain. Residents transition continuously through planted walking, wading and folded-leg swimming; the camera tracks their true in-reserve motion, with depth telemetry, wake rings, reeds and decorative instanced fish.
+- Autonomous shore fishing uses real bank waypoints and a completed feeding performance with a 45-second cooldown. Successful fishing reduces hunger by 18 and stress by 2; a wildlife activity notice reports the catch. Bank rest, managed feeding, hydration, family lines, breeding and containment staging remain supported. Fish shoals are environmental visualizations, not separate collectible AI specimens.
+- The demo adds a connected South wetland with an adult Spinosaurus, preserving the prior nine residents. **Explore wetland** opens tracking; **Manage breeding** still opens Jade Basin. Paid wetland upkeep helps balance renewable feeding. The existing marine and aerial reserves remain independent.
+- Schema 13 migrates v12 and earlier saves into a separate slot, preserving active natural incubation and old backups. No new bespoke underwater camera or individual prey AI yet; shore recovery uses the existing staged security terrain while an incident pauses the actual habitat.
+- Build: `node tools/build-offline.cjs /path/to/Amphibious-Frontier-v10.11.0.html` (optional `--demo`). Run `node tests/amphibious-frontier.cjs` and the existing test suites.
 
 ## v10.10.0 — Living Ecosystems (draft)
 

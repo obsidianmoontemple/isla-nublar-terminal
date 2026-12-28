@@ -266,20 +266,22 @@ const EnclosureNavigation=(()=>{
  return {make,segmentDistance};
 })();
 const CanopyReserves=(()=>{
- const sites=Object.freeze({east:{name:'East reserve',plots:[CanopyPlan.cell(158,38),CanopyPlan.cell(158,42)],x:CanopyPlan.SIZE-2,sign:1},west:{name:'West reserve',plots:[4,8],x:2,sign:-1},north:{name:'North aviary',plots:[CanopyPlan.cell(78,2),CanopyPlan.cell(82,2)],x:80,sign:-1}});
- const sizes=[104,132,160],prices=[8800,13200,18500],zones=[0,1,2,5,6];
+ const sites=Object.freeze({east:{name:'East reserve',plots:[CanopyPlan.cell(158,38),CanopyPlan.cell(158,42)],x:CanopyPlan.SIZE-2,sign:1},west:{name:'West reserve',plots:[4,8],x:2,sign:-1},north:{name:'North aviary',plots:[CanopyPlan.cell(78,2),CanopyPlan.cell(82,2)],x:80,sign:-1},south:{name:'South wetland',plots:[CanopyPlan.cell(138,158),CanopyPlan.cell(142,158)],x:140,sign:1}});
+ const sizes=[104,132,160],prices=[8800,13200,18500],zones=[0,1,2,4,5,6];
  const box=(site)=>CanopyWorks.square(sites[site].x,40,4); // expanded to 12m below
  const P=ReservePolygons,layouts=new WeakMap();
  function layout(r){let l=layouts.get(r);if(!l){l={core:P.core(r.points),box:P.box(r.points),gallery:P.gallery(r.points,r.edge)};layouts.set(r,l);}return l;}
  function navigation(r){if(!r?.points)return null;const l=layout(r);if(!l.navigation){const c=l.core,scale=(c.radius-4)/Ecology.radius(r.zone);l.navigation=EnclosureNavigation.make(r.points.map(p=>({x:(p.x-c.x)/scale,z:(p.z-c.z)/scale})));}return l.navigation;}
  function find(s,zone,pad){return s?.canopy?.reserves?.find(r=>r.zone===zone&&r.pad===pad)||null;}
- function gallery(site){if(typeof site==='object'){if(site.points)return layout(site).gallery;site=site.site;}return site==='north'?{...CanopyWorks.square(80,2,4),w:6}:{...box(site),d:6};}
+ function gallery(site){if(typeof site==='object'){if(site.points)return layout(site).gallery;site=site.site;}return site==='north'?{...CanopyWorks.square(80,2,4),w:6}:site==='south'?{...CanopyWorks.square(140,158,4),w:6}:{...box(site),d:6};}
  function marine(r){return r&&!r.points&&r.zone===6?{half:r.size/2,depth:[24,32,40][sizes.indexOf(r.size)],sign:sites[r.site].sign}:null;}
  function aviary(r){return r&&!r.points&&r.site==='north'&&r.zone===5?{half:r.size/2,height:[30,40,50][sizes.indexOf(r.size)]}:null;}
+ function shore(r){if(!r||r.zone!==4)return null;const b=bounds(r),scale=((b.coreRadius??b.half)-4)/Ecology.radius(4),depth=r.points?Math.max(6,Math.min(10,6+Math.floor((scale-1)*3)*2)):[6,8,10][sizes.indexOf(r.size)];return WetlandHabitat.shape(Ecology.radius(4),depth);}
+ function shoreSpecies(s){return [15,17,34].includes(s?.hybrid?s.baseId:s?.id);}
  function flightSpecies(s){return ['pterosaur','small_flyer','insect_flyer'].includes(s?.type);}
- function realCamera(r){return !!(r?.points||marine(r)||aviary(r));}
- function label(r){return r.points?r.name:marine(r)?(r.site==='east'?'East':'West')+' marine lagoon':sites[r.site].name;}
- function routeId(r){return r.site==='east'?-1:r.site==='west'?-2:r.site==='north'?-9:-2-Number(r.site.split('-')[1]);}
+ function realCamera(r){return !!(r?.points||marine(r)||aviary(r)||shore(r));}
+ function label(r){return r.points?r.name:marine(r)?(r.site==='east'?'East':'West')+' marine lagoon':shore(r)&&r.site!=='south'?sites[r.site].name.replace('reserve','wetland'):sites[r.site].name;}
+ function routeId(r){return r.site==='east'?-1:r.site==='west'?-2:r.site==='north'?-9:r.site==='south'?-10:-2-Number(r.site.split('-')[1]);}
  function outline(r){if(r.points)return r.points;const b=bounds(r);return P.corners(CanopyWorks.square(b.x,b.z,b.half*2));}
  function contains(r,x,z,margin=0){return P.inside(outline(r),{x,z})&&(!margin||P.distance(outline(r),{x,z})>=margin);}
  function customBlocks(s,b){return s.canopy.reserves.some(r=>r.points&&P.touches(r.points,P.corners(b),.5));}
@@ -300,7 +302,7 @@ const CanopyReserves=(()=>{
    const core=P.core(points);if(core.radius<Ecology.radius(zone)+4)return no('Needs a wider uninterrupted habitat: at least '+Math.ceil(2*(Ecology.radius(zone)+4))+' m across');
    const choices=edge===-1?points.map((_,i)=>i):[edge];
    for(const i of choices){const g=P.gallery(points,i);if(!g)continue;const poly=P.corners(g);if(!owned(poly)||P.touches(points,poly,1)||conflict(poly)||!clearGallery(s,g))continue;
-     const area=Math.abs(P.area(points)),perimeter=P.edges(points).reduce((n,[a,b])=>n+Math.hypot(a.x-b.x,a.z-b.z),0);return {ok:true,reason:'Ready to construct',cost:Math.ceil(area*.45+perimeter*16+1200)+(zone===1?2200:0),area,perimeter,core,gallery:g,edge:i};}
+     const area=Math.abs(P.area(points)),perimeter=P.edges(points).reduce((n,[a,b])=>n+Math.hypot(a.x-b.x,a.z-b.z),0);return {ok:true,reason:'Ready to construct',cost:Math.ceil(area*.45+perimeter*16+1200)+(zone===1?2200:zone===4?5200:0),area,perimeter,core,gallery:g,edge:i};}
    return no('Choose a fence side with room for an owned, clear viewing gallery');
  }
  function addCustom(s,zone,points,edge,pad,name='',site=null){const v=checkCustom(s,zone,points,edge);if(!v.ok||!validPad(pad)||s.canopy.reserves.some(r=>r.zone===zone&&r.pad===pad))return false;
@@ -309,17 +311,18 @@ const CanopyReserves=(()=>{
  }
  const oldGallery=()=>({...CanopyWorks.square(78,40,4),d:6});
  function galleries(r){return r.legacyGallery?[gallery(r),oldGallery()]:[gallery(r)];}
- function bounds(r){if(r.points){const c=layout(r).core;return {x:c.x,z:c.z,half:Math.max(...r.points.map(p=>Math.max(Math.abs(p.x-c.x),Math.abs(p.z-c.z)))),coreRadius:c.radius};}if(r.site==='north')return {x:80,z:-2-r.size/2,half:r.size/2};const site=sites[r.site],x=site.x+site.sign*(4+r.size/2);return {x,z:40,half:r.size/2};}
+ function bounds(r){if(r.points){const c=layout(r).core;return {x:c.x,z:c.z,half:Math.max(...r.points.map(p=>Math.max(Math.abs(p.x-c.x),Math.abs(p.z-c.z)))),coreRadius:c.radius};}if(r.site==='north')return {x:80,z:-2-r.size/2,half:r.size/2};if(r.site==='south')return {x:140,z:162+r.size/2,half:r.size/2};const site=sites[r.site],x=site.x+site.sign*(4+r.size/2);return {x,z:40,half:r.size/2};}
  const clearGallery=(s,g)=>!s.canopy.items.some(p=>CanopyPlan.axesOverlap(g,CanopyPlan.shape(p.key,p.x,p.z,p.r)))&&!Object.entries(s.canopy.terrain).some(([i,k])=>['water','hill'].includes(k)&&CanopyPlan.axesOverlap(g,CanopyWorks.square(CanopyWorks.center(+i).x,CanopyWorks.center(+i).z,4)));
  // An existing east deed moves to the new external boundary. Migrate its
  // already-paid access corridor and keep its old deck as connecting pavement.
  function connectEast(s){for(const z of [30,50])for(const x of [90,110,130,150]){const i=CanopyPlan.cell(x,z);if(s.districts[0][i]===null)s.districts[0][i]='';}
    for(const points of [[{x:78,z:40},{x:98,z:40},{x:118,z:40}],[{x:118,z:40},{x:138,z:40},{x:158,z:40}]])if(!CanopyWorks.addPath(s,points))throw Error('Invalid legacy reserve access corridor.');
  }
- const cost=(zone,size)=>prices[sizes.indexOf(size)]+(zone===1?2200:zone===6?9000+size*20:zone===5?11000+size*25:0);
+ const cost=(zone,size)=>prices[sizes.indexOf(size)]+(zone===1?2200:zone===6?9000+size*20:zone===5?11000+size*25:zone===4?5200+size*16:0);
  function check(s,site,zone,size){
    if(!Object.hasOwn(sites,site)||!zones.includes(zone)||!sizes.includes(size))return {ok:false,reason:'Select a valid reserve design'};
    if((zone===5)!==(site==='north'))return {ok:false,reason:'The north site is reserved for flight habitats; choose east or west for other habitats'};
+   if(site==='south'&&zone!==4)return {ok:false,reason:'The south site is dedicated to amphibious wetlands'};
    if(s.canopy.reserves.some(r=>r.site===site))return {ok:false,reason:'Site already developed'};
    const d=sites[site],g=gallery(site);
    if(d.plots.some(i=>s.districts[0][i]===null))return {ok:false,reason:'Acquire parcels '+d.plots.map(CanopyPlan.label).join(' and ')+' first'};
@@ -332,7 +335,7 @@ const CanopyReserves=(()=>{
  function blocks(s,b){return customBlocks(s,b)||s.canopy.reserves.some(r=>galleries(r).some(g=>CanopyPlan.axesOverlap(g,b)));}
  function restore(s,raw,legacyLayout=false){
    if(raw==null)return;const fail=()=>{throw Error('Invalid wildlife reserve archive.');};
-   if(!Array.isArray(raw)||raw.length>9)fail();
+   if(!Array.isArray(raw)||raw.length>10)fail();
    for(const r of raw){
      if(r?.enrichment!==undefined&&(!Number.isInteger(r.enrichment)||r.enrichment<0||r.enrichment>2))fail();
      if(r&&/^custom-[1-6]$/.test(r.site)){if(!Array.isArray(r.points)||!Number.isInteger(r.edge)||r.edge<0||r.edge>=r.points.length||typeof r.name!=='string'||r.name.length>32||!addCustom(s,r.zone,r.points,r.edge,r.pad,r.name,r.site))fail();if(r.enrichment)s.canopy.reserves.at(-1).enrichment=r.enrichment;continue;}
@@ -344,8 +347,8 @@ const CanopyReserves=(()=>{
    }
  }
  function residents(s,r){return typeof parkDevelopment!=='undefined'&&s===parkDevelopment?animals.filter(a=>a.zone===sectorList[r.zone]&&a.paddock===r.pad):[];}
- function occupied(s,r){if(r.points&&incident(r))return [];return residents(s,r).filter(a=>!isEscaped(a));}
+ function occupied(s,r){if((r.points||shore(r))&&incident(r))return [];return residents(s,r).filter(a=>!isEscaped(a));}
  function incident(r){const a=typeof containmentState==='undefined'?null:containmentState?.incident;return a?.zone===r.zone&&[a.home,a.dest].includes(r.pad);}
  function worldPoint(r,p){const b=bounds(r),scale=marine(r)||aviary(r)?1:((b.coreRadius??b.half)-4)/Ecology.radius(r.zone);return {x:b.x+p.x*scale,z:b.z+p.z*scale,scale,...(marine(r)||aviary(r)?{y:p.y}: {})};}
- return {aviary,flightSpecies,marine,realCamera,navigation,find,checkCustom,addCustom,label,routeId,outline,contains,customBlocks,blocksVisitorPoint,sites,sizes,zones,gallery,galleries,bounds,cost,check,add,expand,blocks,restore,connectEast,residents,occupied,incident,worldPoint};
+ return {shore,shoreSpecies,aviary,flightSpecies,marine,realCamera,navigation,find,checkCustom,addCustom,label,routeId,outline,contains,customBlocks,blocksVisitorPoint,sites,sizes,zones,gallery,galleries,bounds,cost,check,add,expand,blocks,restore,connectEast,residents,occupied,incident,worldPoint};
 })();

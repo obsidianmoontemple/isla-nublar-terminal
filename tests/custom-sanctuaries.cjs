@@ -30,7 +30,7 @@ test('editor charges once, creates real paddock, prevents public improvements an
  const bad=JSON.parse(JSON.stringify(g.run('snapshotGame()')));bad.parkDevelopment.canopy.reserves[0].points[0].x=900;assert.throws(()=>g.run('validateGame('+JSON.stringify(bad)+')'),/Invalid wildlife reserve/);
 });
 test('demo gallery is connected and routes stay outside every wildlife polygon; all ecology poses fit',()=>{
- const f=fixture(new Map(),{DEMO_RESEARCH_SCENARIO:true}),r=f.run;assert.equal(r('parkDevelopment.canopy.reserves.length'),4);
+ const f=fixture(new Map(),{DEMO_RESEARCH_SCENARIO:true}),r=f.run;assert.equal(r('parkDevelopment.canopy.reserves.length'),5);
  assert.ok(r('CanopyGuests.analyse(parkDevelopment).reserveAccess.has("custom-1")'));
  assert.ok(r('CanopyGuests.analyse(parkDevelopment).routes.every(v=>v.route.every(p=>!CanopyReserves.blocksVisitorPoint(parkDevelopment,p.x,p.z,.25)))'));
  assert.ok(r('(()=>{const a=parkDevelopment.canopy.reserves[1];for(let i=0;i<360;i++){const t=i*Math.PI/180,p=CanopyReserves.worldPoint(a,{x:Math.cos(t)*Ecology.radius(a.zone),z:Math.sin(t)*Ecology.radius(a.zone)});if(p.scale<1||!CanopyReserves.contains(a,p.x,p.z,3.99))return false;}return true;})()'));
@@ -45,6 +45,6 @@ test('real Three.js custom floor, ten fence sides, animated skeletal resident an
 });
 test('v7 saves migrate without adding demo features or discarding old storage',()=>{
  const f=fixture(),raw=JSON.parse(JSON.stringify(f.run('snapshotGame()')));raw.version=7;
- const g=fixture(new Map([['isla-terminal-v105-save',JSON.stringify(raw)]]));assert.equal(g.run('snapshotGame().version'),12);assert.equal(g.run('animals.length'),1);assert.ok(g.storage.has('isla-terminal-v105-save'));assert.ok(g.storage.has('isla-terminal-v1010-save'));
+ const g=fixture(new Map([['isla-terminal-v105-save',JSON.stringify(raw)]]));assert.equal(g.run('snapshotGame().version'),13);assert.equal(g.run('animals.length'),1);assert.ok(g.storage.has('isla-terminal-v105-save'));assert.ok(g.storage.has('isla-terminal-v1011-save'));
 });
 console.log('5 Custom Sanctuaries groups passed.');

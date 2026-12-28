@@ -1,5 +1,25 @@
 // Deterministic autonomous visual behavior. Uses the park clock and needs,
 // never mutates the simulation, awards resources, or consumes another animal.
+// Shared analytic terrain: the renderer and ecology sample the same sloping
+// bank and deep basin. Logical X/Z scale with the reserve, depth is in metres.
+const WetlandHabitat=(()=>{
+    const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),smooth=t=>t*t*(3-2*t);
+    const edge=a=>1+.055*Math.sin(3*a+.8)+.035*Math.cos(5*a-1);
+    function shape(radius,depth){return {radius,depth,level:-.14,x:radius*.115,z:-radius*.075,rx:radius*.535,rz:radius*.45};}
+    function radial(h,x,z){const X=(x-h.x)/h.rx,Z=(z-h.z)/h.rz,a=Math.atan2(Z,X);return Math.hypot(X,Z)/edge(a);}
+    function point(h,q,a){const k=q*edge(a);return {x:h.x+Math.cos(a)*h.rx*k,z:h.z+Math.sin(a)*h.rz*k};}
+    function bed(h,x,z){const q=radial(h,x,z);return -h.depth*smooth(clamp((1-q)/.61));}
+    function waterRadius(h){let lo=0,hi=1;for(let i=0;i<24;i++){const m=(lo+hi)/2;if(-h.depth*smooth(clamp((1-m)/.61))<h.level)lo=m;else hi=m;}return (lo+hi)/2;}
+    const waterDepth=(h,x,z)=>Math.max(0,h.level-bed(h,x,z));
+    function transition(h,x,z,size){const floor=bed(h,x,z),depth=waterDepth(h,x,z),blend=smooth(clamp((depth-.20*size)/(2.25*size)));
+        return {bed:floor,waterDepth:depth,waterline:h.level,swimBlend:blend,y:floor+.08+(h.level-.35*size-floor-.08)*blend,
+            action:blend>.82?'swim':depth>.08?'wade':'walk'};}
+    function sites(h){const R=h.radius;return {water:point(h,1.07,Math.PI*.78),food:point(h,1.20,Math.PI*.62),fish:point(h,1.03,Math.PI*.62),ration:{x:-R*.58,z:R*.26},shelter:{x:-R*.56,z:-R*.44}};}
+    function goals(h,id,tick){const R=h.radius,i=Math.floor((tick+id*19)/64)%4;
+        return [{x:-R*.56,z:R*.38},point(h,.29,-Math.PI*.58),point(h,.73,Math.PI*.14),{x:R*.15,z:R*.74}][i];}
+    function obstacles(h){const R=h.radius;return [{id:'wetland-tree',kind:'tree',x:-R*.65,z:-R*.14,radius:3.1},{id:'wetland-rock',kind:'rock',x:R*.46,z:R*.53,radius:2.15}];}
+    return {shape,radial,point,bed,waterRadius,waterDepth,transition,sites,goals,obstacles};
+})();
 const CreatureBehavior=(()=>{
     const tau=Math.PI*2;
     const smooth=x=>x*x*(3-2*x);
@@ -122,7 +142,7 @@ const Ecology=(()=>{
         wildlife:defaults,
         survival:Object.freeze({...defaults,injuries:true,waterStress:true})
     });
-    const keys=Object.keys(defaults),states=['hide','breach','guided','secure','roam','herd','water','drink','food','graze','ration','feed','shelter','rest','stalk','pursuit','flee','display','recover','courtship'];
+    const keys=Object.keys(defaults),states=['hide','breach','guided','secure','roam','herd','water','drink','food','graze','ration','feed','shelter','rest','stalk','pursuit','flee','display','recover','courtship','fishseek','fish'];
     function settings(value){
         if(value==null)return {...defaults};
         if(typeof value!=='object'||Array.isArray(value)||keys.some(k=>typeof value[k]!=='boolean'))throw Error('Invalid ecology settings.');
@@ -158,6 +178,8 @@ const Ecology=(()=>{
         const cover=zone===4?[[-.26,.29],[.28,-.26],[.08,-.34],[-.07,.34]].map(([x,z],i)=>({id:'field-cover-'+i,kind:i%2?'rock':'tree',x:e*x*flip,z:e*z*flip,radius:i%2?2.5:3.5,size:i%2?1.9:3.1})):[];
         return [...original,...cover];
     }
+    const solidsFor=r=>r.shore?WetlandHabitat.obstacles(r.shore):obstacles(r.zone,r.paddock);
+    const sitesFor=r=>r.shore?WetlandHabitat.sites(r.shore):sites(r.zone);
     // Minimum distance between two centers moving along simultaneous linear
     // segments: exact analytic closest approach, not an endpoint or sampled
     // test. Rendering shares the same linear alpha, so every inter-tick frame
@@ -206,7 +228,7 @@ const Ecology=(()=>{
         for(const r of records.filter(groundAnimal)){const key=location(r);if(!groups.has(key))groups.set(key,[]);groups.get(key).push(r);}
         for(const group of groups.values()){
             // Place large individuals first; stable ID order breaks ties.
-            const ordered=[...group].sort((a,b)=>footprint(b)-footprint(a)||a.id-b.id),solids=obstacles(group[0].zone,group[0].paddock),placed=[];
+            const ordered=[...group].sort((a,b)=>footprint(b)-footprint(a)||a.id-b.id),solids=solidsFor(group[0]),placed=[];
             let repaired=false;
             for(const r of ordered){
                 const s=engine.items.get(r.id),safe=findVacancy(r,s,placed,solids);
@@ -262,6 +284,7 @@ const Ecology=(()=>{
         return d>r?{x:p.x*r/d,z:p.z*r/d}:{x:p.x,z:p.z};
     }
     function roamGoal(r,tick){
+        if(r.shore)return limitCenter(r,WetlandHabitat.goals(r.shore,r.id,tick));
         if(r.navigation)return r.navigation.goal(hash(r.id+'|territory|'+Math.floor(tick/90)),footprint(r)+gap,obstacles(r.zone,r.paddock));
         const n=hash(r.id+'|'+Math.floor(tick/32)),a=n%6283/1000,d=radius(r.zone)*(.30+(n>>>12)%45/100);
         return {x:Math.cos(a)*d,z:Math.sin(a)*d};
@@ -420,8 +443,15 @@ const Ecology=(()=>{
     }
     function requestRation(engine,id){const s=engine?.items.get(id);if(s)s.ration=true;}
     function siteGoal(r,kind,group=[],old=new Map()){
-        const p=sites(r.zone)[kind],a=hash(r.id)%6283/1000,spread=Math.max(kind==='shelter'?5.0:4.5,footprint(r)+2.5);
-        const solids=obstacles(r.zone,r.paddock);
+        const p=sitesFor(r)[kind],a=hash(r.id)%6283/1000,spread=r.shore?Math.max(1,footprint(r)*.65):Math.max(kind==='shelter'?5.0:4.5,footprint(r)+2.5);
+        const solids=solidsFor(r);
+        if(r.shore&&['water','fish'].includes(kind)){
+            // Choose several shore stations on the dry rim; never position a
+            // drink/fishing performance in deep water, even with a full group.
+            const phase=kind==='fish'?.62:.78,peers=group.filter(q=>q.id!==r.id).map(q=>({start:old.get(q.id),end:old.get(q.id),radius:footprint(q)}));
+            for(let i=0;i<18;i++){const off=i===0?0:(i%2?1:-1)*Math.ceil(i/2)*.14;const g=limitCenter(r,WetlandHabitat.point(r.shore,1.035,phase*Math.PI+off));
+                if(WetlandHabitat.waterDepth(r.shore,g.x,g.z)<.08&&clearPath(r,g,g,peers,solids))return g;}
+        }
         const peers=group.filter(q=>q.id!==r.id).map(q=>({start:old.get(q.id),end:old.get(q.id),radius:footprint(q)}));
         let fallback=null;
         // Try separated serving bays around a site instead of repeatedly
@@ -429,13 +459,13 @@ const Ecology=(()=>{
         // placed locally at the settled muzzle, so each bay remains usable.
         for(let i=0;i<20;i++){
             const b=a+i*tau/20,g=limitCenter(r,{x:p.x+Math.cos(b)*spread,z:p.z+Math.sin(b)*spread});
-            if(clearPath(r,g,g,[],solids)){fallback??=g;if(clearPath(r,g,g,peers,solids))return g;}
+            if((!r.shore||WetlandHabitat.waterDepth(r.shore,g.x,g.z)<.08)&&clearPath(r,g,g,[],solids)){fallback??=g;if(clearPath(r,g,g,peers,solids))return g;}
         }
         return fallback||findVacancy(r,p,[],solids)||limitCenter(r,p);
     }
-    const holding=new Set(['hide','secure','drink','graze','feed','rest','display','recover']);
-    const modeAction={hide:'rest',breach:'run',guided:'walk',secure:'rest',roam:'walk',courtship:'walk',herd:'walk',water:'walk',drink:'drink',food:'walk',graze:'graze',ration:'walk',feed:'feed',shelter:'walk',rest:'rest',stalk:'stalk',pursuit:'run',flee:'run',display:'display',recover:'alert'};
-    const activity={hide:'TIRED · SHELTERING',breach:'CONTAINMENT BREACH · MOVING TO GATE',guided:'RECOVERY ESCORT · RETURNING HOME',secure:'SECURED · RECOVERY HOLD',roam:'ROAMING',courtship:'COURTSHIP · APPROACHING PARTNER',herd:'FOLLOWING HERD',water:'SEEKING WATER',drink:'DRINKING AT WATER SITE',food:'SEEKING FORAGE',graze:'BROWSING / CHEWING',ration:'APPROACHING FEED STATION',feed:'FEEDING ON RATION',shelter:'SEEKING REST CLEARING',rest:'RESTING · BODY LOWERED',stalk:'STALKING PREY',pursuit:'PURSUING PREY',flee:'FLEEING PREDATOR',display:'TERRITORIAL / THREAT DISPLAY',recover:'WATCHFUL / RECOVERING'};
+    const holding=new Set(['hide','secure','drink','graze','feed','rest','display','recover','fish']);
+    const modeAction={hide:'rest',breach:'run',guided:'walk',secure:'rest',roam:'walk',courtship:'walk',fishseek:'walk',fish:'feed',herd:'walk',water:'walk',drink:'drink',food:'walk',graze:'graze',ration:'walk',feed:'feed',shelter:'walk',rest:'rest',stalk:'stalk',pursuit:'run',flee:'run',display:'display',recover:'alert'};
+    const activity={hide:'TIRED · SHELTERING',breach:'CONTAINMENT BREACH · MOVING TO GATE',guided:'RECOVERY ESCORT · RETURNING HOME',secure:'SECURED · RECOVERY HOLD',roam:'ROAMING',courtship:'COURTSHIP · APPROACHING PARTNER',fishseek:'SEEKING FISH · SHORELINE',fish:'FISHING · BANK STRIKE',herd:'FOLLOWING HERD',water:'SEEKING WATER',drink:'DRINKING AT WATER SITE',food:'SEEKING FORAGE',graze:'BROWSING / CHEWING',ration:'APPROACHING FEED STATION',feed:'FEEDING ON RATION',shelter:'SEEKING REST CLEARING',rest:'RESTING · BODY LOWERED',stalk:'STALKING PREY',pursuit:'PURSUING PREY',flee:'FLEEING PREDATOR',display:'TERRITORIAL / THREAT DISPLAY',recover:'WATCHFUL / RECOVERING'};
     function step(engine,records,tick,prefs=defaults,extraSolids=new Map()){
         // A duplicate tick must never apply a meal or an injury twice.
         if(tick<=engine.time)return {events:[],effects:[]};
@@ -457,7 +487,7 @@ const Ecology=(()=>{
             }
         }
         for(const group of groups.values())for(const r of group){
-            const s=old.get(r.id),site=sites(r.zone);
+            const s=old.get(r.id),site=sitesFor(r);
             let mode='roam',target=roamGoal(r,tick),targetId=0,related=0,until=0;
             const pick=(m,g,targetID=0,rel=0,hold=0)=>{mode=m;target=g;targetId=targetID;related=rel;until=hold;};
             if(r.control){
@@ -475,7 +505,7 @@ const Ecology=(()=>{
                 // pinning the animal against a mathematical boundary.
                 if(dist(escape,s)<2&&r.navigation)escape=roamGoal(r,tick+90);else if(dist(escape,s)<2){const a=Math.atan2(s.z,s.x)+(r.id%2?1:-1)*.52;escape=within(r.zone,{x:Math.cos(a)*(radius(r.zone)-2),z:Math.sin(a)*(radius(r.zone)-2)});}
                 pick('flee',limitCenter(r,escape),threat.r.id,threat.r.id);
-            }else if(holding.has(s.mode)&&s.until>tick&&!(s.mode==='display'&&!prefs.pursuit&&!prefs.territoryStress)&&!(s.mode==='drink'&&!prefs.hydration)&&!(s.mode==='graze'&&!prefs.forage)){
+            }else if(holding.has(s.mode)&&s.until>tick&&!(s.mode==='display'&&!prefs.pursuit&&!prefs.territoryStress)&&!(s.mode==='drink'&&!prefs.hydration)&&!(['graze','fish'].includes(s.mode)&&!prefs.forage)){
                 pick(s.mode,s,s.targetId,s.related,s.until);
             }else if(s.ration){
                 const goal=siteGoal(r,'ration',group,old);
@@ -489,6 +519,8 @@ const Ecology=(()=>{
                 if(timedOut){pick('recover',s,p.id,p.id,tick+5);}
                 else if(d<=contact){pick('display',s,p.id,p.id,tick+4);}
                 else {const k=Math.max(0,(d-contact*.82)/d);pick(d<Math.max(14,contact+5)?'pursuit':'stalk',{x:s.x+(q.x-s.x)*k,z:s.z+(q.z-s.z)*k},p.id,p.id);}
+            }else if(r.shore&&prefs.forage&&r.hunger>=55&&s.cooldown<=tick){
+                const goal=siteGoal(r,'fish',group,old),bank=dist(s,goal)<1.2&&WetlandHabitat.radial(r.shore,s.x,s.z)>=.98&&WetlandHabitat.radial(r.shore,s.x,s.z)<1.14&&WetlandHabitat.waterDepth(r.shore,s.x,s.z)<.08;pick(bank?'fish':'fishseek',goal,0,0,bank?tick+8:0);
             }else if(prefs.forage&&r.diet!=='Carnivore'&&r.hunger>=55&&s.cooldown<=tick){
                 const goal=siteGoal(r,'food',group,old);
                 pick(dist(s,goal)<1.2?'graze':'food',goal,0,0,dist(s,goal)<1.2?tick+9:0);
@@ -514,7 +546,7 @@ const Ecology=(()=>{
         // must clear all not-yet-moved animals at their old centers; later
         // motions must clear the actual accepted trajectories as well.
         const accepted=new Map(),solidByGroup=new Map();
-        for(const [key,group] of groups)solidByGroup.set(key,[...obstacles(group[0].zone,group[0].paddock),...(extraSolids.get(key)||[])]);
+        for(const [key,group] of groups)solidByGroup.set(key,[...solidsFor(group[0]),...(extraSolids.get(key)||[])]);
         for(const r of [...byId.values()].sort((a,b)=>a.id-b.id)){
             const prev=old.get(r.id),s=engine.items.get(r.id),d=decisions.get(r.id);
             s.px=prev.x;s.pz=prev.z;s.pyaw=prev.yaw;s.pstride=prev.stride;s.prest=prev.rest;s.pmoving=prev.moving;s.prun=prev.run;
@@ -527,8 +559,8 @@ const Ecology=(()=>{
             if(holding.has(d.mode)){
                 s.rest=smooth((tick-s.since+1)/2)*smooth((s.until-tick)/2);
                 if(d.targetId&&old.has(d.targetId)){const q=old.get(d.targetId);s.yaw=Math.atan2(-(q.z-s.z),q.x-s.x);}
-                else if(['drink','graze','feed'].includes(d.mode)){
-                    const kind=d.mode==='drink'?'water':d.mode==='graze'?'food':'ration',p=sites(r.zone)[kind];
+                else if(['drink','graze','feed','fish'].includes(d.mode)){
+                    const kind=d.mode==='drink'?'water':d.mode==='graze'?'food':'ration',p=r.shore&&['drink','fish'].includes(d.mode)?r.shore:sitesFor(r)[kind];
                     s.yaw=Math.atan2(-(p.z-s.z),p.x-s.x);
                 }
                 // Effects are awarded at the END of the visible stationary
@@ -536,11 +568,12 @@ const Ecology=(()=>{
                 if(tick===s.until-1){
                     if(d.mode==='drink'){s.thirst=8;effects.push({id:r.id,kind:'drink',stress:-3});}
                     if(d.mode==='graze'){s.cooldown=tick+25;effects.push({id:r.id,kind:'forage',hunger:-14});}
+                    if(d.mode==='fish'){s.cooldown=tick+45;effects.push({id:r.id,kind:'fish',hunger:-18,stress:-2});}
                     if(d.mode==='feed'){s.ration=false;effects.push({id:r.id,kind:'ration'});}
                     if(d.mode==='rest')s.energy=94;
                 }
                 if(changed){
-                    if(d.mode==='drink'||d.mode==='graze'||d.mode==='feed'||d.mode==='rest')events.push({kind:d.mode,id:r.id,target:0});
+                    if(d.mode==='drink'||d.mode==='graze'||d.mode==='feed'||d.mode==='rest'||d.mode==='fish')events.push({kind:d.mode,id:r.id,target:0});
                     if(d.mode==='display'&&d.related){
                         const target=byId.get(d.related),wasHunt=hunters.get(r.id)===d.related;
                         s.cooldown=tick+40;s.event=wasHunt?'CONTACT / PREY RETREATS':'TERRITORIAL DISPLAY';s.eventUntil=tick+6;
@@ -560,7 +593,8 @@ const Ecology=(()=>{
             }else{
                 const intended=limitCenter(r,d.target),solids=solidByGroup.get(s.key),target=clearPath(r,intended,intended,[],solids)?intended:findVacancy(r,intended,[],solids)||intended,speed=d.mode==='breach'?2.65:d.mode==='guided'?1.65:d.mode==='pursuit'?2.65:d.mode==='flee'?2.3:d.mode==='stalk'?.92:d.mode==='herd'?1.75:1.45;
                 const near=groups.get(s.key).filter(q=>q.id!==r.id).map(q=>({start:old.get(q.id),end:accepted.get(q.id)||old.get(q.id),radius:footprint(q)}));
-                const next=safeMove(r,prev,target,speed,near,solids),actual=dist(prev,next);
+                const wet=r.shore?WetlandHabitat.transition(r.shore,prev.x,prev.z,body(r)).swimBlend:0;
+                const next=safeMove(r,prev,target,speed*(1-.22*wet),near,solids),actual=dist(prev,next);
                 if(actual>.001){
                     s.yaw=Math.atan2(-(next.z-prev.z),next.x-prev.x);s.x=next.x;s.z=next.z;
                     s.stride+=actual*(body(r)<.5?4.7:body(r)>1.3?1.65:2.5);
@@ -602,6 +636,11 @@ const Ecology=(()=>{
         if(r.aviary){const y=lerp(s.py,s.y),fold=y<=landingHeight(r)+.14?1:clamp((flightRadius(r)+1.3-y)/Math.max(.1,flightRadius(r)+1.3-landingHeight(r))),pitch=lerp(s.ppitch,s.pitch,blend)*(1-fold),landed=y<=landingHeight(r)+.14;
             return {x,y,z,yaw,pitch,heading:Math.cos(yaw),aviary:true,airborne:!landed,aquatic:false,wingFold:fold,glide:r.type!=='insect_flyer'&&s.waypoint%3!==1?1:0,moving,stride:lerp(s.pstride,s.stride),phase:hash(r.id)%6283/1000,action:landed&&s.mode==='feed'?'feed':landed?'rest':'fly',activity:s.mode==='courtship'?'COURTSHIP FLIGHT':landed?s.mode==='feed'?'FEEDING AT NEST':'RESTING AT NEST':s.mode==='shelter'?'RETURNING TO NEST':pitch>.1?'CLIMBING':pitch<-.1?'DESCENDING':s.waypoint%3!==1&&r.type!=='insect_flyer'?'SOARING':'FLYING',terrainZone:5,energy:Math.round(s.energy),collisionRadius:flightRadius(r)};}
         if(r.marine){const pitch=lerp(s.ppitch,s.pitch,blend);return {x,y:lerp(s.py,s.y),z,yaw,pitch,heading:Math.cos(yaw),airborne:false,aquatic:true,submerged:true,swimBlend:1,moving,stride:lerp(s.pstride,s.stride),phase:hash(r.id)%6283/1000,action:s.mode==='feed'?'feed':'swim',activity:s.mode==='courtship'?'COURTSHIP · SWIMMING TO PARTNER':s.mode==='feed'?'FEEDING · RATION':moving<.03?'HOLDING POSITION':pitch>.08?'ASCENDING':pitch<-.08?'DIVING':'CRUISING',terrainZone:6,energy:Math.round(s.energy),collisionRadius:marineRadius(r)};}
+        if(r.shore){
+            const p=WetlandHabitat.transition(r.shore,x,z,body(r)),inWater=p.waterDepth>.08,hold=holding.has(s.mode),act=inWater?p.action:hold?modeAction[s.mode]:moving<.03?'alert':'walk';
+            const label=s.mode==='courtship'?'COURTSHIP · '+(inWater?p.action.toUpperCase():'BANK'):s.mode==='fish'?'FISHING · BANK STRIKE':s.mode==='fishseek'?'SEEKING FISH · '+(inWater?p.action.toUpperCase():'SHORELINE'):inWater?(p.swimBlend>.82?'SWIMMING · TAIL PROPULSION':'WADING THE SHALLOWS'):activity[s.mode];
+            return {...p,x,z,yaw,heading:Math.cos(yaw),airborne:false,aquatic:p.swimBlend>.5,amphibious:true,moving,runBlend:inWater?0:run,restBlend:inWater?0:rest,stride:lerp(s.pstride,s.stride),phase:hash(r.id)%6283/1000,action:act,activity:label,terrainZone:r.zone,groundHeight:(_,X,Z)=>WetlandHabitat.bed(r.shore,X,Z),interaction:s.mode,relatedId:s.related,thirst:Math.round(s.thirst),energy:Math.round(s.energy),collisionRadius:footprint(r)};
+        }
         return {x,y:ground(r.zone,x,z)+.08,z,yaw,heading:Math.cos(yaw),airborne:false,aquatic:false,moving,runBlend:run,restBlend:rest,stride:lerp(s.pstride,s.stride),phase:hash(r.id)%6283/1000,
             action:moving<.03&&!holding.has(s.mode)?'alert':modeAction[s.mode],activity:s.mode==='courtship'&&moving<.03?'COURTSHIP · HOLDING NEAR PARTNER':moving<.03&&!holding.has(s.mode)?activity[s.mode]+' · WAITING FOR CLEAR PATH':activity[s.mode],postureBlend:s.mode==='stalk'?moving:0,terrainZone:r.zone,groundHeight:ground,interaction:s.mode,relatedId:s.related,thirst:Math.round(s.thirst),energy:Math.round(s.energy),site:['drink','graze','feed'].includes(s.mode)?s.mode:null,siteProgress:clamp(((source?.time??seconds)-s.since)/Math.max(1,s.until-s.since)),collisionRadius:footprint(r)};
     }
@@ -625,5 +664,5 @@ const Ecology=(()=>{
         }
         return sync(engine,records,tick);
     }
-    return {flightRadius,flightNests,flightClear,flightInside,landingHeight,marineRadius,marineSweep,marineClear,marineInside,defaults,presets,settings,groundAnimal,clearance,sites,radius,inBounds,findVacancy,footprint,adultRadii,obstacles,sweptDistance,clearPath,safeMove,centerLimit,create,sync,requestRation,step,pose,exportState,restore};
+    return {solidsFor,sitesFor,flightRadius,flightNests,flightClear,flightInside,landingHeight,marineRadius,marineSweep,marineClear,marineInside,defaults,presets,settings,groundAnimal,clearance,sites,radius,inBounds,findVacancy,footprint,adultRadii,obstacles,sweptDistance,clearPath,safeMove,centerLimit,create,sync,requestRation,step,pose,exportState,restore};
 })();

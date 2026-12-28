@@ -14,7 +14,7 @@ test('northern plot acquisition, construction payment, compatible species and ex
  r('saveGame()');const g=fixture(f.storage);assert.equal(g.run('CanopyReserves.aviary(parkDevelopment.canopy.reserves[0]).height'),40);
 });
 test('demo connects all habitats, simulator proves three-axis clearance over 3,000 ticks with five fliers, nest use and resting wings',()=>{
- const f=demo(),r=f.run;assert.equal(r('animals.length'),9);assert.ok(r('CanopyGuests.analyse(parkDevelopment).reserveAccess.has("north")'));
+ const f=demo(),r=f.run;assert.equal(r('animals.length'),10);assert.ok(r('CanopyGuests.analyse(parkDevelopment).reserveAccess.has("north")'));
  const v=r(`(()=>{const records=animals.slice(5,8).map(a=>ecologyRecord(a));for(const [i,id] of [13,1014].entries()){const a=speciesFor(id);records.push({...records[0],id:9+i,speciesId:id,baseId:id,type:a.type,size:RigCatalog.resolve(a).size});}const e=Ecology.create();Ecology.sync(e,records,0);let min=100,max=0,rests=0,folds=0,climbs=0,glides=0;
  for(let t=1;t<=3000;t++){Ecology.step(e,records,t);for(const q of records){const s=e.items.get(q.id),ns=records.filter(b=>b.id!==q.id).map(b=>{const n=e.items.get(b.id);return {start:{x:n.px,y:n.py,z:n.pz},end:n,radius:Ecology.flightRadius(b)}});if(!Ecology.flightClear(q,{x:s.px,y:s.py,z:s.pz},s,ns))throw Error('Unsafe flight segment '+t);
   const p=Ecology.pose(e,q,t+.5,()=>0);if(!Ecology.flightInside(q,p))throw Error('Interpolated pose outside enclosure');min=Math.min(min,p.y);max=Math.max(max,p.y);if(!p.airborne&&p.action==='rest'){rests++;if(p.wingFold>.99)folds++;}if(p.pitch>.1)climbs++;if(p.glide&&p.airborne)glides++;
@@ -28,8 +28,8 @@ test('feeding returns to actual nest, restores energy without extra food, saves 
  assert.equal(v.mode,'feed');assert.ok(v.n<150&&Math.abs(v.altitude-v.land)<.13);assert.equal(v.action,'feed');assert.equal(v.hunger,35);
  r('saveGame()');const g=fixture(f.storage);assert.equal(g.run('ecologyEngine.items.get(6).y'),v.altitude);
  const bad=JSON.parse(JSON.stringify(g.run('snapshotGame()')));bad.ecology.state.items.find(x=>x.id===6).y=99;assert.throws(()=>g.run('validateGame('+JSON.stringify(bad)+')'),/Invalid ecology position/);
- const old=JSON.parse(JSON.stringify(r('snapshotGame()')));old.version=10;old.parkDevelopment.canopy.reserves=old.parkDevelopment.canopy.reserves.filter(a=>a.site!=='north');old.parkDevelopment.canopy.paths=old.parkDevelopment.canopy.paths.filter(a=>a.id<7);old.animals=old.animals.filter(a=>a.id<=5);old.paddockCounts[5]=4;old.ecology.state.items=old.ecology.state.items.filter(a=>a.id<=5);
- const migrated=fixture(new Map([['isla-terminal-v108-save',JSON.stringify(old)]]));assert.equal(migrated.run('snapshotGame().version'),12);assert.equal(migrated.run('animals.length'),5);assert.ok(migrated.storage.has('isla-terminal-v108-save'));assert.equal(migrated.run('ecologyEngine.items.get(4).y'),old.ecology.state.items.find(a=>a.id===4).y);
+ const old=JSON.parse(JSON.stringify(r('snapshotGame()')));old.version=10;old.parkDevelopment.canopy.reserves=old.parkDevelopment.canopy.reserves.filter(a=>!['north','south'].includes(a.site));old.parkDevelopment.canopy.paths=old.parkDevelopment.canopy.paths.filter(a=>a.id<7);old.animals=old.animals.filter(a=>a.id<=5);old.paddockCounts[4]=4;old.paddockCounts[5]=4;old.ecology.state.items=old.ecology.state.items.filter(a=>a.id<=5);
+ const migrated=fixture(new Map([['isla-terminal-v108-save',JSON.stringify(old)]]));assert.equal(migrated.run('snapshotGame().version'),13);assert.equal(migrated.run('animals.length'),5);assert.ok(migrated.storage.has('isla-terminal-v108-save'));assert.equal(migrated.run('ecologyEngine.items.get(4).y'),old.ecology.state.items.find(a=>a.id===4).y);
  assert.ok(g.run('moveAnimal(animals[5],sectorList[5],paddocksBySector[sectorList[5]][0])'));assert.ok(!g.run('ecologyEngine.items.has(6)'));
 });
 test('all eight existing flyers have conservative real posed-mesh envelopes and folded ground clearance',()=>{

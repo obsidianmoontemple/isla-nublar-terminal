@@ -42,6 +42,11 @@ async function main(){
     assert.equal(f.run('businessState.visitorReport.venues.some(v=>v.key==="hotel")'),demo);
     assert.equal(f.ids.guestRevenue.textContent,f.run('Business.money(businessState.visitorReport.revenue)'));
     assert.equal(f.run('validateGame(snapshotGame()).business.visitorReport.revenue'),f.run('businessState.visitorReport.revenue'));
+    f.run("switchTab('miningScreen')");assert.equal(f.ids.fieldGrid.children.length,30);assert.equal(f.ids.quickSurveyPanel.hidden,true);
+    const permitCash=f.run('businessState.cash');assert.ok(f.run('launchExpedition()'));assert.equal(f.run('businessState.cash'),permitCash-350);assert.ok(f.run('fieldTile(7)'));f.run("setFieldTool('excavate');fieldTile(0);saveGame()");
+    assert.equal(f.run('expeditionState.active.steps[0]'),1);assert.equal(f.run('validateGame(snapshotGame()).expeditions.active.scans[0]'),7);
+    const resumed=fixture(f.storage,{URL,Blob,atob});assert.equal(resumed.run('expeditionState.active.steps[0]'),1);assert.equal(resumed.run('expeditionState.active.site'),'verdant');assert.equal(resumed.run('businessState.cash'),permitCash-350);
+    f.run('endExpedition()');
     assert.equal(f.frames.size,0);
     assert.ok([...f.storage.keys()].every(k=>k.startsWith(demo?'park-control-offline-demo':'park-control-offline-review')));
     assert.match(f.run("OFFLINE_ASSETS['assets/biome-atlas.png']"),/^blob:/);

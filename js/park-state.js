@@ -1,5 +1,6 @@
 // Shared game-state, UI synchronization and versioned local save support.
-const SAVE_KEY = 'isla-terminal-v115-save';
+const SAVE_KEY = 'isla-terminal-v116-save';
+const VERSION_15_SAVE_KEY = 'isla-terminal-v115-save';
 const VERSION_14_SAVE_KEY = 'isla-terminal-v1012-save';
 const VERSION_13_SAVE_KEY = 'isla-terminal-v1011-save';
 const VERSION_12_SAVE_KEY = 'isla-terminal-v1010-save';
@@ -14,6 +15,105 @@ const VERSION_4_SAVE_KEY = 'isla-terminal-v102-save';
 const VERSION_3_SAVE_KEY = 'isla-terminal-v94-save';
 const PREVIOUS_SAVE_KEY = 'isla-terminal-v90-save';
 const LEGACY_SAVE_KEY = 'isla-terminal-v88-save';
+// Regional field expeditions. The concealed board is derived from the permit,
+// not saved as editable rewards. Every completed layer can be claimed only once.
+const Expeditions=(()=>{
+    const sites=Object.freeze([
+        {id:'verdant',name:'Verdant Formation',collection:'Terrestrial',fee:350,rig:1,artifacts:['fern','track'],theme:'forest'},
+        {id:'cinder',name:'Cinder Basin',collection:'Terrestrial',fee:550,rig:2,artifacts:['egg','bone'],theme:'earth'},
+        {id:'tidal',name:'Tidal Shale',collection:'Marine',fee:500,rig:1,artifacts:['shell','tooth'],theme:'ocean'},
+        {id:'frost',name:'Frostbound Moraine',collection:'Glacial',fee:650,rig:2,artifacts:['ivory','pollen'],theme:'ice'},
+        {id:'sky',name:'Skyfall Escarpment',collection:'Aerial',fee:550,rig:1,artifacts:['wing','feather'],theme:'earth'},
+        {id:'amber',name:'Ancient Amber Grove',collection:'Invertebrate',fee:450,rig:1,artifacts:['inclusion','trilobite'],theme:'forest'}
+    ].map(s=>Object.freeze({...s,artifacts:Object.freeze(s.artifacts)})));
+    const artifacts=Object.freeze(Object.fromEntries([
+        ['fern','Fern impression','Leaf veins preserved in a fine-grained sediment slab.','garden'],
+        ['track','Titan track cast','A broad footprint left in an ancient floodplain.','fossil'],
+        ['egg','Mineralized eggshell','A fragment of a prehistoric nesting site.','statue'],
+        ['bone','Ironstone bone fragment','Weathered bone preserved in a reddish mineral matrix.','fossil'],
+        ['shell','Spiral shell cast','A beautifully preserved chambered marine shell.','fountain'],
+        ['tooth','Marine predator tooth','A dense tooth from an ancient ocean predator.','fossil'],
+        ['ivory','Glacial ivory fragment','A pale fragment preserved in frozen sediment.','statue'],
+        ['pollen','Ancient pollen sample','Fine grains reveal a lost cold-climate ecosystem.','tree'],
+        ['wing','Wing membrane impression','Delicate tissue traces etched into shale.','pergola'],
+        ['feather','Feather impression','A fine branching imprint from a prehistoric flyer.','garden'],
+        ['inclusion','Amber inclusion','A tiny ancient organism trapped in fossil resin.','lamp'],
+        ['trilobite','Trilobite cast','A segmented silhouette preserved in ancient rock.','fossil']
+    ].map(([id,name,description,decor])=>[id,Object.freeze({name,description,decor})])));
+    const site=id=>sites.find(s=>s.id===id),count=30,cap=1000000;
+    const integer=(v,min,max)=>Number.isSafeInteger(v)&&v>=min&&v<=max;
+    const create=()=>({nextId:1,finds:0,album:{},active:null,history:[]});
+    function unit(id,siteId,index,channel=0){
+        let x=(Math.imul(id,0x9e3779b1)^Math.imul(index+1,0x85ebca6b)^Math.imul(channel+1,0xc2b2ae35)^Math.imul(sites.findIndex(s=>s.id===siteId)+1,0x27d4eb2d))>>>0;
+        x=Math.imul(x^(x>>>16),0x7feb352d);x=Math.imul(x^(x>>>15),0x846ca68b);return ((x^(x>>>16))>>>0)/4294967296;
+    }
+    const budget=a=>36+4*(a.rig-1),scanBudget=a=>3+Math.floor((a.rig-1)/3);
+    const remaining=a=>budget(a)-a.steps.reduce((n,v)=>n+v,0);
+    function board(a,catalog,collection){
+        const s=site(a.site);if(!s)return [];
+        const pool=catalog.filter(d=>collection(d)===s.collection);
+        if(!pool.length)throw Error('Empty expedition collection.');
+        const rank=Array.from({length:count},(_,i)=>i).sort((i,j)=>unit(a.id,a.site,i,0)-unit(a.id,a.site,j,0)||i-j);
+        const tiles=Array.from({length:count},(_,i)=>{
+            const r=rank.indexOf(i),depth=1+Math.floor(unit(a.id,a.site,i,1)*3);
+            if(r<2)return {kind:'artifact',artifact:s.artifacts[r],depth:Math.max(2,depth)};
+            if(r<14){const d=pool[Math.floor(unit(a.id,a.site,i,2)*pool.length)];return {kind:'fossil',speciesId:d.id,depth,rare:['Epic','Apex'].includes(d.rarity)};}
+            if(r<20)return {kind:'amber',depth,rare:unit(a.id,a.site,i,3)<.18};
+            return {kind:'empty',depth};
+        });return tiles;
+    }
+    function begin(s,id,rig,day){
+        const p=site(id);if(!p||s.active||!integer(s.nextId,1,cap-1)||!integer(rig,p.rig,10)||!integer(day,0,cap))return false;
+        s.active={id:s.nextId++,site:id,rig,day,steps:Array(count).fill(0),scans:[]};return true;
+    }
+    function scan(a,i){
+        if(!a||!integer(i,0,count-1)||a.scans.includes(i)||a.scans.length>=scanBudget(a))return false;
+        a.scans.push(i);return true;
+    }
+    const surveyed=(a,i)=>a.scans.some(j=>Math.abs(i%6-j%6)+Math.abs(Math.floor(i/6)-Math.floor(j/6))<=1);
+    function dig(s,i,catalog,collection){
+        const a=s.active;if(!a||!integer(i,0,count-1)||remaining(a)<=0)return null;
+        const tiles=board(a,catalog,collection),t=tiles[i];if(a.steps[i]>=t.depth)return null;
+        a.steps[i]++;const complete=a.steps[i]===t.depth;
+        if(complete&&t.kind!=='empty')s.finds=Math.min(cap,s.finds+1);
+        let first=false;
+        if(complete&&t.kind==='artifact'){
+            const r=s.album[t.artifact];first=!r;
+            if(r)r.count=Math.min(cap,r.count+1);else s.album[t.artifact]={count:1,day:a.day,claimed:false};
+        }
+        return {complete,tile:t,first,exhausted:remaining(a)===0||a.steps.every((n,j)=>n===tiles[j].depth)};
+    }
+    function finish(s,catalog,collection){
+        const a=s.active;if(!a)return null;
+        const tiles=board(a,catalog,collection),found=tiles.filter((t,i)=>t.kind!=='empty'&&a.steps[i]===t.depth);
+        const r={id:a.id,site:a.site,day:a.day,rig:a.rig,actions:budget(a)-remaining(a),finds:found.length,artifacts:found.filter(t=>t.kind==='artifact').length};
+        s.history.unshift(r);s.history=s.history.slice(0,12);s.active=null;return r;
+    }
+    function restore(v,rig,day,catalog,collection){
+        if(v==null)return create();const bad=()=>{throw Error('Invalid expedition archive.');};
+        if(!v||!integer(v.nextId,1,cap)||!integer(v.finds,0,cap)||!v.album||typeof v.album!=='object'||Array.isArray(v.album)||!Array.isArray(v.history)||v.history.length>12)bad();
+        const s=create();s.nextId=v.nextId;s.finds=v.finds;
+        let total=0;for(const [id,a] of Object.entries(v.album)){
+            if(!Object.hasOwn(artifacts,id)||!a||!integer(a.count,1,cap)||!integer(a.day,0,day)||typeof a.claimed!=='boolean')bad();
+            total+=a.count;s.album[id]={count:a.count,day:a.day,claimed:a.claimed};
+        }
+        if(total>v.finds)bad();
+        let prior=v.nextId,recorded=0;
+        for(const r of v.history){const p=site(r?.site);if(!p||!integer(r.id,1,prior-1)||!integer(r.day,0,day)||!integer(r.rig,p.rig,rig)||!integer(r.actions,0,budget(r))||!integer(r.finds,0,Math.min(20,r.actions))||!integer(r.artifacts,0,Math.min(2,r.finds)))bad();prior=r.id;recorded+=r.finds;s.history.push({id:r.id,site:r.site,day:r.day,rig:r.rig,actions:r.actions,finds:r.finds,artifacts:r.artifacts});}
+        if(v.active!=null){const a=v.active,p=site(a.site);
+            if(!p||a.id!==v.nextId-1||s.history.some(r=>r.id>=a.id)||!integer(a.rig,p.rig,rig)||!integer(a.day,0,day)||!Array.isArray(a.steps)||a.steps.length!==count||!Array.isArray(a.scans)||a.scans.length>scanBudget(a)||new Set(a.scans).size!==a.scans.length||!a.scans.every(i=>integer(i,0,count-1)))bad();
+            const tiles=board(a,catalog,collection);
+            if(!a.steps.every((n,i)=>integer(n,0,tiles[i].depth))||remaining(a)<=0||a.steps.every((n,i)=>n===tiles[i].depth))bad();
+            const found=tiles.filter((t,i)=>t.kind!=='empty'&&a.steps[i]===t.depth);recorded+=found.length;
+            for(const t of found)if(t.kind==='artifact'&&!s.album[t.artifact])bad();
+            s.active={id:a.id,site:a.site,rig:a.rig,day:a.day,steps:[...a.steps],scans:[...a.scans]};
+        }
+        if(recorded>s.finds)bad();return s;
+    }
+    return {sites,artifacts,site,create,board,begin,scan,surveyed,dig,finish,budget,scanBudget,remaining,restore,unit,count};
+})();
+let expeditionState=Expeditions.create();
+
 const TRAITS = ['Standard DNA', 'Amphibian Regeneration Matrix', 'Cuttlefish Camouflage', 'Viper Toxic Gland', 'Avian Growth Accelerator', 'Bioluminescent Chromatophores'];
 const PRIMARY_DONORS = ['Tree Frog', 'Pit Viper', 'Cuttlefish', 'Gorgonian Coral'];
 const SECONDARY_DONORS = ['Basilisk Lizard', 'Wolverine', 'Electric Eel', 'Scorpion'];
@@ -172,9 +272,9 @@ function snapshotGame() {
     const specimens = dinoDatabase.map(d => ({id: d.id, zone: d.zone, paddock: d.paddock, trait: d.trait,
         mood: d.baseMood === MOODS.feed.baseMood ? 'feed' : d.baseMood === MOODS.agitate.baseMood ? 'agitate' : 'default',
         ...(d.hybrid ? {baseId: d.baseId, donor1: d.donor1, donor2: d.donor2,...(d.lineage?{lineage:d.lineage}: {})} : {})}));
-    return {version: 15, amber, dna, labLevel, drillLevel, splicedTotal, zoneVoltages: [...zoneVoltages],
+    return {version: 16, amber, dna, labLevel, drillLevel, splicedTotal, zoneVoltages: [...zoneVoltages],
         paddockCounts: sectorList.map(zone => paddocksBySector[zone].length),
-        shards: baseSpecies.map(d => genomeVault[d.name].count), specimens, animals: animals.map(a=>({...a})), eggs: eggs.map(e=>({...e})), nextAnimalId,nextEggId,parkSeconds,ecology:{settings:ecologySettings||Ecology.settings(null),state:Ecology.exportState(ecologyEngine)},containment:Containment.exportState(containmentState),business:JSON.parse(JSON.stringify(businessState||Business.create(parkSeconds,containmentState))),geneticsMarket:JSON.parse(JSON.stringify(geneticsMarket)),parkDevelopment:JSON.parse(JSON.stringify(parkDevelopment))};
+        shards: baseSpecies.map(d => genomeVault[d.name].count), specimens, animals: animals.map(a=>({...a})), eggs: eggs.map(e=>({...e})), nextAnimalId,nextEggId,parkSeconds,ecology:{settings:ecologySettings||Ecology.settings(null),state:Ecology.exportState(ecologyEngine)},containment:Containment.exportState(containmentState),business:JSON.parse(JSON.stringify(businessState||Business.create(parkSeconds,containmentState))),geneticsMarket:JSON.parse(JSON.stringify(geneticsMarket)),parkDevelopment:JSON.parse(JSON.stringify(parkDevelopment)),expeditions:JSON.parse(JSON.stringify(expeditionState))};
 }
 function validInt(value, min, max) { return Number.isSafeInteger(value) && value >= min && value <= max; }
 function validateCatalog(data) {
@@ -229,7 +329,7 @@ function validateCatalog(data) {
 }
 // v8.8 migration preserves every previously unlocked species as an adult animal.
 function validateGame(data) {
-    if(!data || ![1,2,3,4,5,6,7,8,9,10,11,12,13,14,15].includes(data.version))throw Error('Unsupported saved game version.');
+    if(!data || ![1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16].includes(data.version))throw Error('Unsupported saved game version.');
     const result=validateCatalog(data);
     const {restored,pads}=result;
     const unlocked=id=>restored.some(s=>s.id===id&&(s.hybrid||result.data.shards[baseSpecies.findIndex(b=>b.id===id)]===s.requiredShards));
@@ -284,6 +384,8 @@ function validateGame(data) {
     if(data.version>=6&&!Array.isArray(data.parkDevelopment.canopy.reserves))throw Error("Invalid wildlife reserve archive.");
     if(data.version>=7&&(!Array.isArray(data.parkDevelopment.districts)||data.parkDevelopment.districts.some(d=>!Array.isArray(d)||d.length!==CanopyPlan.TILES)))throw Error("Invalid expanded parcel archive.");
     const development=ParkDevelopment.restore(data.parkDevelopment);
+    if(data.version===16&&!data.expeditions)throw Error("Missing expedition archive.");
+    const expeditions=Expeditions.restore(data.expeditions,data.drillLevel,Math.floor(data.parkSeconds/DAY_SECONDS),baseSpecies,speciesCollection);
     for(const r of development.canopy.reserves)if(!pads[sectorList[r.zone]].includes(r.pad))throw Error("Reserve paddock missing from catalogue.");
     for(const a of [...individuals,...pending])if(CanopyReserves.marine(CanopyReserves.find(development,sectorList.indexOf(a.zone),a.paddock))&&lookup(a.speciesId)?.type!=='aquatic')throw Error('Non-aquatic specimen in a deep-water reserve.');
     for(const a of [...individuals,...pending])if(CanopyReserves.aviary(CanopyReserves.find(development,sectorList.indexOf(a.zone),a.paddock))&&!CanopyReserves.flightSpecies(lookup(a.speciesId)))throw Error('Non-flying specimen in a flight reserve.');
@@ -292,13 +394,15 @@ function validateGame(data) {
     const business=Business.restore(data.business,data.parkSeconds,security);
     const market=GeneticEnterprise.restoreMarket(data.geneticsMarket,Math.floor(data.parkSeconds/DAY_SECONDS),individuals,lookup,data.nextAnimalId);
     const options=Ecology.settings(data.ecology?.settings),engine=Ecology.restore(data.ecology?.state,ecologyRecords(individuals,lookup,security,development,pending),data.parkSeconds);
-    return {...result,options,engine,security,business,market,development,individuals,pending,nextIndividualId:data.nextAnimalId,nextIncubatorId:data.nextEggId,parkTime:data.parkSeconds,migrated:data.version<15};
+    return {...result,options,engine,security,business,market,development,expeditions,individuals,pending,nextIndividualId:data.nextAnimalId,nextIncubatorId:data.nextEggId,parkTime:data.parkSeconds,migrated:data.version<16};
 }
-function applyValidatedGame({data,pads,restored,individuals,pending,nextIndividualId,nextIncubatorId,parkTime,options,engine,security,business,market,development}) {
+function applyValidatedGame({data,pads,restored,individuals,pending,nextIndividualId,nextIncubatorId,parkTime,options,engine,security,business,market,development,expeditions}) {
     containmentState=security||Containment.create();
     businessState=business||Business.create(parkTime,containmentState);
     geneticsMarket=market||GeneticEnterprise.createMarket();
     parkDevelopment=development||ParkDevelopment.create();
+    expeditionState=expeditions||Expeditions.create();
+    fieldTool=expeditionState.active?"excavate":"survey";fieldReward=expeditionState.active?"Saved excavation restored. Continue your active permit.":"Choose a field site and obtain an excavation permit.";
     ecologySettings=options||Ecology.settings(null);ecologyEngine=engine||Ecology.create(parkTime);
     animals=individuals;eggs=pending;nextAnimalId=nextIndividualId;nextEggId=nextIncubatorId;parkSeconds=parkTime;parkTickAt=performance.now();
     amber = data.amber; dna = data.dna; labLevel = data.labLevel; drillLevel = data.drillLevel; splicedTotal = data.splicedTotal;
@@ -340,7 +444,7 @@ function saveGame() {
 }
 function loadGame() {
     try {
-        const raw = localStorage.getItem(SAVE_KEY) || localStorage.getItem(VERSION_14_SAVE_KEY) || localStorage.getItem(VERSION_13_SAVE_KEY) || localStorage.getItem(VERSION_12_SAVE_KEY) || localStorage.getItem(VERSION_11_SAVE_KEY) || localStorage.getItem(VERSION_10_SAVE_KEY) || localStorage.getItem(VERSION_9_SAVE_KEY) || localStorage.getItem(VERSION_8_SAVE_KEY) || localStorage.getItem(VERSION_7_SAVE_KEY) || localStorage.getItem(VERSION_6_SAVE_KEY) || localStorage.getItem(VERSION_5_SAVE_KEY) || localStorage.getItem(VERSION_4_SAVE_KEY) || localStorage.getItem(VERSION_3_SAVE_KEY) || localStorage.getItem(PREVIOUS_SAVE_KEY) || localStorage.getItem(LEGACY_SAVE_KEY);
+        const raw = localStorage.getItem(SAVE_KEY) || localStorage.getItem(VERSION_15_SAVE_KEY) || localStorage.getItem(VERSION_14_SAVE_KEY) || localStorage.getItem(VERSION_13_SAVE_KEY) || localStorage.getItem(VERSION_12_SAVE_KEY) || localStorage.getItem(VERSION_11_SAVE_KEY) || localStorage.getItem(VERSION_10_SAVE_KEY) || localStorage.getItem(VERSION_9_SAVE_KEY) || localStorage.getItem(VERSION_8_SAVE_KEY) || localStorage.getItem(VERSION_7_SAVE_KEY) || localStorage.getItem(VERSION_6_SAVE_KEY) || localStorage.getItem(VERSION_5_SAVE_KEY) || localStorage.getItem(VERSION_4_SAVE_KEY) || localStorage.getItem(VERSION_3_SAVE_KEY) || localStorage.getItem(PREVIOUS_SAVE_KEY) || localStorage.getItem(LEGACY_SAVE_KEY);
         if (!raw) { text('saveStatus', 'New game — not saved yet'); return false; }
         const validated=validateGame(JSON.parse(raw));
         applyValidatedGame(validated);
@@ -355,7 +459,7 @@ function loadGame() {
 function exportGame() {
     const blob = new Blob([JSON.stringify(snapshotGame(), null, 2)], {type:'application/json'});
     const url = URL.createObjectURL(blob);
-    const a = document.createElement('a'); a.href = url; a.download = 'prehistoric-park-v11.5-save.json';
+    const a = document.createElement('a'); a.href = url; a.download = 'prehistoric-park-v11.6-save.json';
     a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
     logMessage('Save backup exported.');
 }

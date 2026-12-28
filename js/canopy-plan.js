@@ -201,6 +201,44 @@ const CanopyGuests=(()=>{
  return {analyse,attendance,poses,point,cell,publicKeys};
 })();
 
+// Read-only replay of one settled visitor. The recorded venue outcomes are
+// historical; paths are recomputed on the present safe, reachable walk graph.
+const GuestJourney=(()=>{
+ const actions={meal:'Collecting meal',lodging:'Checking in',exhibit:'Visiting attraction',view:'Watching wildlife',rest:'Resting'};
+ const statusNames={1:'Over budget',2:'No available venue',3:'Left queue unserved',4:'Served'};
+ function build(nav,report,index){
+   const g=report?.journeys?.[index];if(!g||nav.start<0)return null;
+   const root=nav.route(nav.start);if(!root.length)return null;const segments=[],visits=[],byId=new Map(report.venues.map(v=>[v.id,v]));let current=root,elapsed=0,heading=0,skipped=0;
+   const append=(a)=>{segments.push({...a,start:elapsed,end:elapsed+a.duration});elapsed+=a.duration;};
+   function move(next,label){
+     let same=0;while(same<Math.min(current.length,next.length)&&current[same].i===next[same].i)same++;
+     const path=[...current.slice(Math.max(0,same-1)).reverse(),...next.slice(same)];
+     if(path.length>1){const q=path.at(-1),p=path.at(-2);heading=Math.atan2(q.x-p.x,q.z-p.z);append({path,duration:(path.length-1)/1.35,label,heading});}
+     current=next;
+   }
+   const events=g.events.map((e,j)=>({e,k:VisitorOperations.kinds[j]})).filter(v=>v.e&&v.e[0]>=3).sort((a,b)=>a.e[1]-b.e[1]);
+   for(const {e,k} of events){
+     const [status,slot,id,wait]=e,v=byId.get(id),target=v&&nav.targets.find(t=>t.id===id&&t.key===v.key),next=target?nav.route(target.node):[];
+     if(!next.length){skipped++;continue;}
+     const name=id>0?(CanopyPlan.catalog[v.key]?.name||v.key):v.key.replace('reserve-','').replaceAll('-',' ')+' gallery';
+     move(next,'Walking to '+name);const p=next.at(-1);
+     const queue=status===3?4.5:wait*.045;
+     if(queue>0)append({point:p,duration:queue,label:'Waiting · '+name,heading});
+     append({point:p,duration:status===3?1.8:3.5,label:(status===3?'Leaving unserved':actions[k])+' · '+name,heading});
+     visits.push({id,k,status,wait});
+   }
+   if(!visits.length)return null;move(root,'Returning to entrance');append({point:root[0],duration:1.5,label:'Journey complete',heading});
+   return {day:report.day,index,profile:g.profile,segments,visits,skipped,duration:elapsed,signature:nav.sig};
+ }
+ function pose(plan,time){
+   if(!plan)return null;const t=Math.min(plan.duration,Math.max(0,time)),seg=plan.segments.find(s=>t<s.end)||plan.segments.at(-1);
+   if(!seg.path){const p=seg.point;return {x:p.x,z:p.z,y:p.y,heading:seg.heading,moving:false,stride:0,journey:true,action:seg.label,complete:t>=plan.duration};}
+   const d=Math.min(seg.path.length-1,(t-seg.start)*1.35),j=Math.min(seg.path.length-2,Math.floor(d)),f=d-j,p=seg.path[j],q=seg.path[j+1];
+   return {x:p.x+(q.x-p.x)*f,z:p.z+(q.z-p.z)*f,y:p.y+(q.y-p.y)*f,heading:Math.atan2(q.x-p.x,q.z-p.z),moving:true,stride:Math.sin(t*8.4),journey:true,action:seg.label,complete:false};
+ }
+ return {build,pose,statusNames};
+})();
+
 // Real paddock deeds. The public gallery stays on owned visitor land; the
 // purchased reserve extends outward, never across another construction site.
 // Metre-snapped simple polygons, with an enclosed, collision-safe ecology core.

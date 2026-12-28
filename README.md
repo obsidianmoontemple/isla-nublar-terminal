@@ -1,6 +1,16 @@
-# Prehistoric Park Control — v10.12.0 The Visitor Enterprise
+# Prehistoric Park Control — v11.5.0 The Corporation
 
 Static browser park-management simulation. Open `index.html` through a static HTTP server or GitHub Pages; no build step or backend is required.
+
+## v11.5.0 — The Corporation (draft)
+
+- Returned to the approved numbered roadmap. Prior 10.x previews remain intact. Guest Operations now stores a compact record for every individual district visitor in the latest settled report: type, demand, over-budget decisions, unavailable facilities, abandoned queues, completed orders, exact wait and destination. Archive validation independently reconciles every record with the report, venue totals, simulated checkout windows and budgets.
+- Select any reported guest and inspect their service record; **Replay in park** follows their historical destinations using the current connected, obstacle-checked navigation network, in 3D first person or highlighted on the overhead plan. Walking between stops follows the shared safe route tree, queue/service actions visibly pause at destinations, then return to the actual arrival pavilion. Historical playback is 2×, is read-only, and gracefully skips removed/disconnected stops. No playback during closed admissions. Live representative crowd remains; no independent interiors or exact spatial human-human queues.
+- Staffing now includes three planned Guest Services shifts that redistribute the same 12 checkout opportunities per worker over six windows: balanced, midday peak, or early arrivals. No invented extra payroll or capacity; changes apply at the next daily report.
+- Public venue conditions persist. Installed service facilities wear by one point daily plus bounded demand-related wear; Engineering allocates eight repair points per worker per day, most degraded first, with a per-facility repair limit. Below 80% condition throughput declines, below 50% halves, below 25% closes. Contractor repair costs $12 per missing condition point, only on a real extant facility. Optional facility-wear management setting preserves relaxed play. Wildlife containment integrity remains independent.
+- Real incidents with a previous settled attendance report incur 25% modeled admission refunds and a guest evacuation liability case if enabled, in addition to existing emergency costs. Guest insurance reduces the liability claim, and safe drills create neither refunds nor claims. No new actual guest casualty simulation.
+- Save schema 15 migrates v14 and earlier backups; old reports contain no fabricated individual histories. The existing funded demo remains intact. Tests cover the seven Corporation groups, exact individual monetary reconciliation, shift limits, upkeep and repair, evacuation, over 100,000 route poses, mocked Three.js replay lifecycle, archive and UI.
+- Build `node tools/build-offline.cjs /path/to/The-Corporation-v11.5.0.html` (optional `--demo`). Run `node tests/corporation.cjs`, all prior suites and both offline checks. Browser/GPU visual acceptance and real multiplayer/commerce remain outstanding.
 
 ## v10.12.0 — The Visitor Enterprise (draft)
 

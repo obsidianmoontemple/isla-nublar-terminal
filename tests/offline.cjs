@@ -38,7 +38,7 @@ async function main(){
     f.run("switchTab('sectors');jumpToFeed(0);for(let i=0;i<30;i++)tickBiosphere();switchTab('business');saveGame()");
     assert.equal(f.run('parkSeconds'),30);
     f.run("businessSection('relations')");assert.equal(f.ids.business_relations.hidden,false);
-    assert.equal(f.run('businessState.visitorReport.day'),1);assert.equal(f.run('businessState.visitorReport.revenue>0'),demo);
+    assert.equal(f.run('businessState.visitorReport.day'),1);assert.equal(f.run('Array.isArray(businessState.visitorReport.journeys)'),true);assert.equal(f.run('businessState.visitorReport.journeys.length'),demo?87:0);assert.equal(f.run('businessState.visitorReport.revenue>0'),demo);
     assert.equal(f.run('businessState.visitorReport.venues.some(v=>v.key==="hotel")'),demo);
     assert.equal(f.ids.guestRevenue.textContent,f.run('Business.money(businessState.visitorReport.revenue)'));
     assert.equal(f.run('validateGame(snapshotGame()).business.visitorReport.revenue'),f.run('businessState.visitorReport.revenue'));

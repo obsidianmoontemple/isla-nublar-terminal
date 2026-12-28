@@ -25,7 +25,7 @@ const ParkDevelopment=(()=>{
         // Reserve availability is evaluated at settlement, not cached in the path graph.
         const routeLength=new Map(routes.routes.map(r=>[r.id,r.route.length-1]));
         const visitorVenues=routes.targets.filter(t=>t.id>0||s.canopy.reserves.some(r=>CanopyReserves.routeId(r)===t.id&&available(r)&&residents(r).length>0)).map(t=>({id:t.id,key:t.key,distance:routeLength.get(t.id)??Math.max(0,routes.route(t.node).length-1)}));
-        return {visitorVenues,land,built,appeal:Math.min(appeal,120),capacity:Math.min(capacity,120),upkeep,guestService:routes.service,guestConcessions:routes.concessions,guestCapacity:routes.capacity,guestFacilities:routes.connected};
+        return {facilityInventory:s.canopy.items.map(({id,key})=>({id,key})),visitorVenues,land,built,appeal:Math.min(appeal,120),capacity:Math.min(capacity,120),upkeep,guestService:routes.service,guestConcessions:routes.concessions,guestCapacity:routes.capacity,guestFacilities:routes.connected};
     }
     function discover(s,rare,rng=Math.random){if(!rare||rng()>=.12||!addItem(s,'fossil'))return false;s.finds=Math.min(1000000000,s.finds+1);return true;}
     function restore(v){

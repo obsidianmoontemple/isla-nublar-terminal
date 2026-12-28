@@ -64,6 +64,7 @@ function isHerdSpecies(s) { if(typeof s.herd==='boolean')return s.herd; return [
 // an enclosure; legacy mixed saves stay intact so players can separate them.
 function safeAssignment(s,zone,pad,exclude=0){
     const index=sectorList.indexOf(zone);
+    if(index===4&&CanopyReserves.shore(CanopyReserves.find(parkDevelopment,index,pad))&&!CanopyReserves.shoreSpecies(s))return false;
     if(index===5&&CanopyReserves.aviary(CanopyReserves.find(parkDevelopment,index,pad)))return CanopyReserves.flightSpecies(s);
     if(index===6&&CanopyReserves.marine(CanopyReserves.find(parkDevelopment,index,pad)))return s.type==='aquatic';
     if(index===5||index===6)return true; // specialized ecosystems arrive later
@@ -229,7 +230,7 @@ function renderHatchery() {
 // Ecology state is owned by the park clock, independent of any open camera.
 function ecologyRecord(a,s=speciesFor(a.speciesId),development=parkDevelopment){
     const zone=sectorList.indexOf(a.zone),reserve=CanopyReserves.find(development,zone,a.paddock);
-    return {...a,zone,diet:s.diet,navigation:CanopyReserves.navigation(reserve),marine:s.type==='aquatic'?CanopyReserves.marine(reserve):null,aviary:CanopyReserves.flightSpecies(s)?CanopyReserves.aviary(reserve):null,type:s.type,herd:isHerdSpecies(s),
+    return {...a,zone,diet:s.diet,navigation:CanopyReserves.navigation(reserve),shore:CanopyReserves.shoreSpecies(s)?CanopyReserves.shore(reserve):null,marine:s.type==='aquatic'?CanopyReserves.marine(reserve):null,aviary:CanopyReserves.flightSpecies(s)?CanopyReserves.aviary(reserve):null,type:s.type,herd:isHerdSpecies(s),
         genetic:s.genome?.stats,baseId:s.hybrid?s.baseId:s.id,maturity:stage(a)==='Adult'?1:stage(a)==='Adolescent'?.73:.47,
         size:(RigCatalog.resolve(s)?.size??1)*(stage(a)==='Adult'?1:stage(a)==='Adolescent'?.73:.47)};
 }
@@ -279,6 +280,7 @@ function tickEcology(){
     const {effects,events,securityEvents,changed:incidentChanged}=Containment.tick(containmentState,ecologyEngine,baseEcologyRecords(),securityPads(),parkSeconds,ecologySettings,zoneVoltages,baseVoltages);
     const byAnimal=new Map(animals.map(a=>[a.id,a])),dead=new Set();
     for(const e of effects){const a=byAnimal.get(e.id);if(!a||dead.has(a.id))continue;
+        if(e.kind==='fish')logMessage('CAUGHT FISH · '+individualLabel(a)+' · hunger reduced by '+Math.min(a.hunger,-e.hunger)+' points.','Wildlife');
         for(const k of ['health','hunger','stress'])if(e[k]){
             const lethal=k==='health'&&ecologySettings.injuries&&containmentState.options.mortality&&['contact','counter'].includes(e.kind);
             if(lethal&&a.health+e[k]<=0){dead.add(a.id);Containment.recordDeath(containmentState,ecologyRecord(a),parkSeconds,e.kind);logMessage('SPECIMEN LOST · '+individualLabel(a));}
@@ -293,7 +295,7 @@ function tickEcology(){
     if(ecologySettings.enabled&&ecologySettings.hydration&&ecologySettings.waterStress&&parkSeconds%DAY_SECONDS===0){
         for(const a of animals){const s=ecologyEngine.items.get(a.id);if(s?.thirst>=80){a.stress=clamp(a.stress+3);a.health=clamp(a.health-2,5,100);changed=true;}}
     }
-    const labels={stalk:'stalking',pursuit:'pursuing',contact:'encounter / prey escapes',display:'threat display at',drink:'drinking',graze:'foraging',feed:'feeding on supplied ration',rest:'settling to rest'};
+    const labels={stalk:'stalking',pursuit:'pursuing',contact:'encounter / prey escapes',display:'threat display at',drink:'drinking',graze:'foraging',feed:'feeding on supplied ration',fish:'fishing at the shoreline',rest:'settling to rest'};
     for(const e of events.slice(0,12)){const a=byAnimal.get(e.id),b=byAnimal.get(e.target);if(a)logMessage(individualLabel(a)+' · '+labels[e.kind]+(b?' · '+individualLabel(b):'')+(e.injury?' · injury':''));}
     if(activeAnimal()&&byId('parkView').classList.contains('active'))updateEcologyTelemetry(activeAnimal());
     if(hadIncident||containmentState.incident||securityEvents.length||byId('ops').classList.contains('active'))refreshContainment();

@@ -33,8 +33,8 @@ const Containment=(()=>{
         // The existing field-recovery scenario uses its own staged terrain and
         // gate lanes, not the player's arbitrary polygon. Suspend polygon
         // navigation for involved paddocks only, for the duration of recovery.
-        if(i.animalId!==r.id)return r.navigation&&r.zone===i.zone&&[i.home,i.dest].includes(r.paddock)?{...r,navigation:null}:r;
-        return {...r,navigation:null,paddock:i.pad,incident:!i.drill,drill:i.drill,...control(i,r)};
+        if(i.animalId!==r.id)return (r.navigation||r.shore)&&r.zone===i.zone&&[i.home,i.dest].includes(r.paddock)?{...r,navigation:null,shore:null}:r;
+        return {...r,navigation:null,shore:null,paddock:i.pad,incident:!i.drill,drill:i.drill,...control(i,r)};
     }
     const records=(state,rs)=>rs.map(r=>effective(state,r));
     function gates(state,z,p){

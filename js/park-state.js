@@ -1,5 +1,6 @@
 // Shared game-state, UI synchronization and versioned local save support.
-const SAVE_KEY = 'isla-terminal-v1010-save';
+const SAVE_KEY = 'isla-terminal-v1011-save';
+const VERSION_12_SAVE_KEY = 'isla-terminal-v1010-save';
 const VERSION_11_SAVE_KEY = 'isla-terminal-v109-save';
 const VERSION_10_SAVE_KEY = 'isla-terminal-v108-save';
 const VERSION_9_SAVE_KEY = 'isla-terminal-v107-save';
@@ -169,7 +170,7 @@ function snapshotGame() {
     const specimens = dinoDatabase.map(d => ({id: d.id, zone: d.zone, paddock: d.paddock, trait: d.trait,
         mood: d.baseMood === MOODS.feed.baseMood ? 'feed' : d.baseMood === MOODS.agitate.baseMood ? 'agitate' : 'default',
         ...(d.hybrid ? {baseId: d.baseId, donor1: d.donor1, donor2: d.donor2,...(d.lineage?{lineage:d.lineage}: {})} : {})}));
-    return {version: 12, amber, dna, labLevel, drillLevel, splicedTotal, zoneVoltages: [...zoneVoltages],
+    return {version: 13, amber, dna, labLevel, drillLevel, splicedTotal, zoneVoltages: [...zoneVoltages],
         paddockCounts: sectorList.map(zone => paddocksBySector[zone].length),
         shards: baseSpecies.map(d => genomeVault[d.name].count), specimens, animals: animals.map(a=>({...a})), eggs: eggs.map(e=>({...e})), nextAnimalId,nextEggId,parkSeconds,ecology:{settings:ecologySettings||Ecology.settings(null),state:Ecology.exportState(ecologyEngine)},containment:Containment.exportState(containmentState),business:JSON.parse(JSON.stringify(businessState||Business.create(parkSeconds,containmentState))),geneticsMarket:JSON.parse(JSON.stringify(geneticsMarket)),parkDevelopment:JSON.parse(JSON.stringify(parkDevelopment))};
 }
@@ -226,7 +227,7 @@ function validateCatalog(data) {
 }
 // v8.8 migration preserves every previously unlocked species as an adult animal.
 function validateGame(data) {
-    if(!data || ![1,2,3,4,5,6,7,8,9,10,11,12].includes(data.version))throw Error('Unsupported saved game version.');
+    if(!data || ![1,2,3,4,5,6,7,8,9,10,11,12,13].includes(data.version))throw Error('Unsupported saved game version.');
     const result=validateCatalog(data);
     const {restored,pads}=result;
     const unlocked=id=>restored.some(s=>s.id===id&&(s.hybrid||result.data.shards[baseSpecies.findIndex(b=>b.id===id)]===s.requiredShards));
@@ -284,11 +285,12 @@ function validateGame(data) {
     for(const r of development.canopy.reserves)if(!pads[sectorList[r.zone]].includes(r.pad))throw Error("Reserve paddock missing from catalogue.");
     for(const a of [...individuals,...pending])if(CanopyReserves.marine(CanopyReserves.find(development,sectorList.indexOf(a.zone),a.paddock))&&lookup(a.speciesId)?.type!=='aquatic')throw Error('Non-aquatic specimen in a deep-water reserve.');
     for(const a of [...individuals,...pending])if(CanopyReserves.aviary(CanopyReserves.find(development,sectorList.indexOf(a.zone),a.paddock))&&!CanopyReserves.flightSpecies(lookup(a.speciesId)))throw Error('Non-flying specimen in a flight reserve.');
+    for(const a of [...individuals,...pending])if(CanopyReserves.shore(CanopyReserves.find(development,sectorList.indexOf(a.zone),a.paddock))&&!CanopyReserves.shoreSpecies(lookup(a.speciesId)))throw Error('Incompatible specimen in an amphibious wetland.');
     const security=Containment.restore(data.containment,baseEcologyRecords(individuals,lookup,development,pending),securityPads(pads),data.parkSeconds,id=>Boolean(lookup(id)),data.nextAnimalId);
     const business=Business.restore(data.business,data.parkSeconds,security);
     const market=GeneticEnterprise.restoreMarket(data.geneticsMarket,Math.floor(data.parkSeconds/DAY_SECONDS),individuals,lookup,data.nextAnimalId);
     const options=Ecology.settings(data.ecology?.settings),engine=Ecology.restore(data.ecology?.state,ecologyRecords(individuals,lookup,security,development,pending),data.parkSeconds);
-    return {...result,options,engine,security,business,market,development,individuals,pending,nextIndividualId:data.nextAnimalId,nextIncubatorId:data.nextEggId,parkTime:data.parkSeconds,migrated:data.version<12};
+    return {...result,options,engine,security,business,market,development,individuals,pending,nextIndividualId:data.nextAnimalId,nextIncubatorId:data.nextEggId,parkTime:data.parkSeconds,migrated:data.version<13};
 }
 function applyValidatedGame({data,pads,restored,individuals,pending,nextIndividualId,nextIncubatorId,parkTime,options,engine,security,business,market,development}) {
     containmentState=security||Containment.create();
@@ -336,7 +338,7 @@ function saveGame() {
 }
 function loadGame() {
     try {
-        const raw = localStorage.getItem(SAVE_KEY) || localStorage.getItem(VERSION_11_SAVE_KEY) || localStorage.getItem(VERSION_10_SAVE_KEY) || localStorage.getItem(VERSION_9_SAVE_KEY) || localStorage.getItem(VERSION_8_SAVE_KEY) || localStorage.getItem(VERSION_7_SAVE_KEY) || localStorage.getItem(VERSION_6_SAVE_KEY) || localStorage.getItem(VERSION_5_SAVE_KEY) || localStorage.getItem(VERSION_4_SAVE_KEY) || localStorage.getItem(VERSION_3_SAVE_KEY) || localStorage.getItem(PREVIOUS_SAVE_KEY) || localStorage.getItem(LEGACY_SAVE_KEY);
+        const raw = localStorage.getItem(SAVE_KEY) || localStorage.getItem(VERSION_12_SAVE_KEY) || localStorage.getItem(VERSION_11_SAVE_KEY) || localStorage.getItem(VERSION_10_SAVE_KEY) || localStorage.getItem(VERSION_9_SAVE_KEY) || localStorage.getItem(VERSION_8_SAVE_KEY) || localStorage.getItem(VERSION_7_SAVE_KEY) || localStorage.getItem(VERSION_6_SAVE_KEY) || localStorage.getItem(VERSION_5_SAVE_KEY) || localStorage.getItem(VERSION_4_SAVE_KEY) || localStorage.getItem(VERSION_3_SAVE_KEY) || localStorage.getItem(PREVIOUS_SAVE_KEY) || localStorage.getItem(LEGACY_SAVE_KEY);
         if (!raw) { text('saveStatus', 'New game — not saved yet'); return false; }
         const validated=validateGame(JSON.parse(raw));
         applyValidatedGame(validated);
